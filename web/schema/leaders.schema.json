@@ -18,8 +18,8 @@
           "cup_id": { "type": "integer" },
           "group": { "type": "string", "enum": ["men", "women"] },
           "scope": { "type": "string", "enum": ["regular"], "description": "排行榜只算例行賽" },
-          "through_date": { "type": ["string", "null"], "format": "date", "description": "已有單場數據的最後一場日期；查無可對回賽程的場次為 null" },
-          "games": { "type": "integer", "minimum": 0, "description": "已有單場數據且對得回賽程的場次數" },
+          "through_date": { "type": ["string", "null"], "format": "date", "description": "有單場數據且能對應到賽事的最後一天，查無時為 null" },
+          "games": { "type": "integer", "minimum": 0, "description": "有單場數據且能對應到賽事的場數" },
           "boards": {
             "type": "array",
             "items": {
@@ -50,6 +50,17 @@
                       "team_short": { "type": "string" },
                       "position": { "type": ["string", "null"] },
                       "value": { "type": "number" },
+                      "breakdown": {
+                        "description": "總得分榜列出例行賽的三個得分分項，排除黃金決勝局",
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["attack_points", "block_points", "serve_points"],
+                        "properties": {
+                          "attack_points": { "type": "integer" },
+                          "block_points": { "type": "integer" },
+                          "serve_points": { "type": "integer" }
+                        }
+                      },
                       "numerator": { "type": ["integer", "null"], "description": "比率榜的分子；計數榜為 null" },
                       "denominator": { "type": ["integer", "null"], "description": "比率榜的分母；計數榜為 null" },
                       "title": { "type": ["string", "null"], "description": "第一名稱號（如得分王）；其餘為 null" },

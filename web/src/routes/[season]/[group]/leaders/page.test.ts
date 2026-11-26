@@ -64,6 +64,15 @@ describe('排行榜頁有單場數據', () => {
 		expect(html).not.toContain('class="position"');
 		expect(renderPage([row(1, 1, 'OH')])).toContain('主攻');
 	});
+
+	it('總得分列顯示攻、攔、發三項分數，包括零分，四王卡維持原有內容', () => {
+		const html = renderPage([{ ...row(1, 1), value: 20, breakdown: { attack_points: 17, block_points: 3, serve_points: 0 } }]);
+		const card = html.slice(html.indexOf('id="b-total_points"'));
+		expect(card).toContain('攻 17');
+		expect(card).toContain('攔 3');
+		expect(card).toContain('發 0');
+		expect(html.slice(0, html.indexOf('id="b-total_points"'))).not.toContain('攻 17');
+	});
 });
 
 describe('排行榜頁整組無單場數據', () => {

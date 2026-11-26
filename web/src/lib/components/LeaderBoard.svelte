@@ -4,6 +4,7 @@
 	import EmptyState from './EmptyState.svelte';
 	import { visibleRows, type LeaderBoardView } from '#lib/leaders.js';
 	import { positionLabel, type Group } from '#lib/site.js';
+	import { STAT_LABELS } from '#lib/statLabels.js';
 	import RankDot from './RankDot.svelte';
 	import TeamBadge from './TeamBadge.svelte';
 
@@ -22,6 +23,7 @@
 	const top = $derived(visibleRows(board.rows));
 	const rows = $derived(open ? board.rows : top);
 	const hasMakeup = $derived(board.rows.some((r) => r.makeup));
+	const scoring = $derived(board.key === 'total_points' && board.rows.some((r) => r.breakdown));
 	const expandable = $derived(board.rows.length > top.length);
 
 	const playerHref = (playerId: number) =>
@@ -31,7 +33,7 @@
 <section id="b-{board.key}" aria-labelledby="{uid}-h" bind:this={section}>
 	<h2 id="{uid}-h">{board.label}</h2>
 	{#if board.threshold}<p class="threshold">{board.threshold}</p>{/if}
-	<div class="card">
+	<div class="card" class:scoring>
 		{#if board.rows.length === 0}
 			<EmptyState title="尚無球員達門檻" />
 		{:else}
@@ -45,6 +47,7 @@
 				</thead>
 				<tbody>
 					{#each rows as row (row.player_id)}
+						{@const parts = scoring && row.breakdown}
 						<tr>
 							<td class="rank"><RankDot rank={row.rank} /></td>
 							<td>
@@ -53,7 +56,7 @@
 									<TeamBadge team={row.team} size="sm" label={row.team.short_name} />
 									<span class="identity">
 										<span class="name">{row.name}</span>
-										{#if row.title}<span class="tag tag-glory">{row.title}</span>{/if}
+										{#if row.title && !parts}<span class="tag tag-glory">{row.title}</span>{/if}
 										{#if row.makeup}<span class="tag">補算達標</span>{/if}
 										{#if row.position}
 											<span class="position">{positionLabel(row.position)}</span>
@@ -61,10 +64,29 @@
 									</span>
 								</a>
 							</td>
-							<td class="num">
-								{board.kind === 'rate' ? formatMetricValue(board.key, row.value) : row.value}
-								{#if board.kind === 'rate'}<span class="sample">{row.numerator}／{row.denominator}</span>{/if}
-							</td>
+							{#if parts}
+								<td class="num" aria-label={[
+									`${board.label} ${row.value} 分`,
+									`${STAT_LABELS.attack_points} ${parts.attack_points} 分`,
+									`${STAT_LABELS.block_points} ${parts.block_points} 分`,
+									`${STAT_LABELS.serve_points} ${parts.serve_points} 分`
+								].join('，')}>
+									<div class="total">
+										{#if row.title}<span class="tag tag-glory">{row.title}</span>{/if}
+										{row.value}
+									</div>
+									<div class="breakdown">
+										<span>攻 {parts.attack_points}</span>
+										<span>攔 {parts.block_points}</span>
+										<span>發 {parts.serve_points}</span>
+									</div>
+								</td>
+							{:else}
+								<td class="num">
+									{board.kind === 'rate' ? formatMetricValue(board.key, row.value) : row.value}
+									{#if board.kind === 'rate'}<span class="sample">{row.numerator}／{row.denominator}</span>{/if}
+								</td>
+							{/if}
 						</tr>
 					{/each}
 				</tbody>
@@ -104,6 +126,43 @@
 	   比率榜的項目名最長七個字（每局接發球到位），數值欄表頭要能換行 */
 	th.num {
 		white-space: normal;
+	}
+
+	.card.scoring {
+		container-type: inline-size;
+		padding-inline: var(--space-3);
+	}
+	.scoring .rank { inline-size: 2rem; padding-inline: 0; }
+	.scoring :is(th, td):nth-child(2) { padding-inline: var(--space-1); }
+	.scoring .num {
+		inline-size: 9.25rem;
+		padding-inline: var(--space-1);
+	}
+	.scoring .player { gap: var(--space-1); }
+	.scoring .name {
+		grid-column: 1 / -1;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.total, .breakdown {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
+		column-gap: var(--space-2);
+	}
+	.breakdown {
+		column-gap: var(--space-1);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+	.breakdown span { white-space: nowrap; }
+
+	@container (max-width: 16rem) {
+		.scoring .num { inline-size: 42%; }
+		.scoring .player { flex-wrap: wrap; }
+		.scoring .identity { flex-basis: 4.5rem; }
 	}
 
 	.identity {

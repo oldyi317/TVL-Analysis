@@ -78,6 +78,7 @@ def test_golden_set_rows_are_excluded_from_counts_rates_and_thresholds(export_js
     payload, _ = export_json(build_golden, "leaders")
     boards = {b["key"]: b for b in payload["leaders"][0]["boards"]}
     assert boards["total_points"]["rows"][0]["value"] == 9
+    assert boards["total_points"]["rows"][0]["breakdown"] == {"attack_points": 9, "block_points": 0, "serve_points": 0}
     assert boards["attack_points"]["rows"][0]["value"] == 9
     # 球隊已打 8 局，攻擊門檻 16 次；正規場次只有 14 次，含黃金決勝局才會是 20 次而跨過門檻
     assert boards["attack_success_rate"]["rows"] == []
@@ -171,14 +172,15 @@ def test_leaders_only_count_regular_season_and_expose_scope(export_json):
         seed_registration(conn, 1, 1, 1)
         conn.execute(MATCH_SQL_ROUND, (1, "M", 21, "2025-11-01", "屏東台電", "雲林美津濃", 1, 2, "例行賽 Week 1", 3, 1))
         conn.execute(MATCH_SQL_ROUND, (2, "M", 21, "2026-03-01", "屏東台電", "雲林美津濃", 1, 2, "總決賽 Week 19", 3, 0))
-        seed_stat(conn, 1, stat(12), "2025-11-01", "雲林美津濃")
-        seed_stat(conn, 1, stat(30), "2026-03-01", "雲林美津濃")
+        seed_stat(conn, 1, (3, 20, 9, 2, 10, 1, 0, 0, 0, 0, 0, 0, 12), "2025-11-01", "雲林美津濃")
+        seed_stat(conn, 1, (3, 35, 25, 3, 12, 2, 0, 0, 0, 0, 0, 0, 30), "2026-03-01", "雲林美津濃")
 
     payload, _ = export_json(build_round, "leaders")
     scope = payload["leaders"][0]
     assert scope["scope"] == "regular" and scope["games"] == 1 and scope["through_date"] == "2025-11-01"
     total = next(b for b in scope["boards"] if b["key"] == "total_points")
     assert total["rows"][0]["value"] == 12
+    assert total["rows"][0]["breakdown"] == {"attack_points": 9, "block_points": 2, "serve_points": 1}
 
 
 def test_playoff_only_player_is_absent(export_json):

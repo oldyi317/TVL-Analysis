@@ -57,6 +57,31 @@ def loaded(player_id=1, **changes):
     return rate_row(player_id, **{**totals, **changes})
 
 
+def test_only_total_points_rows_include_the_scoring_breakdown():
+    player = loaded(total_points=20, attack_points=17, block_points=3, serve_points=0)
+    boards = compute_leaders([player], {1: 4})
+    for board in boards:
+        leader, = board["rows"]
+        if board["key"] == "total_points":
+            assert leader["breakdown"] == {"attack_points": 17, "block_points": 3, "serve_points": 0}
+        else:
+            assert "breakdown" not in leader
+
+
+def test_mismatched_scoring_breakdown_warns_and_preserves_original_values(caplog):
+    rows = [
+        loaded(1, total_points=20, attack_points=15, block_points=2, serve_points=1),
+        loaded(2, total_points=10, attack_points=8, block_points=1, serve_points=1),
+    ]
+    leader = compute_leaders(rows, {1: 4})[0]["rows"][0]
+    assert leader["value"] == 20
+    assert leader["breakdown"] == {"attack_points": 15, "block_points": 2, "serve_points": 1}
+    warning, = caplog.records
+    assert warning.levelname == "WARNING"
+    assert "player_id=1" in warning.getMessage()
+    assert "總得分" in warning.getMessage()
+
+
 def rate_board(rows, key, team_sets=None, apply_makeup=False):
     boards = compute_leaders(rows, {1: 10} if team_sets is None else team_sets, apply_makeup=apply_makeup)
     return next(b for b in boards if b["key"] == key)
