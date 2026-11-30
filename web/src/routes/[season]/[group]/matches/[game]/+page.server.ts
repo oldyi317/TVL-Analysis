@@ -1,10 +1,10 @@
 import { error } from '@sveltejs/kit';
 import { findBoxScore, toBoxScoreView, toMatchTopView } from '#lib/boxScore.js';
-import boxScoresJson from '#lib/data/box_scores.json';
 import teamAdvancedJson from '#lib/data/team_advanced.json';
-import type { BoxScoresData, TeamAdvancedData } from '#lib/data/types.js';
+import type { TeamAdvancedData } from '#lib/data/types.js';
 import { headToHead, isPlayed } from '#lib/match.js';
 import { parseId, requireSeasonGroup } from '#lib/route.js';
+import { boxScores } from '#lib/server/data.js';
 import { findMatch, matchEntries, matchesFor, players } from '#lib/site.js';
 import { postgameComparison, pregameComparison } from '#lib/teamAdvanced.js';
 import type { EntryGenerator, PageServerLoad } from './$types';
@@ -27,7 +27,7 @@ export const load: PageServerLoad = ({ params }) => {
 	const postgame = played
 		? (postgameComparison(teamAdvanced, season.cup_id, group, match.game_id, match.home.team_id, match.away.team_id) ?? null)
 		: null;
-	const game = findBoxScore(boxScoresJson as BoxScoresData, season.cup_id, group, match.game_id);
+	const game = findBoxScore(boxScores, season.cup_id, group, match.game_id);
 	return {
 		season,
 		group,
