@@ -67,8 +67,8 @@
 									</span>
 								</a>
 							</td>
-							{#if parts}
-								<td class="num">
+							<td class="num">
+								{#if parts}
 									<span class="total">
 										{#if row.title}<span class="tag tag-glory">{row.title}</span>{/if}
 										{row.value}
@@ -78,13 +78,11 @@
 											<span class="part"><span class="sr">{STAT_LABELS[key]}</span><span aria-hidden="true">{short}</span><span>{parts[key]}</span></span>
 										{/each}
 									</span>
-								</td>
-							{:else}
-								<td class="num">
+								{:else}
 									{board.kind === 'rate' ? formatMetricValue(board.key, row.value) : row.value}
 									{#if board.kind === 'rate'}<span class="sample">{row.numerator}／{row.denominator}</span>{/if}
-								</td>
-							{/if}
+								{/if}
+							</td>
 						</tr>
 					{/each}
 				</tbody>
