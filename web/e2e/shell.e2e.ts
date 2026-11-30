@@ -107,6 +107,16 @@ test.describe('手機底部分頁列', () => {
 		await expect(sheet(page).getByRole('link', { name: '球員' })).not.toHaveAttribute('aria-current', 'page');
 	});
 
+	// e2e 預設擋 service worker：register() 不丟錯也不給註冊物件，要和不支援的瀏覽器一樣
+	test('註冊不到 service worker 時：頁面不丟錯，「更多」面板沒有離線狀態那一行', async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(String(error)));
+		await page.goto(`${group}/`);
+		await openMoreSheet(page);
+		await expect(sheet(page).getByText(/離線/)).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
 	test('面板每個項目至少 44px 高', async ({ page }) => {
 		await page.goto(`${group}/`);
 		await openMoreSheet(page);

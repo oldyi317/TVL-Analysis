@@ -542,12 +542,8 @@ test.describe('首頁提示卡', () => {
 				}
 			});
 		});
-		// e2e 封鎖 service worker 時 register() 回 undefined，站台註冊那一段每次載入都會丟這個錯，與 localStorage 無關
-		const blockedWorker = "reading 'addEventListener'";
 		const errors: string[] = [];
-		page.on('pageerror', (error) => {
-			if (!error.message.includes(blockedWorker)) errors.push(String(error));
-		});
+		page.on('pageerror', (error) => errors.push(String(error)));
 		await page.goto(HOME);
 		await expect(card(page)).toBeVisible();
 		await closeButton(page).click();
