@@ -5,8 +5,8 @@ from tests.conftest import seed_player, seed_registration, seed_stat
 MATCH_SQL = """
     INSERT INTO matches (game_id, gender, cup_id, match_date, is_golden_set, home_team, away_team,
                          home_team_id, away_team_id, home_set1, home_set2, home_set3, home_set4,
-                         away_set1, away_set2, away_set3, away_set4)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         away_set1, away_set2, away_set3, away_set4, home_sets_won, away_sets_won)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 THREE_SETS = (25, 25, 25, None, 20, 22, 23, None)
 FOUR_SETS = (25, 25, 20, 25, 10, 12, 25, 15)
@@ -14,7 +14,13 @@ FOUR_SETS = (25, 25, 20, 25, 10, 12, 25, 15)
 
 def match(conn, game_id, home, away, sets=THREE_SETS, gender="M", cup_id=21, date="2025-11-01", golden=0):
     (home_name, home_id), (away_name, away_id) = home, away
-    conn.execute(MATCH_SQL, (game_id, gender, cup_id, date, golden, home_name, away_name, home_id, away_id, *sets))
+    pairs = [(h, a) for h, a in zip(sets[:4], sets[4:]) if h is not None and a is not None]
+    home_won = sum(h > a for h, a in pairs) if pairs else None
+    away_won = sum(a > h for h, a in pairs) if pairs else None
+    conn.execute(
+        MATCH_SQL,
+        (game_id, gender, cup_id, date, golden, home_name, away_name, home_id, away_id, *sets, home_won, away_won),
+    )
 
 
 def stat(attack=(0, 0), block=0, serve=(0, 0), receive=(0, 0), dig=(0, 0), sets=(0, 0), sets_played=3):

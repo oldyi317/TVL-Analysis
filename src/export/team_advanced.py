@@ -5,6 +5,7 @@
 import logging
 from collections.abc import Iterable, Mapping
 
+from src.export.games import Game
 from src.export.metrics import columns, measure
 
 logger = logging.getLogger(__name__)
@@ -27,29 +28,29 @@ def _game_points(skill: Mapping[str, int], total_points: int, game_id: int, team
             "opponent_error": opponent_error, "total": total_points}
 
 
-def _team_totals(games: Iterable[Mapping], scores: Mapping[int, Mapping[str, int]]) -> list[dict]:
+def _team_totals(games: Iterable[Game]) -> list[dict]:
     totals: dict[int, dict] = {}
     for game in games:
-        for side in ("home", "away"):
-            rows = game[side]
+        match = game.match
+        sets = match.sets or 0
+        for rows, points in ((game.home, match.home_points), (game.away, match.away_points)):
             if not rows:
                 continue
             team = totals.setdefault(rows[0]["team_id"], {
                 "team_id": rows[0]["team_id"], "games": 0, "sets": 0, "total": 0, "opponent_error": 0,
                 **dict.fromkeys(TOTAL_FIELDS, 0), "trend": [],
             })
-            score = scores[game["game_id"]]
             team["games"] += 1
-            team["sets"] += score["sets"]
+            team["sets"] += sets
             skill = {field: sum(row[field] for row in rows) for field in TOTAL_FIELDS}
             for field in TOTAL_FIELDS:
                 team[field] += skill[field]
-            game_points = _game_points(skill, score[f"{side}_points"], game["game_id"], team["team_id"])
+            game_points = _game_points(skill, points, match.game_id, team["team_id"])
             team["trend"].append({
-                "game_id": game["game_id"], "date": game["date"],
-                "opponent_id": score["away_team_id" if side == "home" else "home_team_id"],
+                "game_id": match.game_id, "date": match.date,
+                "opponent_id": match.opponent_of(team["team_id"]),
                 "points": game_points,
-                "metrics": {key: _metric(skill, key, sets=score["sets"]) for key in METRICS},
+                "metrics": {key: _metric(skill, key, sets=sets) for key in METRICS},
             })
             team["total"] += game_points["total"]
             team["opponent_error"] += game_points["opponent_error"]
@@ -64,7 +65,7 @@ def _metric(totals: Mapping, key: str, sets: int) -> dict:
             "value": None if result.value is None else round(result.value, 2)}
 
 
-def compute_team_advanced(games: Iterable[Mapping], scores: Mapping[int, Mapping[str, int]]) -> list[dict]:
+def compute_team_advanced(games: Iterable[Game]) -> list[dict]:
     """名次規則同排行榜：同值同名次、下一名跳號；沒有值的名次為 None。"""
     teams = [
         {"team_id": t["team_id"], "games": t["games"],
@@ -72,7 +73,7 @@ def compute_team_advanced(games: Iterable[Mapping], scores: Mapping[int, Mapping
                     "opponent_error": t["opponent_error"], "total": t["total"]},
          "metrics": {key: _metric(t, key, sets=t["sets"]) for key in METRICS},
          "trend": t["trend"]}
-        for t in _team_totals(games, scores)
+        for t in _team_totals(games)
     ]
     for key in METRICS:
         values = [t["metrics"][key]["value"] for t in teams if t["metrics"][key]["value"] is not None]

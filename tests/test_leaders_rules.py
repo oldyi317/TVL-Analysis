@@ -1,8 +1,10 @@
+from src.export.games import Game, GoldenSet
 from src.export.leaders import (
     RATE_BOARDS, compute_leaders, compute_match_top, compute_volume_rates, count_team_sets,
     regular_totals, threshold_text, top_ranked,
 )
 from src.export.player_seasons import STAT_FIELDS
+from src.utils.match_lookup import Match
 
 
 def row(player_id, name, total_points, position="S"):
@@ -342,10 +344,10 @@ def entry(player_id, team_id, **stats):
     return {"player_id": player_id, "team_id": team_id, "jersey_number": None, "position": None, **base, **stats}
 
 
-def game(game_id, home_rows, away_rows, home_team_id=1, away_team_id=2, sets=4, round_name="例行賽 Week 1"):
-    return {"game_id": game_id, "date": "2025-11-01", "home": home_rows, "away": away_rows,
-            "golden_set": None, "home_team_id": home_team_id, "away_team_id": away_team_id,
-            "round_name": round_name, "sets": sets}
+def game(game_id, home_rows, away_rows, home_team_id=1, away_team_id=2, sets=4, round_name="例行賽 Week 1",
+         golden=False):
+    match = Match(21, game_id, "M", "2025-11-01", home_team_id, away_team_id, round_name, sets, 0, 0)
+    return Game(match, home_rows, away_rows, GoldenSet([], []) if golden else None)
 
 
 def test_regular_totals_sum_stat_fields_and_count_games():
@@ -490,8 +492,8 @@ def test_volume_rates_exclude_makeup_rows():
 
 
 def test_count_team_sets_adds_one_set_per_golden_set_game_only_when_asked():
-    plain = {"home_team_id": 1, "away_team_id": 2, "sets": 3, "golden_set": None}
-    golden = {"home_team_id": 1, "away_team_id": 3, "sets": 4, "golden_set": {"home": [], "away": []}}
+    plain = game(1, [], [], sets=3)
+    golden = game(2, [], [], away_team_id=3, sets=4, golden=True)
     assert count_team_sets([plain, golden]) == {1: 7, 2: 3, 3: 4}
     assert count_team_sets([plain, golden], include_golden_set=True) == {1: 8, 2: 3, 3: 5}
 

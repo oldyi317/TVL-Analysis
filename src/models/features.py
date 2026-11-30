@@ -6,6 +6,7 @@
 import pandas as pd
 
 from src.utils.logger import get_logger
+from src.utils.match_lookup import Match, MatchLookup
 from src.utils.match_status import has_result
 
 logger = get_logger(__name__)
@@ -15,41 +16,27 @@ GAME_STAT_COLS = ["ASR", "GP_pct", "DIG_pct", "BLK_per_set", "ACE_pct"]
 
 # total_sets：個人出賽局數優先，為 NULL（官網 box score 來源）時退回該場賽事的實際局數。
 _TEAM_MATCH_SQL = """
-    WITH team_match AS (
-        SELECT s.match_date,
-               r.team_id,
-               r.gender,
-               s.opponent,
-               a.team_id                AS opp_team_id,
-               SUM(s.attack_points)     AS atk_pts,
-               SUM(s.attack_total)      AS atk_tot,
-               SUM(s.block_points)      AS blk_pts,
-               SUM(s.serve_points)      AS srv_pts,
-               SUM(s.serve_total)       AS srv_tot,
-               SUM(s.receive_excellent) AS rcv_exc,
-               SUM(s.receive_total)     AS rcv_tot,
-               SUM(s.dig_excellent)     AS dig_exc,
-               SUM(s.dig_total)         AS dig_tot,
-               SUM(s.total_points)      AS total_points,
-               MAX(s.sets_played)       AS played_sets
-        FROM player_match_stats s
-        JOIN roster_registrations r ON s.registration_id = r.registration_id
-        LEFT JOIN team_aliases a
-               ON a.alias = TRIM(s.opponent) AND a.gender = r.gender AND a.source <> 'ext_stats'
-        WHERE s.is_golden_set = 0
-        GROUP BY s.match_date, r.team_id, r.gender, s.opponent, a.team_id
-    )
-    SELECT t.match_date, t.team_id, t.gender, t.opponent, t.opp_team_id,
-           t.atk_pts, t.atk_tot, t.blk_pts, t.srv_pts, t.srv_tot,
-           t.rcv_exc, t.rcv_tot, t.dig_exc, t.dig_tot, t.total_points,
-           COALESCE(t.played_sets, m.home_sets_won + m.away_sets_won) AS total_sets
-    FROM team_match t
-    LEFT JOIN matches m
-           ON m.match_date = t.match_date
-          AND m.gender = t.gender
-          AND m.is_golden_set = 0
-          AND ((m.home_team_id = t.team_id AND m.away_team_id = t.opp_team_id)
-               OR (m.home_team_id = t.opp_team_id AND m.away_team_id = t.team_id))
+    SELECT s.match_date,
+           r.team_id,
+           r.gender,
+           s.opponent,
+           MIN(s.stat_id)           AS stat_id,
+           SUM(s.attack_points)     AS atk_pts,
+           SUM(s.attack_total)      AS atk_tot,
+           SUM(s.block_points)      AS blk_pts,
+           SUM(s.serve_points)      AS srv_pts,
+           SUM(s.serve_total)       AS srv_tot,
+           SUM(s.receive_excellent) AS rcv_exc,
+           SUM(s.receive_total)     AS rcv_tot,
+           SUM(s.dig_excellent)     AS dig_exc,
+           SUM(s.dig_total)         AS dig_tot,
+           SUM(s.total_points)      AS total_points,
+           MAX(s.sets_played)       AS played_sets
+    FROM player_match_stats s
+    JOIN roster_registrations r ON s.registration_id = r.registration_id
+    WHERE s.is_golden_set = 0
+    GROUP BY s.match_date, r.team_id, r.gender, s.opponent
+    ORDER BY s.match_date, r.team_id, r.gender, s.opponent
 """
 
 
@@ -62,9 +49,28 @@ _TEAM_MATCH_KEYS = ["match_date", "team_id", "gender", "opponent"]
 
 def load_team_match_stats(conn) -> pd.DataFrame:
     df = pd.read_sql_query(_TEAM_MATCH_SQL, conn)
-    dup = df.duplicated(_TEAM_MATCH_KEYS, keep=False)
-    if dup.any():
-        raise ValueError(f"同日同隊對同一對手有多場賽事，無法決定局數：\n{df.loc[dup, _TEAM_MATCH_KEYS].to_string(index=False)}")
+    lookup = MatchLookup.load(conn)
+    opponent_ids = []
+    total_sets = []
+    ambiguous = []
+    for i, row in enumerate(df.itertuples(index=False)):
+        match = lookup.of_stat(row.stat_id)
+        sets = None if pd.isna(row.played_sets) else int(row.played_sets)
+        if isinstance(match, Match):
+            opponent_ids.append(match.opponent_of(row.team_id))
+            if sets is None:
+                sets = match.sets
+        else:
+            opponent_ids.append(match.opponent_team_id)
+            if match.found > 1:
+                ambiguous.extend([i] * match.found)
+        total_sets.append(sets)
+    if ambiguous:
+        detail = df.loc[ambiguous, _TEAM_MATCH_KEYS].to_string(index=False)
+        raise ValueError(f"同日同隊對同一對手有多場賽事，無法決定局數：\n{detail}")
+    df = df.drop(columns=["stat_id", "played_sets"])
+    df.insert(len(_TEAM_MATCH_KEYS), "opp_team_id", pd.Series(opponent_ids))
+    df["total_sets"] = pd.Series(total_sets)
     no_sets = df[df["total_sets"].isna()]
     if not no_sets.empty:
         logger.warning("%d 筆球隊單場統計無出賽局數且對不回賽事，每局攔網以 0 計：\n%s",
