@@ -130,10 +130,12 @@
 	   名次表是 fixed layout，欄寬取自表頭；表頭與分項同為 text-sm、600，
 	   所以數值欄的寬度直接用分項那一行的字寬來算：三組「一個字＋0.25em＋數字」，數字共七位
 	   （攻三位、攔與發各兩位，歷年最大是 498、89、41），加兩個間距與左右內距。
-	   字與數字之間用 gap 而不是空白字元，空白的寬度各字型不同，算不準 */
-	.card.scoring {
-		container-type: inline-size;
-		padding-inline: var(--space-3);
+	   字與數字之間用 gap 而不是空白字元，空白的寬度各字型不同，算不準。
+	   多欄版面時這張卡佔兩欄（排行榜頁的 .wide），卡片才夠寬放這一行 */
+	.card.scoring { padding-inline: var(--space-3); }
+	/* 320px 的手機：內距再縮一級，三個字的姓名才不折行 */
+	@media (max-width: 22.5rem) {
+		.card.scoring { padding-inline: var(--space-2); }
 	}
 	.scoring .rank { inline-size: 2rem; padding-inline: 0; }
 	.scoring :is(th, td):nth-child(2) { padding-inline: var(--space-1); }
@@ -158,14 +160,6 @@
 		min-inline-size: calc(1.25em + 2ch);
 	}
 	.part:first-child { min-inline-size: calc(1.25em + 3ch); }
-
-	/* 卡片內寬放不下一行分項時（桌面三欄的窄卡、320px 的手機）：分項改成直排，數值欄回到一般寬度 */
-	@container (max-width: 19rem) {
-		.scoring th.num { inline-size: 4.5rem; }
-		.total { flex-wrap: wrap; }
-		.breakdown { flex-direction: column; align-items: flex-end; }
-		.part { min-inline-size: 0; }
-	}
 
 	.sr {
 		position: absolute;
