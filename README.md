@@ -64,6 +64,7 @@ TVL-Analysis/
 │   │   ├── season_backfill.py     # 歷史賽季一次性回填（各局得分＋週登錄＋單場數據＋待確認清單，ADR 0010）
 │   │   └── cleaner.py             # 資料清洗與異常檢查（只標記異常，不插補）
 │   ├── export/
+│   │   ├── games.py               # 正賽與黃金決勝局的單場數據
 │   │   ├── site_data.py           # 靜態站 JSON 匯出器（僅用 Python 標準庫）
 │   │   ├── standings.py           # 戰績排序與積分計算
 │   │   ├── player_seasons.py      # 球員跨季匯總與主要位置判定
@@ -76,6 +77,7 @@ TVL-Analysis/
 │   └── utils/
 │       ├── constants.py           # 共用常數（連線設定、賽季常數、headers）
 │       ├── db_config.py           # SQLite 連線管理（啟用 foreign_keys）
+│       ├── match_lookup.py        # 以統計列查詢所屬賽事
 │       ├── match_status.py        # 賽事完賽／未開打判定條件
 │       ├── seasons.py             # 賽季查詢輔助函式
 │       ├── teams.py               # 隊名別名解析與球隊身分查詢

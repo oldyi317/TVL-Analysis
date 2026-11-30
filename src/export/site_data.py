@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import median
 from zoneinfo import ZoneInfo
 
+from src.export.games import Game, load_games
 from src.export.leaders import (
     compute_leaders, compute_match_top, compute_volume_rates, count_team_sets, regular_totals,
 )
@@ -18,8 +19,8 @@ from src.export.standings import compute_standings
 from src.export.team_advanced import compute_team_advanced
 from src.export.thresholds import RATIO_KEYS
 from src.utils.db_config import DB_PATH, PROJECT_ROOT, get_connection
-from src.utils.match_status import HAS_RESULT_WHERE
-from src.utils.teams import UnknownTeamError, resolve_team
+from src.utils.match_lookup import Match, MatchLookup
+from src.utils.match_status import HAS_RESULT_WHERE, set_pairs
 
 DEFAULT_OUT_DIR = PROJECT_ROOT / "web" / "src" / "lib" / "data"
 DEFAULT_PUSH_DIR = PROJECT_ROOT / "web" / "static" / "push"
@@ -163,11 +164,6 @@ def _weekday(iso_date: str) -> str:
     return WEEKDAYS[date.fromisoformat(iso_date).weekday()]
 
 
-def _set_pairs(scores: list) -> list[list[int]]:
-    home, away = scores[:5], scores[5:]
-    return [[h, a] for h, a in zip(home, away) if h is not None and a is not None]
-
-
 def _match_entry(row: tuple) -> dict:
     (game_id, match_date, start_time, venue, round_name,
      home_id, away_id, home_sets_won, away_sets_won, home_win_prob, *scores) = row
@@ -182,7 +178,7 @@ def _match_entry(row: tuple) -> dict:
         "week": week,
         "home_team_id": home_id,
         "away_team_id": away_id,
-        "sets": _set_pairs(scores),
+        "sets": set_pairs(scores),
         "home_sets_won": home_sets_won,
         "away_sets_won": away_sets_won,
         "golden_set": None,
@@ -360,7 +356,7 @@ def _distribution_entry(cup_id: int, group: str, position: str, metrics: dict[st
     }
 
 
-def _player_advanced_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, dict]]) -> dict:
+def _player_advanced_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, Game]]) -> dict:
     players: list[dict] = []
     dists: list[dict] = []
     for cup_id, gender, rows in _advanced_scopes(conn):
@@ -420,96 +416,6 @@ def _rosters_payload(conn: sqlite3.Connection) -> dict:
     return {"rosters": ordered}
 
 
-def _resolve_opponents(conn: sqlite3.Connection) -> dict[str, tuple[int, str] | None]:
-    names = [r[0] for r in conn.execute("SELECT DISTINCT opponent FROM player_match_stats")]
-    resolved: dict[str, tuple[int, str] | None] = {}
-    for name in names:
-        try:
-            resolved[name] = resolve_team(conn, name)
-        except UnknownTeamError:
-            resolved[name] = None
-    return resolved
-
-
-def _parent_matches(conn: sqlite3.Connection) -> dict[tuple, list[tuple]]:
-    matches: dict[tuple, list[tuple]] = {}
-    for cup_id, game_id, gender, match_date, home_id, away_id, round_name, home_sets, away_sets in conn.execute(
-        """
-        SELECT cup_id, game_id, gender, match_date, home_team_id, away_team_id,
-               round_name, home_sets_won, away_sets_won
-        FROM matches WHERE is_golden_set = 0 AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL
-        """
-    ):
-        key = (match_date, gender, frozenset((home_id, away_id)))
-        sets = None if home_sets is None or away_sets is None else home_sets + away_sets
-        matches.setdefault(key, []).append((cup_id, game_id, match_date, home_id, away_id, round_name, sets))
-    return matches
-
-
-def _match_for_stat(matches: dict, opponents: dict, match_date: str, team_id: int, gender: str,
-                    opponent: str) -> tuple[tuple | None, str | None]:
-    opp = opponents.get(opponent)
-    if opp is None:
-        return None, "對手隊名無法解析"
-    opp_team_id, opp_gender = opp
-    if opp_gender != gender:
-        return None, "對手組別與登錄組別不符"
-    found = matches.get((match_date, gender, frozenset((team_id, opp_team_id))), [])
-    if len(found) != 1:
-        return None, f"對不回賽事（符合 {len(found)} 場）"
-    return found[0], None
-
-
-def _stat_entry(player_id: int, team_id: int, jersey, position, *values) -> dict:
-    return {
-        "player_id": player_id, "team_id": team_id, "jersey_number": jersey, "position": position,
-        **dict(zip(STAT_FIELDS, values)),
-    }
-
-
-def _side_rows(game: dict, golden: int, side: str) -> list:
-    if not golden:
-        return game[side]
-    if game["golden_set"] is None:
-        game["golden_set"] = {"home": [], "away": []}
-    return game["golden_set"][side]
-
-
-def _box_score_games(conn: sqlite3.Connection) -> dict[tuple[int, str], dict[int, dict]]:
-    matches = _parent_matches(conn)
-    opponents = _resolve_opponents(conn)
-    sums = ", ".join((f"s.{f}" if f == "sets_played" else f"COALESCE(s.{f}, 0)") for f in STAT_FIELDS)
-    stat_rows = conn.execute(
-        f"""
-        SELECT s.stat_id, s.match_date, r.team_id, r.gender, s.opponent, s.is_golden_set,
-               r.player_id, r.jersey_number, r.position, {sums}
-        FROM player_match_stats s
-        JOIN roster_registrations r ON r.registration_id = s.registration_id
-        ORDER BY r.jersey_number IS NULL, r.jersey_number, r.player_id, s.stat_id
-        """
-    ).fetchall()
-    games: dict[tuple[int, str], dict[int, dict]] = {}
-    for stat_id, match_date, team_id, gender, opponent, golden, player_id, *rest in stat_rows:
-        found, reason = _match_for_stat(matches, opponents, match_date, team_id, gender, opponent)
-        if found is None:
-            logger.warning(
-                "統計列排除 stat_id=%s match_date=%s team_id=%s opponent=%s：%s",
-                stat_id, match_date, team_id, opponent, reason,
-            )
-            continue
-        cup_id, game_id, match_date, home_id, away_id, round_name, sets = found
-        game = games.setdefault((cup_id, gender), {}).setdefault(
-            game_id, {"game_id": game_id, "date": match_date, "home": [], "away": [], "golden_set": None,
-                      "home_team_id": home_id, "away_team_id": away_id, "round_name": round_name, "sets": sets}
-        )
-        side = "home" if team_id == home_id else "away"
-        _side_rows(game, golden, side).append(_stat_entry(player_id, team_id, *rest))
-    return games
-
-
-GAME_INTERNAL_KEYS = {"date", "home_team_id", "away_team_id", "round_name", "sets"}
-
-
 PLAYER_GAME_METRICS = (
     "attack_success_rate", "serve_point_rate", "blocks_per_set",
     "receive_excellent_rate", "dig_excellent_rate", "set_excellent_rate",
@@ -524,25 +430,28 @@ def _regular_stat_row(row: dict, sets: int | None) -> dict:
     return {**row, "metrics": metrics}
 
 
-def _box_scores_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, dict]]) -> dict:
+def _box_score(game: Game, names: dict[int, str]) -> dict:
+    golden = game.golden_set
+    return {
+        "game_id": game.match.game_id,
+        "home": [_regular_stat_row(row, game.match.sets) for row in game.home],
+        "away": [_regular_stat_row(row, game.match.sets) for row in game.away],
+        "golden_set": {"home": golden.home, "away": golden.away} if golden else None,
+        "top_performers": compute_match_top((*game.home, *game.away), names),
+    }
+
+
+def _box_scores_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, Game]]) -> dict:
     cup_ids = [r[0] for r in conn.execute("SELECT cup_id FROM seasons ORDER BY cup_id")]
     names = _player_names(conn)
     box_scores = []
     for cup_id in cup_ids:
         for gender, group in GROUP_BY_GENDER.items():
-            ordered = sorted(games.get((cup_id, gender), {}).values(), key=lambda g: (g["date"], g["game_id"]))
+            ordered = sorted(games.get((cup_id, gender), {}).values(), key=lambda g: (g.match.date, g.match.game_id))
             box_scores.append({
                 "cup_id": cup_id,
                 "group": group,
-                "games": [
-                    {
-                        **{k: v for k, v in g.items() if k not in GAME_INTERNAL_KEYS},
-                        "home": [_regular_stat_row(row, g["sets"]) for row in g["home"]],
-                        "away": [_regular_stat_row(row, g["sets"]) for row in g["away"]],
-                        "top_performers": compute_match_top((*g["home"], *g["away"]), names),
-                    }
-                    for g in ordered
-                ],
+                "games": [_box_score(game, names) for game in ordered],
             })
     return {"box_scores": box_scores}
 
@@ -573,18 +482,18 @@ def _regular_complete(conn: sqlite3.Connection) -> dict[tuple[int, str], tuple[i
     return found
 
 
-def _leaders_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, dict]]) -> dict:
+def _leaders_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, Game]]) -> dict:
     names = _player_names(conn)
     shorts = _team_shorts(conn)
     leaders = []
     schedule = _regular_complete(conn)
     for cup_id, gender, rows in _advanced_scopes(conn, exclude_golden_set=True):
-        regular = [g for g in games.get((cup_id, gender), {}).values() if (g["round_name"] or "").startswith("例行賽")]
-        dates = [g["date"] for g in regular]
+        regular = [g for g in games.get((cup_id, gender), {}).values() if g.match.is_regular]
+        dates = [g.match.date for g in regular]
         totals = regular_totals(regular)
         team_sets = count_team_sets(regular)
         total, scored, scheduled_ids = schedule.get((cup_id, gender), (0, 0, set()))
-        regular_complete = total > 0 and total == scored and scheduled_ids <= {g["game_id"] for g in regular}
+        regular_complete = total > 0 and total == scored and scheduled_ids <= {g.match.game_id for g in regular}
         named = [
             {**{k: r[k] for k in ("player_id", "team_id", "position")}, **totals[r["player_id"]],
              "name": names[r["player_id"]], "team_short": shorts[(r["team_id"], gender)]}
@@ -607,33 +516,17 @@ def _season_short(season_names_by_team: dict, shorts: dict, team_id: int, gender
     return season_name[1] if season_name else shorts[(team_id, gender)]
 
 
-def _opponent_short(opponents: dict, season_names_by_team: dict, shorts: dict, opponent: str, gender: str,
-                    cup_id: int) -> str:
-    resolved = opponents.get(opponent)
-    if resolved is None or resolved[1] != gender:
-        return opponent
-    return _season_short(season_names_by_team, shorts, resolved[0], gender, cup_id)
-
-
-def _game_id(matches: dict, opponents: dict, match_date: str, team_id: int, gender: str, opponent: str,
-             cup_id: int) -> int | None:
-    found, _ = _match_for_stat(matches, opponents, match_date, team_id, gender, opponent)
-    return found[1] if found and found[0] == cup_id else None
-
-
-def _records_payload(conn: sqlite3.Connection) -> dict:
+def _records_payload(conn: sqlite3.Connection, lookup: MatchLookup) -> dict:
     seasons = _seasons_payload(conn)
     season_names = {s["cup_id"]: s["name"] for s in seasons["seasons"]}
     players = _player_names(conn)
     shorts = _team_shorts(conn)
     season_names_by_team = _season_names_by_team(conn)
-    matches = _parent_matches(conn)
-    opponents = _resolve_opponents(conn)
     fields = PLAY_FIELDS
     match_rows: dict[str, list[dict]] = {gender: [] for gender in GROUP_BY_GENDER}
-    for gender, cup_id, player_id, team_id, match_date, opponent, *values in conn.execute(
+    for stat_id, gender, cup_id, player_id, team_id, match_date, opponent, *values in conn.execute(
         f"""
-        SELECT r.gender, r.cup_id, r.player_id, r.team_id, s.match_date, s.opponent,
+        SELECT s.stat_id, r.gender, r.cup_id, r.player_id, r.team_id, s.match_date, s.opponent,
                {", ".join(f"s.{f}" for f in fields)}
         FROM player_match_stats s
         JOIN roster_registrations r ON r.registration_id = s.registration_id
@@ -641,13 +534,22 @@ def _records_payload(conn: sqlite3.Connection) -> dict:
         ORDER BY s.match_date, s.stat_id
         """
     ):
+        match = lookup.of_stat(stat_id)
+        if isinstance(match, Match):
+            opponent_id = match.opponent_of(team_id)
+            game_id = match.game_id if match.cup_id == cup_id else None
+        else:
+            opponent_id = match.opponent_team_id
+            game_id = None
+        if opponent_id is not None:
+            opponent = _season_short(season_names_by_team, shorts, opponent_id, gender, cup_id)
         match_rows[gender].append({
             "player_id": player_id, "name": players[player_id], "cup_id": cup_id,
             "season": season_names[cup_id], "in_progress": cup_id == seasons["current_cup_id"],
             "team_id": team_id, "match_date": match_date, "stats": dict(zip(fields, values)),
             "team_short": _season_short(season_names_by_team, shorts, team_id, gender, cup_id),
-            "opponent": _opponent_short(opponents, season_names_by_team, shorts, opponent, gender, cup_id),
-            "game_id": _game_id(matches, opponents, match_date, team_id, gender, opponent, cup_id),
+            "opponent": opponent,
+            "game_id": game_id,
         })
     records = []
     for gender, group in GROUP_BY_GENDER.items():
@@ -668,26 +570,13 @@ def _records_payload(conn: sqlite3.Connection) -> dict:
     return {"records": records}
 
 
-def _team_advanced_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, dict]]) -> dict:
-    set_columns = ", ".join(f"{side}_set{n}" for side in ("home", "away") for n in range(1, 6))
-    scores: dict[str, dict[int, dict[str, int]]] = {gender: {} for gender in GROUP_BY_GENDER}
-    for gender, game_id, home_id, away_id, *set_scores in conn.execute(
-        f"SELECT gender, game_id, home_team_id, away_team_id, {set_columns} FROM matches WHERE is_golden_set = 0"
-    ):
-        pairs = _set_pairs(set_scores)
-        scores[gender][game_id] = {
-            "sets": len(pairs),
-            "home_points": sum(h for h, _ in pairs),
-            "away_points": sum(a for _, a in pairs),
-            "home_team_id": home_id,
-            "away_team_id": away_id,
-        }
+def _team_advanced_payload(games: dict[tuple[int, str], dict[int, Game]]) -> dict:
     team_advanced = []
     for cup_id, gender in sorted(games, key=lambda k: (k[0], GROUP_ORDER.index(GROUP_BY_GENDER[k[1]]))):
         team_advanced.append({
             "cup_id": cup_id,
             "group": GROUP_BY_GENDER[gender],
-            "teams": compute_team_advanced(games[(cup_id, gender)].values(), scores[gender]),
+            "teams": compute_team_advanced(games[(cup_id, gender)].values()),
         })
     return {"team_advanced": team_advanced}
 
@@ -750,13 +639,14 @@ def export_site_data(db_path: Path, out_dir: Path, push_dir: Path | None = None)
         matches = _matches_payload(conn)
         _write_json(out_dir / "matches.json", matches)
         _write_json(out_dir / "players.json", _players_payload(conn))
-        games = _box_score_games(conn)
+        lookup = MatchLookup.load(conn)
+        games = load_games(conn, lookup)
         _write_json(out_dir / "player_advanced.json", _player_advanced_payload(conn, games))
         _write_json(out_dir / "rosters.json", _rosters_payload(conn))
         _write_json(out_dir / "box_scores.json", _box_scores_payload(conn, games))
         _write_json(out_dir / "leaders.json", _leaders_payload(conn, games))
-        _write_json(out_dir / "records.json", _records_payload(conn))
-        _write_json(out_dir / "team_advanced.json", _team_advanced_payload(conn, games))
+        _write_json(out_dir / "records.json", _records_payload(conn, lookup))
+        _write_json(out_dir / "team_advanced.json", _team_advanced_payload(games))
         _write_json(out_dir / "site.json", _site_payload())
         if push_dir is not None:
             push_dir.mkdir(parents=True, exist_ok=True)

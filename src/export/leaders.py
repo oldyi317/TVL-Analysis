@@ -3,6 +3,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from statistics import median
 from typing import Any, TypeVar
 
+from src.export.games import Game
 from src.export.metrics import SETS, measure
 from src.export.player_seasons import STAT_FIELDS, has_played
 from src.export.thresholds import (
@@ -197,10 +198,10 @@ def compute_volume_rates(rows: list[dict], team_sets: Mapping[int, int]) -> list
     return result
 
 
-def regular_totals(games: Iterable[Mapping]) -> dict[int, dict]:
+def regular_totals(games: Iterable[Game]) -> dict[int, dict]:
     totals: dict[int, dict] = {}
     for game in games:
-        for row in (*game["home"], *game["away"]):
+        for row in (*game.home, *game.away):
             total = totals.setdefault(row["player_id"], {"games": 0, **{f: 0 for f in STAT_FIELDS}})
             total["games"] += has_played(row)
             for field in STAT_FIELDS:
@@ -211,12 +212,12 @@ def regular_totals(games: Iterable[Mapping]) -> dict[int, dict]:
     return totals
 
 
-def count_team_sets(games: Iterable[Mapping], include_golden_set: bool = False) -> dict[int, int]:
+def count_team_sets(games: Iterable[Game], include_golden_set: bool = False) -> dict[int, int]:
     sets: dict[int, int] = {}
     for game in games:
-        if game["sets"] is None:
+        if game.match.sets is None:
             continue
-        played = game["sets"] + (1 if include_golden_set and game["golden_set"] is not None else 0)
-        for team_id in (game["home_team_id"], game["away_team_id"]):
+        played = game.match.sets + (1 if include_golden_set and game.golden_set is not None else 0)
+        for team_id in (game.match.home_team_id, game.match.away_team_id):
             sets[team_id] = sets.get(team_id, 0) + played
     return sets
