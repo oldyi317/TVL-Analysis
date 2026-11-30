@@ -143,8 +143,13 @@ export function startServiceWorker() {
 		onControlled();
 	});
 	const scope = resolve('/');
+	const markOff = () => {
+		connection.status = 'off';
+	};
 	navigator.serviceWorker.register(`${scope}service-worker.js`, { scope, type: 'module', updateViaCache: 'none' }).then(
 		(reg) => {
+			// Playwright 擋 service worker 時 register 不丟錯、也不給註冊物件：當成註冊失敗
+			if (!reg) return markOff();
 			registration = reg;
 			reg.addEventListener('updatefound', () => watch(reg.installing));
 			watch(reg.installing);
@@ -152,8 +157,6 @@ export function startServiceWorker() {
 			void checkForUpdate();
 			sync();
 		},
-		() => {
-			connection.status = 'off';
-		}
+		markOff
 	);
 }
