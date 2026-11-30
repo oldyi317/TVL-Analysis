@@ -114,6 +114,7 @@
 	.sample { display: block; white-space: nowrap; }
 
 	.card {
+		container-type: inline-size;
 		padding-block: var(--space-2);
 		padding-inline: var(--space-3);
 	}
@@ -182,6 +183,19 @@
 		line-height: 1.4;
 		font-size: var(--text-sm);
 		color: var(--text-muted);
+	}
+
+	/* 卡片內容寬不到 20rem 時，姓名那一行放了標籤就剩不到五個字寬：標籤移到位置那一行。
+	   名次欄、球員欄內距與隊徽間距比照總得分榜縮小，最窄的卡（320px 手機、640px 兩欄）
+	   那一行才放得下位置加四個字的「補算達標」 */
+	@container (width < 20rem) {
+		.rank { inline-size: 2rem; padding-inline: 0; }
+		:is(th, td):nth-child(2) { padding-inline: var(--space-1); }
+		.player { gap: var(--space-1); }
+		.identity { grid-template-columns: auto minmax(0, 1fr); }
+		.name { grid-column: 1 / -1; }
+		.position { grid-column: 1; grid-row: 2; }
+		.identity .tag { grid-column: 2; grid-row: 2; justify-self: start; }
 	}
 
 	button {

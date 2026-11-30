@@ -43,7 +43,7 @@ for (const group of ['men', 'women']) {
 		.sort((a: { cup_id: number }, b: { cup_id: number }) => b.cup_id - a.cup_id)[0];
 	const longest = data.boards[0].rows.reduce((a: { name: string }, b: { name: string }) => a.name.length >= b.name.length ? a : b);
 	for (const width of [390, 768, 1440]) {
-		test(`${group === 'men' ? '男' : '女'}子組寬 ${width}px：長姓名、四王首屏、深淺模式與欄數`, async ({ page }) => {
+		test(`${group === 'men' ? '男' : '女'}子組寬 ${width}px：長姓名、四王首屏與深淺模式`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
 			await page.emulateMedia({ colorScheme: width === 768 ? 'dark' : 'light' });
 			await page.goto(`${BASE}/${seasonName(data.cup_id)}/${group}/leaders/`);
@@ -61,8 +61,6 @@ for (const group of ['men', 'women']) {
 			}
 			await expect(first.getByRole('link', { name: longest.name, exact: true })).toBeVisible();
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-			const columns = await page.locator('.boards').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-			expect(columns).toBe(width < 640 ? 1 : width < 1024 ? 2 : 3);
 			await page.getByRole('button', { name: '比率榜', exact: true }).click();
 			await expect(page.getByRole('navigation', { name: '比率榜項目' }).getByRole('link')).toHaveCount(11);
 			const rateRows = data.boards.filter((b: { kind: string; rows: unknown[] }) => b.kind === 'rate' && b.rows.length > 0);
@@ -81,6 +79,48 @@ for (const group of ['men', 'women']) {
 		});
 	}
 }
+
+// 側欄出現後內容欄變窄，1440px 以上才放得下三張卡（#353）
+test('各寬度的欄數：側欄出現後到 1440px 之前維持兩欄', async ({ page }) => {
+	await page.goto(url);
+	for (const [width, expected] of [[320, 1], [640, 2], [1023, 2], [1024, 2], [1280, 2], [1366, 2], [1440, 3]]) {
+		await page.setViewportSize({ width, height: 900 });
+		const columns = await page.locator('.boards').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+		expect(columns, `寬 ${width}px 的欄數`).toBe(expected);
+	}
+});
+
+test('各寬度下稱號榜每一列的姓名完整顯示或至少留五個字寬，稱號標籤不超出球員欄', async ({ page }) => {
+	const titled = entry.boards.filter((b: { key: string; rows: { title?: string }[] }) => b.key !== 'total_points' && b.rows[0]?.title);
+	expect(titled.length).toBeGreaterThan(0);
+	await page.goto(url);
+	// 1100 是兩欄裡標籤留在姓名那一行、姓名最窄的寬度
+	for (const width of [320, 375, 390, 640, 768, 1023, 1024, 1100, 1280, 1366, 1440]) {
+		await page.setViewportSize({ width, height: 900 });
+		for (const board of titled) {
+			const rows = await page.locator(`#b-${board.key} tbody tr`).evaluateAll((trs) => trs.map((tr) => {
+				const name = tr.querySelector('.name')!;
+				const tag = tr.querySelector('.tag');
+				const player = tr.querySelector('a')!.getBoundingClientRect();
+				return {
+					name: name.textContent,
+					shown: name.clientWidth,
+					full: name.scrollWidth,
+					height: tr.getBoundingClientRect().height,
+					tagOverflow: tag ? Math.round(tag.getBoundingClientRect().right - player.right) : 0
+				};
+			}));
+			expect(rows[0].name).toBe(board.rows[0].name);
+			for (const row of rows) {
+				const where = `寬 ${width}px ${board.label}「${row.name}」`;
+				expect(row.shown, `${where}的姓名寬`).toBeGreaterThanOrEqual(Math.min(row.full, 80));
+				expect(row.height, `${where}的列高`).toBeLessThanOrEqual(49);
+				expect(row.tagOverflow, `${where}的標籤超出球員欄的寬度`).toBeLessThanOrEqual(0);
+			}
+		}
+		expect(await page.evaluate(() => document.documentElement.scrollWidth), `寬 ${width}px 的頁寬`).toBe(width);
+	}
+});
 
 test('鍵盤切分段、chip 與展開，切換不重新載入', async ({ page }) => {
 	await page.goto(url);

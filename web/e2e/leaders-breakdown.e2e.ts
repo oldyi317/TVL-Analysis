@@ -8,7 +8,7 @@ test('總得分榜展開後可讀出三項分數，各寬度分項都在同一�
 	const row = card.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
 	await expect(row.getByRole('cell').last()).toMatchAriaSnapshot('- cell /185\\s*攻擊得分\\s*128\\s*攔網得分\\s*46\\s*發球得分\\s*11/');
 	const firstRow = card.locator('tbody tr').first();
-	// 1024、1280 是三欄版面裡單欄卡片最窄的寬度，640 是兩欄的下限
+	// 640、1024 是兩欄版面各自剛切過去的寬度（側欄在 1024 出現），1440 是三欄的下限
 	for (const width of [320, 375, 390, 640, 768, 1024, 1280, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		expect((await firstRow.boundingBox())!.height, `寬 ${width}px 的列高`).toBeLessThanOrEqual(49);

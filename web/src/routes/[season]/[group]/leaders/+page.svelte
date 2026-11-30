@@ -269,6 +269,10 @@
 			margin-inline: 0;
 			padding-inline: 0;
 		}
+	}
+
+	/* 側欄佔掉 17rem，內容欄到 90rem 才放得下三張卡 */
+	@media (min-width: 90rem) {
 		.boards {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
