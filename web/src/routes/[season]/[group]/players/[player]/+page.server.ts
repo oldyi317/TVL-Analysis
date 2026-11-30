@@ -1,9 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { findAdvanced, findDistribution, inPrPool, playerGameLog } from '#lib/advanced.js';
-import advancedJson from '#lib/data/player_advanced.json';
-import boxScoresJson from '#lib/data/box_scores.json';
-import type { BoxScoresData, PlayerAdvancedData } from '#lib/data/types.js';
 import { parseId, requireSeasonGroup } from '#lib/route.js';
+import { boxScores, playerAdvanced } from '#lib/server/data.js';
 import { findPlayerSeason, matchesFor, playerEntries } from '#lib/site.js';
 import type { EntryGenerator, PageServerLoad } from './$types';
 
@@ -14,10 +12,10 @@ export const load: PageServerLoad = ({ params }) => {
 	const playerId = parseId(params.player);
 	const found = playerId === undefined ? undefined : findPlayerSeason(season.cup_id, group, playerId);
 	if (!found) error(404, '這一季沒有這位球員的登錄');
-	const advanced = findAdvanced(advancedJson as PlayerAdvancedData, season.cup_id, group, found.player.player_id);
+	const advanced = findAdvanced(playerAdvanced, season.cup_id, group, found.player.player_id);
 	const distribution =
 		inPrPool(advanced)
-			? findDistribution(advancedJson as PlayerAdvancedData, season.cup_id, group, advanced.position)
+			? findDistribution(playerAdvanced, season.cup_id, group, advanced.position)
 			: undefined;
 	return {
 		season,
@@ -28,7 +26,7 @@ export const load: PageServerLoad = ({ params }) => {
 		advanced: advanced ?? null,
 		distribution: distribution ?? null,
 		gameLog: playerGameLog(
-			boxScoresJson as BoxScoresData,
+			boxScores,
 			matchesFor(season.cup_id, group),
 			season.cup_id,
 			group,
