@@ -14,7 +14,7 @@ related_targets: ["src/lib/components/LeaderBoard.svelte","src/lib/components/Si
 THESIS：一頁只做「先給王，再給榜」。拒絕表格式全員清單、篩選、搜尋與圖表；每個項目一張卡、先列前 10 名、可展開全部，名次由資料決定、前端不重算。
 OWN-WORLD：依 `DESIGN.md`（淺灰藍底、白色 20px 圓角卡片、靛藍只說「你在哪、能點哪」）。列 48px：名次（前三名沿用戰績表的 24px 靛藍 tint 圓點，其餘附註灰 600 數字）、32px 隊徽圓標（缺隊徽退回隊色圓標加簡稱）、球員名 700 連到球員頁加位置附註灰、右側數值 800 tabular。h2 在卡外。展開鈕 44px、section-link 樣式。
 STORY：球迷看到 h1「2026-27 男子組 排行榜」與統計範圍，掃總得分卡認出得分王與自己的球員，點名字進球員頁；人不在前 10 就按「展開全部（N 人）」找，再「收合」。整組沒有單場數據時只看到「本季尚無單場數據」。
-FIRST VIEWPORT（手機 390）：頁首殼層 → h1 → 14px 附註灰「統計至 11 月 2 日 · 共 6 場」→ h2「總得分」→ 白卡內前 10 列（第 1–3 列名次圓點可見）。桌面 1440：sidebar 左、內容區單卡 ≥40rem 兩欄、≥64rem 三欄格線（本輪只有一張卡，格線先就位）。主要動作是點球員名。
+FIRST VIEWPORT（手機 390）：頁首殼層 → h1 → 14px 附註灰「統計至 11 月 2 日 · 共 6 場」→ h2「總得分」→ 白卡內前 10 列（第 1–3 列名次圓點可見）。桌面 1440：sidebar 左、內容區單卡 ≥40rem 兩欄、≥90rem 三欄格線（本輪只有一張卡，格線先就位）。主要動作是點球員名。
 FORM：使用者釘定的 brief（#106 Implementation Decisions「設計 brief」），依 new-work.md §3「precisely specified narrow request」直接 shape，無 seed key。code-led。簽名互動：卡底展開鈕只影響該卡（aria-expanded），第 10 名並列時全部顯示、不截；首屏卡片一次性 rise，reduced-motion 全停。
 FINISH：unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
 
@@ -40,7 +40,7 @@ FINISH：unreviewed and undocumented is unfinished; this build ends with the fin
 - 比率榜依匯出資料呈現攻擊成功率、發球得分率、接發球到位率、防守到位率、舉球到位率、場均得分、每局攔網；整組缺局數資料時匯出器省略每局攔網，呈現六卡。各榜 h2 下直接顯示匯出器提供的門檻附註；主要比率值下顯示「分子／分母」，兩者皆為 14px、600、附註灰，主要數字維持 16px、800、tabular。
 - 切換分段時只顯示該類型的卡片與項目 chip；chip 列以頁底色吸頂、橫向捲動。點擊 chip 使用 `#b-<項目鍵>` 跳至卡片；直接開啟或變更有效 hash 會先切到對應分段再捲動。捲動追蹤目前項目並以 `aria-current="location"` 標記；桌面同列多卡保留讀者已點的項目，到頁底標記最後項目。
 - 單榜無達門檻者保留標題與門檻，卡內顯示「尚無球員達門檻」；整組沒有榜單時顯示「本季尚無單場數據」。前十名含第十名並列、逐卡展開／收合與球員連結沿用既有榜卡；切換分段會重建卡片，展開狀態回到收合。
-- 卡片維持手機單欄、40rem 起兩欄、64rem 起三欄。吸頂列與收合後卡片跳轉預留相同頂端距離（44px 觸控列 + 16px 上下留白 + 16px 間距），避免標題被遮住。
+- 卡片維持手機單欄、40rem 起兩欄、90rem 起三欄。吸頂列與收合後卡片跳轉預留相同頂端距離（44px 觸控列 + 16px 上下留白 + 16px 間距），避免標題被遮住。
 
 ## #110 Finish review（2026-11-03）
 
