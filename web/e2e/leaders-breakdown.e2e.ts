@@ -6,7 +6,7 @@ test('總得分榜展開後可讀出三項分數，各寬度都看得到完整�
 	await card.getByRole('button', { name: /展開全部/ }).click();
 	const name = 'Jarasporn Bundasak';
 	const row = card.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
-	await expect(row.getByRole('cell').last()).toHaveAccessibleName('總得分 185 分，攻擊得分 128 分，攔網得分 46 分，發球得分 11 分');
+	await expect(row.getByRole('cell').last()).toMatchAriaSnapshot('- cell /185\\s*攻擊得分\\s*128\\s*攔網得分\\s*46\\s*發球得分\\s*11/');
 	for (const width of [375, 390, 768, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		const fullName = row.getByText(name, { exact: true });

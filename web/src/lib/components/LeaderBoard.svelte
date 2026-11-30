@@ -10,6 +10,9 @@
 
 	let { board, season, group }: { board: LeaderBoardView; season: string; group: Group } = $props();
 
+	// 分項在列裡只放一個字，完整項目名留給讀屏軟體
+	const BREAKDOWN = [['attack_points', '攻'], ['block_points', '攔'], ['serve_points', '發']] as const;
+
 	const uid = $props.id();
 	let open = $state(false);
 	let section = $state<HTMLElement>();
@@ -65,21 +68,16 @@
 								</a>
 							</td>
 							{#if parts}
-								<td class="num" aria-label={[
-									`${board.label} ${row.value} 分`,
-									`${STAT_LABELS.attack_points} ${parts.attack_points} 分`,
-									`${STAT_LABELS.block_points} ${parts.block_points} 分`,
-									`${STAT_LABELS.serve_points} ${parts.serve_points} 分`
-								].join('，')}>
-									<div class="total">
+								<td class="num">
+									<span class="total">
 										{#if row.title}<span class="tag tag-glory">{row.title}</span>{/if}
 										{row.value}
-									</div>
-									<div class="breakdown">
-										<span>攻 {parts.attack_points}</span>
-										<span>攔 {parts.block_points}</span>
-										<span>發 {parts.serve_points}</span>
-									</div>
+									</span>
+									<span class="sample breakdown">
+										{#each BREAKDOWN as [key, short] (key)}
+											<span class="part"><span class="sr">{STAT_LABELS[key]}</span><span aria-hidden="true">{short}</span><span>{parts[key]}</span></span>
+										{/each}
+									</span>
 								</td>
 							{:else}
 								<td class="num">
@@ -128,16 +126,19 @@
 		white-space: normal;
 	}
 
+	/* 總得分榜：數值下方一行放攻、攔、發三個分項，寫法比照比率榜的分子／分母。
+	   名次表是 fixed layout，欄寬取自表頭；表頭與分項同為 text-sm、600，
+	   所以數值欄的寬度直接用分項那一行的字寬來算：三組「一個字＋0.25em＋數字」，數字共七位
+	   （攻三位、攔與發各兩位，歷年最大是 498、89、41），加兩個間距與左右內距。
+	   字與數字之間用 gap 而不是空白字元，空白的寬度各字型不同，算不準 */
 	.card.scoring {
 		container-type: inline-size;
 		padding-inline: var(--space-3);
 	}
 	.scoring .rank { inline-size: 2rem; padding-inline: 0; }
 	.scoring :is(th, td):nth-child(2) { padding-inline: var(--space-1); }
-	.scoring .num {
-		inline-size: 9.25rem;
-		padding-inline: var(--space-1);
-	}
+	.scoring .num { padding-inline: var(--space-1); }
+	.scoring th.num { inline-size: calc(3.75em + 7ch + 2 * var(--space-2) + 2 * var(--space-1)); }
 	.scoring .player { gap: var(--space-1); }
 	.scoring .name {
 		grid-column: 1 / -1;
@@ -146,23 +147,33 @@
 	}
 	.total, .breakdown {
 		display: flex;
-		flex-wrap: wrap;
 		justify-content: flex-end;
 		align-items: center;
 		column-gap: var(--space-2);
 	}
-	.breakdown {
-		column-gap: var(--space-1);
-		font-size: var(--text-sm);
-		font-weight: 600;
-		color: var(--text-muted);
+	.part {
+		display: inline-flex;
+		justify-content: flex-end;
+		gap: 0.25em;
+		min-inline-size: calc(1.25em + 2ch);
 	}
-	.breakdown span { white-space: nowrap; }
+	.part:first-child { min-inline-size: calc(1.25em + 3ch); }
 
-	@container (max-width: 16rem) {
-		.scoring .num { inline-size: 42%; }
-		.scoring .player { flex-wrap: wrap; }
-		.scoring .identity { flex-basis: 4.5rem; }
+	/* 卡片內寬放不下一行分項時（桌面三欄的窄卡、320px 的手機）：分項改成直排，數值欄回到一般寬度 */
+	@container (max-width: 19rem) {
+		.scoring th.num { inline-size: 4.5rem; }
+		.total { flex-wrap: wrap; }
+		.breakdown { flex-direction: column; align-items: flex-end; }
+		.part { min-inline-size: 0; }
+	}
+
+	.sr {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.identity {

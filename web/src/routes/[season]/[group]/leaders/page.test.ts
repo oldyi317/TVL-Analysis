@@ -65,13 +65,21 @@ describe('排行榜頁有單場數據', () => {
 		expect(renderPage([row(1, 1, 'OH')])).toContain('主攻');
 	});
 
-	it('總得分列顯示攻、攔、發三項分數，包括零分，四王卡維持原有內容', () => {
-		const html = renderPage([{ ...row(1, 1), value: 20, breakdown: { attack_points: 17, block_points: 3, serve_points: 0 } }]);
-		const card = html.slice(html.indexOf('id="b-total_points"'));
-		expect(card).toContain('攻 17');
-		expect(card).toContain('攔 3');
-		expect(card).toContain('發 0');
-		expect(html.slice(0, html.indexOf('id="b-total_points"'))).not.toContain('攻 17');
+	it('總得分列顯示攻、攔、發三項分數，包括零分，各帶完整項目名；四王卡與其他榜不顯示', () => {
+		const scored = { ...row(1, 1), value: 20, breakdown: { attack_points: 17, block_points: 3, serve_points: 0 } };
+		const html = renderPage([scored]);
+		const text = (part: string) => part.replace(/<[^>]+>/g, '');
+		const start = html.indexOf('id="b-total_points"');
+		const card = text(html.slice(start));
+		expect(card).toContain('攻擊得分攻17');
+		expect(card).toContain('攔網得分攔3');
+		expect(card).toContain('發球得分發0');
+		expect(html.slice(start)).toContain('<span aria-hidden="true">攻</span>');
+		expect(text(html.slice(0, start))).not.toContain('攻17');
+
+		const other: LeaderBoardView = { key: 'attack_points', label: '攻擊得分', kind: 'count', threshold: null, rows: [scored] };
+		const otherHtml = render(LeaderBoard, { props: { board: other, season: season.name, group: 'men' }, context }).body;
+		expect(text(otherHtml)).not.toContain('攻17');
 	});
 });
 
