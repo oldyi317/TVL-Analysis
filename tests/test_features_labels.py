@@ -183,6 +183,33 @@ def test_duplicate_match_same_day_fails_loud(tmp_db_path):
     conn.close()
 
 
+def test_load_team_match_stats_column_order(tmp_db_path):
+    conn = connect_seeded(tmp_db_path)
+    _seed_match(conn, 1, 1, 2, "M", 3, 1, date="2026-10-25")
+    _seed_stat(conn, 1, "M", "2026-10-25", "雲林美津濃")
+    df = load_team_match_stats(conn)
+    conn.close()
+    assert list(df.columns) == [
+        "match_date", "team_id", "gender", "opponent", "opp_team_id",
+        "atk_pts", "atk_tot", "blk_pts", "srv_pts", "srv_tot",
+        "rcv_exc", "rcv_tot", "dig_exc", "dig_tot", "total_points",
+        "total_sets", "ASR", "GP_pct", "DIG_pct", "ACE_pct", "BLK_per_set",
+    ]
+
+
+def test_load_team_match_stats_opp_team_id_resolution(tmp_db_path):
+    conn = connect_seeded(tmp_db_path)
+    _seed_stat(conn, 1, "M", "2026-10-25", "雲林美津濃", sets_played=4)
+    _seed_stat(conn, 1, "M", "2026-10-26", "臺北鯨華", sets_played=3)
+    _seed_stat(conn, 1, "M", "2026-10-27", "2", sets_played=3)
+    df = load_team_match_stats(conn).set_index("opponent")
+    conn.close()
+    assert df.loc["雲林美津濃", "opp_team_id"] == 2
+    assert df.loc["雲林美津濃", "total_sets"] == 4
+    assert pd.isna(df.loc["臺北鯨華", "opp_team_id"])
+    assert pd.isna(df.loc["2", "opp_team_id"])
+
+
 @pytest.mark.skipif(not DB_PATH.exists(), reason="真實 DB 不存在")
 def test_real_db_historical_total_sets_unchanged():
     conn = sqlite3.connect(DB_PATH)

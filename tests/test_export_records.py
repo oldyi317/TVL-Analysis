@@ -330,3 +330,28 @@ def test_match_records_same_player_same_value_lists_latest_match_first(export_js
     payload, _ = export_json(build, "records")
     assert [(r["rank"], r["match_date"]) for r in men_match(payload)["total_points"]] == [
         (1, "2025-11-08"), (1, "2025-11-01"), (1, "2024-11-23")]
+
+
+def test_match_record_with_duplicate_same_day_matches_has_null_game_and_resolved_opponent(export_json):
+    def build(conn):
+        seed_player(conn, 1, "王小明")
+        seed_registration(conn, 1, 1, 1)
+        seed_stat(conn, 1, stat(12), "2025-11-01", "雲林Mizuno")
+        conn.execute(MATCH_SQL, (5, "M", 21, "2025-11-01", "屏東台電", "雲林美津濃", 1, 2))
+        conn.execute(MATCH_SQL, (6, "M", 21, "2025-11-01", "雲林美津濃", "屏東台電", 2, 1))
+
+    payload, _ = export_json(build, "records")
+    assert [(r["value"], r["opponent"], r["game_id"]) for r in men_match(payload)["total_points"]] == [
+        (12, "雲林美津濃", None)]
+
+
+def test_match_record_with_mismatched_match_season_has_null_game_and_resolved_opponent(export_json):
+    def build(conn):
+        seed_player(conn, 1, "王小明")
+        seed_registration(conn, 1, 1, 1, cup_id=21)
+        seed_stat(conn, 1, stat(12), "2025-11-01", "雲林Mizuno")
+        conn.execute(MATCH_SQL, (5, "M", 20, "2025-11-01", "屏東台電", "雲林美津濃", 1, 2))
+
+    payload, _ = export_json(build, "records")
+    assert [(r["value"], r["opponent"], r["game_id"]) for r in men_match(payload)["total_points"]] == [
+        (12, "雲林美津濃", None)]
