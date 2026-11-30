@@ -4,10 +4,14 @@
 	import EmptyState from './EmptyState.svelte';
 	import { visibleRows, type LeaderBoardView } from '#lib/leaders.js';
 	import { positionLabel, type Group } from '#lib/site.js';
+	import { STAT_LABELS } from '#lib/statLabels.js';
 	import RankDot from './RankDot.svelte';
 	import TeamBadge from './TeamBadge.svelte';
 
 	let { board, season, group }: { board: LeaderBoardView; season: string; group: Group } = $props();
+
+	// 分項在列裡只放一個字，完整項目名留給讀屏軟體
+	const BREAKDOWN = [['attack_points', '攻'], ['block_points', '攔'], ['serve_points', '發']] as const;
 
 	const uid = $props.id();
 	let open = $state(false);
@@ -22,6 +26,7 @@
 	const top = $derived(visibleRows(board.rows));
 	const rows = $derived(open ? board.rows : top);
 	const hasMakeup = $derived(board.rows.some((r) => r.makeup));
+	const scoring = $derived(board.key === 'total_points' && board.rows.some((r) => r.breakdown));
 	const expandable = $derived(board.rows.length > top.length);
 
 	const playerHref = (playerId: number) =>
@@ -31,7 +36,7 @@
 <section id="b-{board.key}" aria-labelledby="{uid}-h" bind:this={section}>
 	<h2 id="{uid}-h">{board.label}</h2>
 	{#if board.threshold}<p class="threshold">{board.threshold}</p>{/if}
-	<div class="card">
+	<div class="card" class:scoring>
 		{#if board.rows.length === 0}
 			<EmptyState title="尚無球員達門檻" />
 		{:else}
@@ -45,6 +50,7 @@
 				</thead>
 				<tbody>
 					{#each rows as row (row.player_id)}
+						{@const parts = scoring && row.breakdown}
 						<tr>
 							<td class="rank"><RankDot rank={row.rank} /></td>
 							<td>
@@ -53,7 +59,7 @@
 									<TeamBadge team={row.team} size="sm" label={row.team.short_name} />
 									<span class="identity">
 										<span class="name">{row.name}</span>
-										{#if row.title}<span class="tag tag-glory">{row.title}</span>{/if}
+										{#if row.title && !parts}<span class="tag tag-glory">{row.title}</span>{/if}
 										{#if row.makeup}<span class="tag">補算達標</span>{/if}
 										{#if row.position}
 											<span class="position">{positionLabel(row.position)}</span>
@@ -62,8 +68,20 @@
 								</a>
 							</td>
 							<td class="num">
-								{board.kind === 'rate' ? formatMetricValue(board.key, row.value) : row.value}
-								{#if board.kind === 'rate'}<span class="sample">{row.numerator}／{row.denominator}</span>{/if}
+								{#if parts}
+									<span class="total">
+										{#if row.title}<span class="tag tag-glory">{row.title}</span>{/if}
+										{row.value}
+									</span>
+									<span class="sample breakdown">
+										{#each BREAKDOWN as [key, short] (key)}
+											<span class="part"><span class="sr">{STAT_LABELS[key]}</span><span aria-hidden="true">{short}</span><span>{parts[key]}</span></span>
+										{/each}
+									</span>
+								{:else}
+									{board.kind === 'rate' ? formatMetricValue(board.key, row.value) : row.value}
+									{#if board.kind === 'rate'}<span class="sample">{row.numerator}／{row.denominator}</span>{/if}
+								{/if}
 							</td>
 						</tr>
 					{/each}
@@ -104,6 +122,50 @@
 	   比率榜的項目名最長七個字（每局接發球到位），數值欄表頭要能換行 */
 	th.num {
 		white-space: normal;
+	}
+
+	/* 總得分榜：數值下方一行放攻、攔、發三個分項，寫法比照比率榜的分子／分母。
+	   名次表是 fixed layout，欄寬取自表頭；表頭與分項同為 text-sm、600，
+	   所以數值欄的寬度直接用分項那一行的字寬來算：三組「一個字＋0.25em＋數字」，數字共七位
+	   （攻三位、攔與發各兩位，歷年最大是 498、89、41），加兩個間距與左右內距。
+	   字與數字之間用 gap 而不是空白字元，空白的寬度各字型不同，算不準。
+	   多欄版面時這張卡佔兩欄（排行榜頁的 .wide），卡片才夠寬放這一行 */
+	.card.scoring { padding-inline: var(--space-3); }
+	/* 320px 的手機：內距再縮一級，三個字的姓名才不折行 */
+	@media (max-width: 22.5rem) {
+		.card.scoring { padding-inline: var(--space-2); }
+	}
+	.scoring .rank { inline-size: 2rem; padding-inline: 0; }
+	.scoring :is(th, td):nth-child(2) { padding-inline: var(--space-1); }
+	.scoring .num { padding-inline: var(--space-1); }
+	.scoring th.num { inline-size: calc(3.75em + 7ch + 2 * var(--space-2) + 2 * var(--space-1)); }
+	.scoring .player { gap: var(--space-1); }
+	.scoring .name {
+		grid-column: 1 / -1;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.total, .breakdown {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		column-gap: var(--space-2);
+	}
+	.part {
+		display: inline-flex;
+		justify-content: flex-end;
+		gap: 0.25em;
+		min-inline-size: calc(1.25em + 2ch);
+	}
+	.part:first-child { min-inline-size: calc(1.25em + 3ch); }
+
+	.sr {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.identity {

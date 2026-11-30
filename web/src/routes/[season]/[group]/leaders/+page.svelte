@@ -116,7 +116,7 @@
 	</nav>
 	<div class="boards">
 		{#each visibleBoards as board, i (board.key)}
-			<div class="board-anchor" bind:this={sections[i]}>
+			<div class="board-anchor" class:wide={board.key === 'total_points'} bind:this={sections[i]}>
 				<LeaderBoard {board} season={data.season.name} group={data.group} />
 			</div>
 		{/each}
@@ -261,6 +261,7 @@
 		.boards {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
+		.wide { grid-column: span 2; }
 	}
 
 	@media (min-width: 64rem) {

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from statistics import median
 from typing import Any, TypeVar
@@ -9,6 +10,7 @@ from src.export.thresholds import (
 )
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
 
 SCORING_BOARDS = (
     BoardSpec("total_points", "總得分", "count", "得分王"),
@@ -140,7 +142,7 @@ def _board(spec: BoardSpec, rows: list[dict], team_sets: Mapping[int, int], appl
         ranks = [1] + [rank + 1 for rank in ranks]
     leaders = []
     for r, rank in zip(ordered, ranks):
-        leaders.append({
+        leader = {
             "rank": rank,
             "player_id": r["player_id"],
             "name": r["name"],
@@ -152,7 +154,14 @@ def _board(spec: BoardSpec, rows: list[dict], team_sets: Mapping[int, int], appl
             "denominator": r["_measure"].denominator if spec.kind == "rate" else None,
             "title": spec.title if rank == 1 else None,
             "makeup": r["player_id"] in makeup_ids,
-        })
+        }
+        if spec.key == "total_points":
+            breakdown = {key: r[key] for key in ("attack_points", "block_points", "serve_points")}
+            leader["breakdown"] = breakdown
+            if sum(breakdown.values()) != leader["value"]:
+                logger.warning("總得分與分項合計不符：player_id=%s 總得分=%s 分項=%s",
+                               r["player_id"], leader["value"], breakdown)
+        leaders.append(leader)
     return {"key": spec.key, "label": spec.label, "kind": spec.kind, "threshold": threshold, "rows": leaders}
 
 
