@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import siteJson from '#lib/data/site.json';
 	import { formatTaipeiMinute } from '#lib/datetime.js';
+	import { notificationsLink } from '#lib/links.js';
 
 	const generatedAt = formatTaipeiMinute(siteJson.generated_at);
 </script>
@@ -22,7 +22,7 @@
 		·
 		<a href="https://tvl.ctvba.org.tw/" target="_blank" rel="noopener">TVL 官網</a>
 		·
-		<a href="{resolve('/notifications')}/">通知</a>
+		<a href={notificationsLink}>通知</a>
 	</p>
 </footer>
 

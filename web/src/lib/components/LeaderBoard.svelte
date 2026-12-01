@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { formatMetricValue } from '#lib/advanced.js';
 	import EmptyState from './EmptyState.svelte';
 	import { visibleRows, type LeaderBoardView } from '#lib/leaders.js';
+	import { detailLink } from '#lib/links.js';
 	import { positionLabel, type Group } from '#lib/site.js';
 	import { STAT_LABELS } from '#lib/statLabels.js';
 	import RankDot from './RankDot.svelte';
@@ -29,8 +29,7 @@
 	const scoring = $derived(board.key === 'total_points' && board.rows.some((r) => r.breakdown));
 	const expandable = $derived(board.rows.length > top.length);
 
-	const playerHref = (playerId: number) =>
-		`${resolve('/[season]/[group]/players/[player]', { season, group, player: String(playerId) })}/`;
+	const playerHref = (playerId: number) => detailLink({ season, group }, 'players', playerId);
 </script>
 
 <section id="b-{board.key}" aria-labelledby="{uid}-h" bind:this={section}>
