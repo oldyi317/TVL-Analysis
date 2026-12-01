@@ -7,7 +7,7 @@ import type { Group } from '#lib/site.js';
 
 type Place = { season: string; group: Group };
 type Params = Partial<Record<string, string>>;
-type RecordKind = Exclude<RecordKindInfo['path'], ''>;
+type RecordKindPath = Exclude<RecordKindInfo['path'], ''>;
 
 export const notificationsLink = `${resolve('/notifications')}/`;
 
@@ -67,10 +67,10 @@ export function seasonPagePaths(
 	];
 }
 
-export function recordsLink(group: Group, kind?: RecordKind): string {
+export function recordsLink(group: Group, kind?: RecordKindPath): string {
 	return `${resolve('/records/[group]/[[kind=recordKind]]', {
 		group: encodeURIComponent(group),
-		kind: kind && (encodeURIComponent(kind) as RecordKind)
+		kind: kind && (encodeURIComponent(kind) as RecordKindPath)
 	})}/`;
 }
 
@@ -88,9 +88,10 @@ export function switchLink(
 	routeId: string | null,
 	params: Params,
 	change: { season: string } | { group: Group },
-	exists: (place: Place, kind: 'teams' | 'players', id: string) => boolean
+	exists: (place: Place, kind: Exclude<ListSection, 'matches'>, id: string) => boolean
 ): string | undefined {
-	if (!params['season' in change ? 'season' : 'group']) return undefined;
+	const current = 'season' in change ? params.season : params.group;
+	if (!current) return undefined;
 	const section = sectionOf(routeId);
 	if (!section) return undefined;
 	if (section === 'records' && 'group' in change) {

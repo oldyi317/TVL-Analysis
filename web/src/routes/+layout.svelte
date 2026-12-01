@@ -57,6 +57,7 @@
 
 	const back = $derived.by(() => {
 		if (onNotifications) return { href: resolve('/'), canGoBack: depth > 0 };
+		if (!group || !page.params.season) return undefined;
 		const date = detailListOf(page.route.id) === 'matches' ? (page.data as MatchPageData).match.date : undefined;
 		const href = listLinkOf(page.route.id, page.params, date);
 		return href ? { href, canGoBack: depth > 0 } : undefined;
