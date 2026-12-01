@@ -1,6 +1,6 @@
 import type { Feed, FeedLinks, FeedMatch } from './types';
 
-// #243 的 schema 對網址欄偏鬆（放得過 //evil.com/），這裡自己收緊。
+// #365 的 schema 採用相同的連結規則。發送服務不信任讀進來的檔，仍自行檢查。
 const LINK_PATTERN = /^\/(?:[A-Za-z0-9._-]+\/)*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
@@ -45,7 +45,8 @@ function parseMatch(value: unknown): FeedMatch | null {
 	return { group, game_id: game_id as number, date, start_time, home, away, home_sets_won, away_sets_won, home_win_prob };
 }
 
-// 任何一項不符整份回 null：呼叫端把它當成讀檔失敗。generated_at 每次建置都會變，不檢查也不用。
+// 任何一項不符整份回 null：呼叫端把它當成讀檔失敗。
+// schema 會檢查多出的欄位、generated_at 與日期是否真實，這裡刻意略過這三項。
 export function parseFeed(data: unknown): Feed | null {
 	if (!isRecord(data)) return null;
 	if (data.version !== 1 || !Number.isInteger(data.cup_id)) return null;
