@@ -57,6 +57,7 @@ TVL-Analysis/
 │   │   ├── crawler.py             # 官網球隊頁 → data/raw/ 賽季報名名單 CSV
 │   │   ├── db_loader.py           # 名單 CSV → players 身分層 + season_rosters 賽季報名名單
 │   │   ├── match_crawler.py       # 官網賽事頁 → matches 各局比分
+│   │   ├── official_site.py       # 官網 HTML 取頁
 │   │   ├── official_box_score.py  # 官網賽事頁單場數據 HTML 解析與驗證
 │   │   ├── match_stats_writer.py  # 本季（cup ≥22）有比分且無統計的場次 → roster_registrations + player_match_stats
 │   │   ├── player_stats_store.py  # 單場數據寫入端：對到球員（賽季報名名單）、寫週登錄與統計列；三個寫入者共用

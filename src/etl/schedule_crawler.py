@@ -13,8 +13,9 @@ import sqlite3
 import requests
 from bs4 import BeautifulSoup
 
+from src.etl import official_site
 from src.etl.match_crawler import parse_round_name, resolve_cup_id
-from src.utils.constants import EXT_HEADERS as HEADERS, SCHEDULE_PAGES, TVL_BASE_URL
+from src.utils.constants import SCHEDULE_PAGES, TVL_BASE_URL
 from src.utils.db_config import get_connection
 from src.utils.logger import get_logger
 from src.utils.teams import resolve_team_id
@@ -140,13 +141,10 @@ def upsert_schedule_match(conn: sqlite3.Connection, match: dict, cup_id: int) ->
 
 def _fetch(url: str) -> str | None:
     try:
-        r = requests.get(url, headers=HEADERS, timeout=15)
-        r.raise_for_status()
+        return official_site.fetch_html(url)
     except requests.RequestException as e:
         logger.error("抓取 %s 失敗：%s，整頁跳過", url, e)
         return None
-    r.encoding = "utf-8"
-    return r.text
 
 
 def _ingest_page(conn: sqlite3.Connection, html: str, gender: str, path: str, stats: dict) -> None:
