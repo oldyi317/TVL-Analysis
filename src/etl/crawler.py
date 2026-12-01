@@ -17,8 +17,9 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from pathlib import Path
 
+from src.etl import official_site
 from src.utils.logger import get_logger
-from src.utils.constants import parse_position, EXT_HEADERS as HEADERS, TEAM_NAME_SHORT, TVL_BASE_URL as BASE_URL
+from src.utils.constants import parse_position, TEAM_NAME_SHORT, TVL_BASE_URL as BASE_URL
 
 logger = get_logger(__name__)
 
@@ -30,13 +31,10 @@ def fetch_page(url: str, allow_404: bool = False) -> BeautifulSoup | None:
     allow_404=True 時，404 回傳 None 且不記錄 error（用於批次探測）。
     """
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=15)
-        if allow_404 and resp.status_code == 404:
-            return None
-        resp.raise_for_status()
-        resp.encoding = "utf-8"
-        return BeautifulSoup(resp.text, "html.parser")
+        return BeautifulSoup(official_site.fetch_html(url), "html.parser")
     except requests.RequestException as e:
+        if allow_404 and isinstance(e, requests.HTTPError) and e.response is not None and e.response.status_code == 404:
+            return None
         logger.error("無法取得頁面 %s: %s", url, e)
         return None
 

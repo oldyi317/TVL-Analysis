@@ -3,8 +3,10 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+import requests
 from jsonschema import Draft202012Validator, FormatChecker
 
+from src.etl import official_site
 from src.export.site_data import export_site_data
 from src.utils.teams import apply_team_seed
 
@@ -81,3 +83,50 @@ def export_json(tmp_db_path, tmp_path):
         Draft202012Validator(schema, format_checker=FormatChecker()).validate(payload)
         return payload, out_dir
     return run
+
+
+@pytest.fixture(autouse=True)
+def block_network_requests(monkeypatch):
+    blocked_urls: list[str] = []
+
+    def _blocked_send(self, request, *args, **kwargs):
+        url = getattr(request, "url", str(request))
+        blocked_urls.append(url)
+        raise RuntimeError(f"測試不得連外：{url}")
+
+    monkeypatch.setattr(requests.sessions.Session, "send", _blocked_send)
+    yield blocked_urls
+    if blocked_urls:
+        pytest.fail(f"測試不得連外：{', '.join(blocked_urls)}")
+
+
+def http_error(status_code: int, url: str = "") -> requests.HTTPError:
+    response = requests.Response()
+    response.status_code = status_code
+    response.url = url
+    return requests.HTTPError(f"{status_code} HTTP Error: {url}", response=response)
+
+
+@pytest.fixture
+def fake_official_site(monkeypatch):
+    missing_urls = []
+
+    def install(pages: dict[str, str | Exception]) -> list[str]:
+        requested = []
+
+        def fetch_html(url):
+            requested.append(url)
+            if url not in pages:
+                missing_urls.append(url)
+                raise AssertionError(f"假官網未列出網址：{url}")
+            result = pages[url]
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr(official_site, "fetch_html", fetch_html)
+        return requested
+
+    yield install
+    if missing_urls:
+        pytest.fail(f"假官網未列出網址：{', '.join(missing_urls)}")

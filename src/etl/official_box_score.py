@@ -6,7 +6,8 @@ import sys
 import requests
 from bs4 import BeautifulSoup
 
-from src.utils.constants import EXT_HEADERS, GAME_PAGE_PREFIXES, TVL_BASE_URL, parse_position
+from src.etl import official_site
+from src.utils.constants import GAME_PAGE_PREFIXES, TVL_BASE_URL, parse_position
 
 
 HEADERS = [
@@ -132,11 +133,8 @@ def parse_box_score(html: str) -> dict:
 
 
 def fetch_page(gender: str, game_id: int) -> str:
-    """抓官網賽事頁 HTML（男 /game/N、女 /wgame/N）；UA 與逾時沿用 match_crawler。"""
-    response = requests.get(page_url(gender, game_id), headers=EXT_HEADERS, timeout=15)
-    response.raise_for_status()
-    response.encoding = "utf-8"
-    return response.text
+    """抓官網賽事頁 HTML（男 /game/N、女 /wgame/N），使用共用的官網取頁設定。"""
+    return official_site.fetch_html(page_url(gender, game_id))
 
 
 def page_url(gender: str, game_id: int) -> str:

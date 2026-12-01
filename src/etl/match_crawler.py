@@ -15,10 +15,10 @@ import requests
 from bs4 import BeautifulSoup
 from pathlib import Path
 
+from src.etl import official_site
 from src.utils.db_config import get_connection
 from src.utils.logger import get_logger
 from src.utils.constants import (
-    EXT_HEADERS as HEADERS,
     GAME_PAGE_PREFIXES,
     ROUND_STAGE_ALIAS,
     TVL_BASE_URL as BASE_URL,
@@ -85,20 +85,23 @@ def scrape_match_page(prefix: str, game_id: int) -> dict | None:
     ------
     requests.HTTPError : 官網有回應但狀態碼是 4xx／5xx
     """
-    gender = "M" if prefix == GAME_PAGE_PREFIXES["M"] else "F"
     url = f"{BASE_URL}/{prefix}/{game_id}"
 
     try:
-        r = requests.get(url, headers=HEADERS, timeout=15)
+        html = official_site.fetch_html(url)
+    except requests.HTTPError:
+        # 官網對不存在的場次也回 200（2026-11-19 實測），4xx／5xx 就是被擋或出錯（如 Cloudflare 的 403 封鎖頁）：
+        # 不當成空頁，往上拋讓整輪失敗
+        raise
     except requests.RequestException as e:
         logger.error("無法取得 %s: %s", url, e)
         return None
-    # 官網對不存在的場次也回 200（2026-11-19 實測），4xx／5xx 就是被擋或出錯（如 Cloudflare 的 403 封鎖頁）：
-    # 不當成空頁，往上拋讓整輪失敗
-    r.raise_for_status()
-    r.encoding = "utf-8"
+    return parse_match_page(html, prefix, game_id)
 
-    soup = BeautifulSoup(r.text, "html.parser")
+
+def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
+    gender = "M" if prefix == GAME_PAGE_PREFIXES["M"] else "F"
+    soup = BeautifulSoup(html, "html.parser")
 
     # ── 比分表 ──────────────────────────────────────────────
     score_table = soup.find("table", class_="match_table")
@@ -397,7 +400,7 @@ def _iso_date(value: str) -> str:
     return value
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="TVL 官網比賽結果爬蟲")
     parser.add_argument(
         "--date", type=_iso_date, default=None, metavar="YYYY-MM-DD",
@@ -415,7 +418,7 @@ def main():
         "--delay", type=float, default=0.5,
         help="請求間隔秒數 (預設 0.5)",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.date is not None:
         stats = scrape_matches_by_date(args.date, delay=args.delay)
