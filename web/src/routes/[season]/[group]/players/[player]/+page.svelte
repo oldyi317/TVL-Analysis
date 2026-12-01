@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { headlineStats } from '#lib/advanced.js';
 	import AdvancedStats from '#lib/components/AdvancedStats.svelte';
 	import BigStat from '#lib/components/BigStat.svelte';
@@ -8,7 +7,7 @@
 	import PlayerGameLog from '#lib/components/PlayerGameLog.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import TeamBadge from '#lib/components/TeamBadge.svelte';
-	import { listHref } from '#lib/nav.js';
+	import { detailLink, sectionLink } from '#lib/links.js';
 	import { displayPosition, findTeam, GROUP_LABEL, playerDisplayName, positionLabel } from '#lib/site.js';
 	import { STAT_LABELS } from '#lib/statLabels.js';
 	import type { PageProps } from './$types';
@@ -18,16 +17,10 @@
 	const name = $derived(playerDisplayName(data.player));
 	const stats = $derived(data.stats);
 	const headline = $derived(headlineStats(stats, data.advanced));
-	const backHref = $derived(
-		listHref('players', `${resolve('/[season]/[group]', { season: data.season.name, group: data.group })}/`)
-	);
+	const backHref = $derived(sectionLink({ season: data.season.name, group: data.group }, 'players'));
 	const teamHref = $derived(
 		findTeam(data.season.cup_id, data.group, data.team.team_id)
-			? `${resolve('/[season]/[group]/teams/[team]', {
-					season: data.season.name,
-					group: data.group,
-					team: String(data.team.team_id)
-				})}/`
+			? detailLink({ season: data.season.name, group: data.group }, 'teams', data.team.team_id)
 			: undefined
 	);
 	const profile = $derived([

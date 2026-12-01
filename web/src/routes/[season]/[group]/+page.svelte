@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import DataNote from '#lib/components/DataNote.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import StandingsTable from '#lib/components/StandingsTable.svelte';
+	import { detailLink, sectionLink } from '#lib/links.js';
 	import { stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
@@ -13,8 +13,7 @@
 	let { data }: PageProps = $props();
 
 	const params = $derived({ season: data.season.name, group: data.group });
-	const matchHref = (game: number) =>
-		`${resolve('/[season]/[group]/matches/[game]', { ...params, game: String(game) })}/`;
+	const matchHref = (game: number) => detailLink(params, 'matches', game);
 </script>
 
 <SiteHead title="{data.season.name} {GROUP_LABEL[data.group]}｜VStat 企排" />
@@ -28,7 +27,7 @@
 		<div class="section-head">
 			<h2 id="h-latest">最新比分</h2>
 			{#if data.latest}
-				<a href="{resolve('/[season]/[group]/matches', params)}/">全部賽事</a>
+				<a href={sectionLink(params, 'matches')}>全部賽事</a>
 			{/if}
 		</div>
 		{#if data.latest}
@@ -48,7 +47,7 @@
 		<div class="section-head">
 			<h2 id="h-standings">戰績</h2>
 			{#if data.rows.length > 0}
-				<a href="{resolve('/[season]/[group]/standings', params)}/">完整戰績</a>
+				<a href={sectionLink(params, 'standings')}>完整戰績</a>
 			{/if}
 		</div>
 		{#if data.rows.length === 0}

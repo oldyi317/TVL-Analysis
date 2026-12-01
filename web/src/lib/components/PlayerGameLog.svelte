@@ -5,8 +5,8 @@
 </script>
 
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { playerGameLogRows, type PlayerGame } from '#lib/advanced.js';
+	import { detailLink } from '#lib/links.js';
 	import type { Group } from '#lib/site.js';
 	import Icon from './Icon.svelte';
 
@@ -41,9 +41,7 @@
 						{@const id = `${uid}-${game.gameId}`}
 						<tr class="main">
 							<th scope="row">
-								<a
-									href="{resolve('/[season]/[group]/matches/[game]', { season, group, game: String(game.gameId) })}/"
-								>
+								<a href={detailLink({ season, group }, 'matches', game.gameId)}>
 									<time datetime={game.date}><span class="year">{game.date.slice(0, 4)}/</span>{game.date.slice(5).replace('-', '/')}</time>
 									<span class="sr">對{game.opponent}的單場頁</span>
 								</a>

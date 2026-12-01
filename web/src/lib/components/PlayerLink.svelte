@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { detailLink } from '#lib/links.js';
 	import type { Group, SeasonTeam } from '#lib/site.js';
 	import PlayerCard from './PlayerCard.svelte';
 
@@ -19,13 +19,7 @@
 		};
 	} = $props();
 
-	const href = $derived(
-		`${resolve('/[season]/[group]/players/[player]', {
-			season,
-			group,
-			player: String(player.player_id)
-		})}/`
-	);
+	const href = $derived(detailLink({ season, group }, 'players', player.player_id));
 </script>
 
 <a class="player-link" {href}>

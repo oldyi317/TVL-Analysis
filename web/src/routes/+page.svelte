@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import { browserStorage, DEFAULT_GROUP, readGroup } from '#lib/groupMemory.js';
+	import { sectionLink } from '#lib/links.js';
 	import { currentSeason, GROUP_LABEL, type Group } from '#lib/site.js';
 
-	const href = (group: Group) =>
-		`${resolve('/[season]/[group]', { season: currentSeason.name, group })}/`;
+	const href = (group: Group) => sectionLink({ season: currentSeason.name, group }, 'home');
 
 	onMount(() => {
 		goto(href(readGroup(browserStorage())), { replaceState: true });

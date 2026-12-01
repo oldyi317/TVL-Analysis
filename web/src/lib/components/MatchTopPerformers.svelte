@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { MatchTopBoardView, MatchTopRowView } from '#lib/boxScore.js';
+	import { detailLink } from '#lib/links.js';
 	import type { Group } from '#lib/site.js';
 	import RankDot from './RankDot.svelte';
 	import TeamBadge from './TeamBadge.svelte';
@@ -18,8 +18,7 @@
 	const uid = $props.id();
 	const visibleBoards = $derived(boards.filter((board) => board.rows.length > 0));
 
-	const playerHref = (playerId: number) =>
-		`${resolve('/[season]/[group]/players/[player]', { season, group, player: String(playerId) })}/`;
+	const playerHref = (playerId: number) => detailLink({ season, group }, 'players', playerId);
 </script>
 
 {#snippet playerInfo(row: MatchTopRowView)}

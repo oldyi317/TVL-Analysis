@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import { browserStorage, DEFAULT_GROUP, readGroup } from '#lib/groupMemory.js';
+	import { sectionLink } from '#lib/links.js';
 	import { currentSeason, GROUP_LABEL, type Group } from '#lib/site.js';
 
 	// 通知點下去開這裡：轉到這台裝置上次看的組別的當季賽事頁，錨點（比賽日）原樣帶過去
-	const href = (group: Group) =>
-		`${resolve('/[season]/[group]/matches', { season: currentSeason.name, group })}/`;
+	const href = (group: Group) => sectionLink({ season: currentSeason.name, group }, 'matches');
 
 	onMount(() => {
 		goto(`${href(readGroup(browserStorage()))}${location.hash}`, { replaceState: true });

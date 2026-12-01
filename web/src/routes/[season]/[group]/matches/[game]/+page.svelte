@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import BoxScoreTable from '#lib/components/BoxScoreTable.svelte';
 	import ChartFrame from '#lib/components/ChartFrame.svelte';
 	import DataNote from '#lib/components/DataNote.svelte';
@@ -11,7 +10,7 @@
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import type { BoxRow } from '#lib/boxScore.js';
 	import { headToHeadText, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
-	import { listHref } from '#lib/nav.js';
+	import { sectionLink } from '#lib/links.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import { pregameBarOption, pregameConclusion, pregameTable } from '#lib/teamAdvanced.js';
 	import type { PageProps } from './$types';
@@ -28,13 +27,7 @@
 	const pregameOption = $derived(
 		pregame ? pregameBarOption(pregame, names, { home: match.home.color, away: match.away.color }) : null
 	);
-	const backHref = $derived(
-		listHref(
-			'matches',
-			`${resolve('/[season]/[group]', { season: data.season.name, group: data.group })}/`,
-			match.date
-		)
-	);
+	const backHref = $derived(sectionLink({ season: data.season.name, group: data.group }, 'matches', { date: match.date }));
 </script>
 
 {#snippet sideTables(sides: { home: BoxRow[]; away: BoxRow[] }, suffix: string)}

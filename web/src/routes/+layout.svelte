@@ -12,62 +12,28 @@
 	import UpdateBar from '#lib/components/UpdateBar.svelte';
 	import { browserStorage, writeGroup } from '#lib/groupMemory.js';
 	import { startInstall } from '#lib/installPrompt.svelte.js';
-	import { detailListOf, listHref, NOTIFICATIONS_TITLE, nextDepth } from '#lib/nav.js';
+	import { listLinkOf, switchLink } from '#lib/links.js';
+	import { detailListOf, NOTIFICATIONS_TITLE, nextDepth } from '#lib/nav.js';
 	import { reregisterDaily } from '#lib/push.svelte.js';
 	import { parseId, resolveSeasonGroup } from '#lib/route.js';
 	import { checkConnection, rememberPage, startServiceWorker } from '#lib/serviceWorker.svelte.js';
-	import { currentSeason, findPlayerSeason, findTeam, isGroup, type Group } from '#lib/site.js';
+	import { currentSeason, findPlayerSeason, findTeam, isGroup } from '#lib/site.js';
 	import type { LayoutProps } from './$types';
 	import type { PageData as MatchPageData } from './[season]/[group]/matches/[game]/$types';
 
 	let { children }: LayoutProps = $props();
 
-	// 切換賽季或組別：只替換路徑中該片段的第一次出現，停留在同一頁面類型。
-	// 站台在網域根目錄（base 是空字串），賽季與組別是路徑的前兩段，不會與其他片段撞名。
-	// 單場賽事只屬於一個賽季與組別，從詳情頁切換就退回該組別的賽事列表。
-	// 球隊頁、球員頁同理：切組別退回列表，切賽季只在目標賽季也有這支球隊／這位球員時保留。
 	function switchHref(param: 'season' | 'group', value: string): string | undefined {
-		const current = page.params[param];
-		if (!current) return undefined;
-		const path = page.params.game
-			? page.url.pathname.replace(`/matches/${page.params.game}/`, '/matches/')
-			: page.url.pathname;
-		const team = page.params.team;
-		const player = page.params.player;
-		const switched = (p: string) => p.replace(`/${current}/`, `/${value}/`);
-		if (team) {
-			if (keepTeamPage(param, value, team)) return switched(path);
-			return switched(path.replace(`/teams/${team}/`, '/teams/'));
-		}
-		if (player) {
-			if (keepPlayerPage(param, value, player)) return switched(path);
-			return switched(path.replace(`/players/${player}/`, '/players/'));
-		}
-		return switched(path);
-	}
-
-	// 切換賽季時，目標賽季在同組別下找不找得到這個 id；切換組別一律不保留
-	function keepDetailPage(
-		param: 'season' | 'group',
-		value: string,
-		raw: string,
-		find: (cupId: number, group: Group, id: number) => unknown
-	): boolean {
-		if (param !== 'season') return false;
-		const target = resolveSeasonGroup({ season: value, group: page.params.group });
-		const id = parseId(raw);
-		if (!target || id === undefined) return false;
-		return find(target.season.cup_id, target.group, id) !== undefined;
-	}
-
-	// player_id 跨組別獨立；跨賽季則看目標賽季有沒有這位球員的登錄
-	function keepPlayerPage(param: 'season' | 'group', value: string, player: string): boolean {
-		return keepDetailPage(param, value, player, findPlayerSeason);
-	}
-
-	// team_id 跨組別是不同隊；跨賽季則看目標賽季有沒有這支現役隊
-	function keepTeamPage(param: 'season' | 'group', value: string, team: string): boolean {
-		return keepDetailPage(param, value, team, findTeam);
+		const change = param === 'season' ? { season: value } : isGroup(value) ? { group: value } : undefined;
+		if (!change) return undefined;
+		// 查詢目標賽季與組別是否有這支球隊或這位球員。
+		return switchLink(page.route.id, page.params, change, (place, kind, raw) => {
+			const target = resolveSeasonGroup(place);
+			const id = parseId(raw);
+			if (!target || id === undefined) return false;
+			const find = kind === 'teams' ? findTeam : findPlayerSeason;
+			return find(target.season.cup_id, target.group, id) !== undefined;
+		});
 	}
 
 	const group = $derived(page.params.group && isGroup(page.params.group) ? page.params.group : undefined);
@@ -91,12 +57,10 @@
 
 	const back = $derived.by(() => {
 		if (onNotifications) return { href: resolve('/'), canGoBack: depth > 0 };
-		const section = detailListOf(page.route.id);
-		const detailSeason = page.params.season;
-		if (!section || !detailSeason || !group) return undefined;
-		const date = section === 'matches' ? (page.data as MatchPageData).match.date : undefined;
-		const href = listHref(section, `${resolve('/[season]/[group]', { season: encodeURIComponent(detailSeason), group })}/`, date);
-		return { href, canGoBack: depth > 0 };
+		if (!group || !page.params.season) return undefined;
+		const date = detailListOf(page.route.id) === 'matches' ? (page.data as MatchPageData).match.date : undefined;
+		const href = listLinkOf(page.route.id, page.params, date);
+		return href ? { href, canGoBack: depth > 0 } : undefined;
 	});
 
 	$effect(() => {

@@ -1,18 +1,17 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import RecordBoard from '#lib/components/RecordBoard.svelte';
 	import SegmentNav from '#lib/components/SegmentNav.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import { formatThroughDate } from '#lib/leaders.js';
+	import { recordsLink } from '#lib/links.js';
 	import { coverageText, RECORD_KINDS, rowsOf, type RecordKindInfo } from '#lib/records.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	const kindHref = (path: RecordKindInfo['path']) =>
-		`${resolve('/records/[group]/[[kind=recordKind]]', { group: data.group, kind: path || undefined })}/`;
+	const kindHref = (path: RecordKindInfo['path']) => recordsLink(data.group, path || undefined);
 </script>
 
 <SiteHead title="{GROUP_LABEL[data.group]} {data.kind.label}｜歷史紀錄｜VStat 企排" />

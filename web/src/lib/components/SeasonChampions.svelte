@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { LeaderBoardView } from '#lib/leaders.js';
+	import { detailLink } from '#lib/links.js';
 	import type { Group } from '#lib/site.js';
 
 	let { boards, season, group }: { boards: LeaderBoardView[]; season: string; group: Group } = $props();
 	const champions = $derived(boards.map((board) => ({
 		...board, winners: board.rows.filter((row) => row.rank === 1 && row.title)
 	})).filter((board) => board.winners.length));
-	const href = (id: number) => `${resolve('/[season]/[group]/players/[player]', { season, group, player: String(id) })}/`;
+	const href = (id: number) => detailLink({ season, group }, 'players', id);
 </script>
 
 {#if champions.length}

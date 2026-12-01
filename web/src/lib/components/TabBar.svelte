@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
+	import { notificationsLink, sectionLink } from '#lib/links.js';
 	import { DEFAULT_GROUP } from '#lib/groupMemory.js';
 	import { inPhoneBrowserTab } from '#lib/installGuide.js';
 	import { installPrompt } from '#lib/installPrompt.svelte.js';
-	import { hrefOf, MORE_SECTIONS, NAV_ITEMS, sectionOf, tabOf, type Section } from '#lib/nav.js';
+	import { MORE_SECTIONS, NAV_ITEMS, sectionOf, tabOf } from '#lib/nav.js';
 	import siteJson from '#lib/data/site.json';
 	import { formatTaipeiMonthDay } from '#lib/datetime.js';
 	import { connection } from '#lib/serviceWorker.svelte.js';
@@ -14,11 +14,7 @@
 
 	let { season, group }: { season?: string; group?: Group } = $props();
 
-	const base = $derived(`${resolve('/[season]/[group]', { season: encodeURIComponent(season ?? currentSeason.name), group: group ?? DEFAULT_GROUP })}/`);
-	const recordsBase = $derived(`${resolve('/records/[group]/[[kind=recordKind]]', { group: group ?? DEFAULT_GROUP })}/`);
-	const href = (section: Section) => hrefOf(section, base, recordsBase);
-	const notificationsHref = `${resolve('/notifications')}/`;
-
+	const place = $derived({ season: season ?? currentSeason.name, group: group ?? DEFAULT_GROUP });
 	const tab = $derived(tabOf(page.route.id));
 	const section = $derived(sectionOf(page.route.id));
 	const tabItems = NAV_ITEMS.filter((item) => !MORE_SECTIONS.includes(item.section));
@@ -31,7 +27,7 @@
 
 <nav aria-label="主要分頁">
 	{#each tabItems as item (item.section)}
-		<a href={href(item.section)} aria-current={tab === item.section ? 'page' : undefined}>
+		<a href={sectionLink(place, item.section)} aria-current={tab === item.section ? 'page' : undefined}>
 			<Icon name={item.icon} />
 			<span>{item.label}</span>
 		</a>
@@ -51,21 +47,21 @@
 	<ul>
 		{#each moreItems as item (item.section)}
 			<li>
-				<a href={href(item.section)} aria-current={section === item.section ? 'page' : undefined}>
+				<a href={sectionLink(place, item.section)} aria-current={section === item.section ? 'page' : undefined}>
 					<Icon name={item.icon} />
 					<span>{item.label}</span>
 				</a>
 			</li>
 		{/each}
 		<li>
-			<a href={notificationsHref} aria-current={section === 'notifications' ? 'page' : undefined}>
+			<a href={notificationsLink} aria-current={section === 'notifications' ? 'page' : undefined}>
 				<Icon name="bell" />
 				<span>通知</span>
 			</a>
 		</li>
 		{#if installPrompt.guide && inPhoneBrowserTab(installPrompt.guide)}
 			<li>
-				<a href={notificationsHref}>
+				<a href={notificationsLink}>
 					<Icon name="add-square" />
 					<span>加到主畫面</span>
 				</a>

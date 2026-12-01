@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import DataNote from '#lib/components/DataNote.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
+	import { detailLink } from '#lib/links.js';
 	import { dayAnchors, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
@@ -49,11 +49,7 @@
 	const hasUnplayed = $derived(data.months.some((month) => month.matches.some((m) => !isPlayed(m))));
 
 	const matchHref = (game: number) =>
-		`${resolve('/[season]/[group]/matches/[game]', {
-			season: data.season.name,
-			group: data.group,
-			game: String(game)
-		})}/`;
+		detailLink({ season: data.season.name, group: data.group }, 'matches', game);
 </script>
 
 <SiteHead title="{data.season.name} {GROUP_LABEL[data.group]} 賽事｜VStat 企排" />

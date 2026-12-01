@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import TeamBadge from '#lib/components/TeamBadge.svelte';
+	import { detailLink } from '#lib/links.js';
 	import { GROUP_LABEL, type SeasonTeam } from '#lib/site.js';
 	import type { StandingsEntry } from '#lib/data/types.js';
 	import type { PageProps } from './$types';
@@ -9,11 +9,7 @@
 	let { data }: PageProps = $props();
 
 	function teamHref(team: SeasonTeam): string {
-		return `${resolve('/[season]/[group]/teams/[team]', {
-			season: data.season.name,
-			group: data.group,
-			team: String(team.team_id)
-		})}/`;
+		return detailLink({ season: data.season.name, group: data.group }, 'teams', team.team_id);
 	}
 </script>
 

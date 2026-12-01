@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { detailLink } from '#lib/links.js';
 	import { isMatch, liveLabel, matchLabel, rowDetail, rowKey, type RecordRowView } from '#lib/records.js';
 	import type { Group } from '#lib/site.js';
 	import EmptyState from './EmptyState.svelte';
@@ -15,10 +15,8 @@
 
 	const uid = $props.id();
 
-	const playerHref = (season: string, playerId: number) =>
-		`${resolve('/[season]/[group]/players/[player]', { season, group, player: String(playerId) })}/`;
-	const matchHref = (season: string, gameId: number) =>
-		`${resolve('/[season]/[group]/matches/[game]', { season, group, game: String(gameId) })}/`;
+	const playerHref = (season: string, playerId: number) => detailLink({ season, group }, 'players', playerId);
+	const matchHref = (season: string, gameId: number) => detailLink({ season, group }, 'matches', gameId);
 </script>
 
 <section id="r-{board.key}" aria-labelledby="{uid}-h">

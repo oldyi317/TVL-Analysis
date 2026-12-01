@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NAV_ITEMS, NOTIFICATIONS_TITLE, detailListOf, listHref, nextDepth, sectionOf, tabOf } from '#lib/nav.js';
+import { NAV_ITEMS, NOTIFICATIONS_TITLE, detailListOf, nextDepth, sectionOf, tabOf } from '#lib/nav.js';
 
 describe('sectionOf', () => {
 	it.each([
@@ -58,26 +58,6 @@ describe('detailListOf', () => {
 			expect(detailListOf(routeId)).toBeNull();
 		}
 	);
-});
-
-describe('listHref', () => {
-	const base = '/2025-26/men/';
-
-	it('單場頁到賽事列表的該月份錨點', () => {
-		expect(listHref('matches', base, '2025-12-07')).toBe('/2025-26/men/matches/#m-2025-12');
-	});
-
-	it('賽事列表沒有日期時不帶錨點', () => {
-		expect(listHref('matches', base)).toBe('/2025-26/men/matches/');
-	});
-
-	it('球隊頁到球隊列表', () => {
-		expect(listHref('teams', base)).toBe('/2025-26/men/teams/');
-	});
-
-	it('球員頁到球員列表', () => {
-		expect(listHref('players', base)).toBe('/2025-26/men/players/');
-	});
 });
 
 describe('nextDepth', () => {

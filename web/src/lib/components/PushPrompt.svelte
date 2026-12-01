@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
 	import { browserStorage } from '#lib/groupMemory.js';
+	import { notificationsLink } from '#lib/links.js';
 	import { push, refreshPush } from '#lib/push.svelte.js';
 	import { readPromptHidden, writePromptHidden } from '#lib/pushPrefs.js';
 	import { isStandalone } from '#lib/serviceWorker.svelte.js';
@@ -25,7 +25,7 @@
 {#if show}
 	<div class="card push-prompt rise">
 		<p>想在有新賽果、比賽日早上收到通知嗎？</p>
-		<a class="chip" href="{resolve('/notifications')}/">設定通知</a>
+		<a class="chip" href={notificationsLink}>設定通知</a>
 		<button type="button" aria-label="關閉這則提示" onclick={close}><Icon name="close" /></button>
 	</div>
 {/if}
