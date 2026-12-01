@@ -1,20 +1,11 @@
 import sqlite3
-import sys
-from unittest.mock import patch
 
 import pytest
 import requests
 
 from src.etl import match_crawler
 from src.utils.db_config import get_connection
-from tests.conftest import connect_seeded
-
-
-def _response(status_code: int, text: str = "") -> requests.Response:
-    response = requests.Response()
-    response.status_code = status_code
-    response._content = text.encode("utf-8")
-    return response
+from tests.conftest import connect_seeded, http_error
 
 
 def _match_html(
@@ -52,21 +43,15 @@ def _seed_unplayed(conn: sqlite3.Connection, game_id: int, gender: str, cup_id: 
     )
 
 
-def _run_by_date(monkeypatch, tmp_db_path, target_date: str, pages: dict[str, requests.Response]) -> list[str]:
-    requested: list[str] = []
+@pytest.fixture
+def _run_by_date(fake_official_site):
+    def run(monkeypatch, tmp_db_path, target_date, pages):
+        requested = fake_official_site({match_crawler.BASE_URL + path: page for path, page in pages.items()})
+        monkeypatch.setattr(match_crawler, "get_connection", lambda: get_connection(db_path=tmp_db_path))
+        match_crawler.main(["--date", target_date, "--delay", "0"])
+        return [url.removeprefix(match_crawler.BASE_URL) for url in requested]
 
-    def fake_get(url, **_):
-        path = url.removeprefix(match_crawler.BASE_URL)
-        requested.append(path)
-        return pages[path]
-
-    monkeypatch.setattr(sys, "argv", ["match_crawler", "--date", target_date, "--delay", "0"])
-    with (
-        patch("src.etl.match_crawler.get_connection", lambda: get_connection(db_path=tmp_db_path)),
-        patch("src.etl.match_crawler.requests.get", fake_get),
-    ):
-        match_crawler.main()
-    return requested
+    return run
 
 
 def _scores(tmp_db_path, game_id: int, gender: str) -> tuple:
@@ -81,7 +66,7 @@ def _scores(tmp_db_path, game_id: int, gender: str) -> tuple:
         conn.close()
 
 
-def test_by_date_fetches_only_target_date_current_season_with_group_paths(monkeypatch, tmp_db_path):
+def test_by_date_fetches_only_target_date_current_season_with_group_paths(monkeypatch, tmp_db_path, _run_by_date):
     conn = connect_seeded(tmp_db_path)
     _seed_unplayed(conn, 341, "M", 22, "2026-11-15", "屏東台電男排", "雲林美津濃")
     _seed_unplayed(conn, 288, "F", 22, "2026-11-15", "新北中纖", "義力營造")
@@ -91,27 +76,21 @@ def test_by_date_fetches_only_target_date_current_season_with_group_paths(monkey
     conn.close()
 
     pages = {
-        "/game/341": _response(
-            200,
-            _match_html(
-                match_date="2026-11-15",
-                game_label="Game 341",
-                home_team="屏東台電男排",
-                away_team="雲林美津濃",
-                home_sets=[25, 25, 25],
-                away_sets=[20, 18, 22],
-            ),
+        "/game/341": _match_html(
+            match_date="2026-11-15",
+            game_label="Game 341",
+            home_team="屏東台電男排",
+            away_team="雲林美津濃",
+            home_sets=[25, 25, 25],
+            away_sets=[20, 18, 22],
         ),
-        "/wgame/288": _response(
-            200,
-            _match_html(
-                match_date="2026-11-15",
-                game_label="Game 288",
-                home_team="新北中纖",
-                away_team="義力營造",
-                home_sets=[25, 22, 25, 25],
-                away_sets=[19, 25, 21, 20],
-            ),
+        "/wgame/288": _match_html(
+            match_date="2026-11-15",
+            game_label="Game 288",
+            home_team="新北中纖",
+            away_team="義力營造",
+            home_sets=[25, 22, 25, 25],
+            away_sets=[19, 25, 21, 20],
         ),
     }
 
@@ -125,7 +104,7 @@ def test_by_date_fetches_only_target_date_current_season_with_group_paths(monkey
     assert _scores(tmp_db_path, 250, "M") == (None, None, None, None, None, None)
 
 
-def test_by_date_with_no_matches_sends_zero_requests(monkeypatch, tmp_db_path):
+def test_by_date_with_no_matches_sends_zero_requests(monkeypatch, tmp_db_path, _run_by_date):
     conn = connect_seeded(tmp_db_path)
     _seed_unplayed(conn, 341, "M", 22, "2026-11-15", "屏東台電男排", "雲林美津濃")
     _seed_unplayed(conn, 301, "M", 21, "2025-12-01", "屏東台電男排", "雲林美津濃")
@@ -136,7 +115,7 @@ def test_by_date_with_no_matches_sends_zero_requests(monkeypatch, tmp_db_path):
     assert _run_by_date(monkeypatch, tmp_db_path, "2025-12-01", {}) == []
 
 
-def test_by_date_blocked_by_403_fails_and_leaves_db_unchanged(monkeypatch, tmp_db_path):
+def test_by_date_blocked_by_403_fails_and_leaves_db_unchanged(monkeypatch, tmp_db_path, _run_by_date):
     conn = connect_seeded(tmp_db_path)
     _seed_unplayed(conn, 341, "M", 22, "2026-11-15", "屏東台電男排", "雲林美津濃")
     _seed_unplayed(conn, 288, "F", 22, "2026-11-15", "新北中纖", "義力營造")
@@ -144,18 +123,15 @@ def test_by_date_blocked_by_403_fails_and_leaves_db_unchanged(monkeypatch, tmp_d
     conn.close()
 
     pages = {
-        "/game/341": _response(
-            200,
-            _match_html(
-                match_date="2026-11-15",
-                game_label="Game 341",
-                home_team="屏東台電男排",
-                away_team="雲林美津濃",
-                home_sets=[25, 25, 25],
-                away_sets=[20, 18, 22],
-            ),
+        "/game/341": _match_html(
+            match_date="2026-11-15",
+            game_label="Game 341",
+            home_team="屏東台電男排",
+            away_team="雲林美津濃",
+            home_sets=[25, 25, 25],
+            away_sets=[20, 18, 22],
         ),
-        "/wgame/288": _response(403, "<html>Attention Required! | Cloudflare</html>"),
+        "/wgame/288": http_error(403, match_crawler.BASE_URL + "/wgame/288"),
     }
 
     with pytest.raises(requests.HTTPError):
@@ -166,7 +142,7 @@ def test_by_date_blocked_by_403_fails_and_leaves_db_unchanged(monkeypatch, tmp_d
 
 
 @pytest.mark.parametrize("bad_date", ["2026/11/15", "2026-13-01", "not-a-date"])
-def test_by_date_rejects_invalid_date_format(monkeypatch, tmp_db_path, bad_date):
+def test_by_date_rejects_invalid_date_format(monkeypatch, tmp_db_path, _run_by_date, bad_date):
     connect_seeded(tmp_db_path).close()
 
     with pytest.raises(SystemExit) as exc_info:

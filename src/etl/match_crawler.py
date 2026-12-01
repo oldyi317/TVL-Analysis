@@ -400,7 +400,7 @@ def _iso_date(value: str) -> str:
     return value
 
 
-def main():
+def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description="TVL 官網比賽結果爬蟲")
     parser.add_argument(
         "--date", type=_iso_date, default=None, metavar="YYYY-MM-DD",
@@ -418,7 +418,7 @@ def main():
         "--delay", type=float, default=0.5,
         help="請求間隔秒數 (預設 0.5)",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.date is not None:
         stats = scrape_matches_by_date(args.date, delay=args.delay)

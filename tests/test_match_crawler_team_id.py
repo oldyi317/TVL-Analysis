@@ -1,11 +1,11 @@
 import logging
 import sqlite3
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
 from src.etl.match_crawler import init_matches_table, scrape_match_page, upsert_match
+from src.utils.constants import TVL_BASE_URL
 from src.utils.teams import apply_team_seed
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
@@ -20,15 +20,6 @@ MATCH = {
     "away_set4": None, "away_set5": None, "away_total": 60,
     "home_sets_won": 3, "away_sets_won": 0,
 }
-
-
-class _FakeResponse:
-    def __init__(self, text: str):
-        self.text = text
-        self.encoding = "utf-8"
-
-    def raise_for_status(self):
-        pass
 
 
 @pytest.fixture
@@ -95,10 +86,10 @@ def test_update_refreshes_team_ids(conn):
     assert _row(conn)[2] == _team_id(conn, "新北中纖", "F")
 
 
-def test_scrape_fixture_then_upsert_carries_team_ids(conn):
+def test_scrape_fixture_then_upsert_carries_team_ids(conn, fake_official_site):
     html = FIXTURE.read_text(encoding="utf-8")
-    with patch("src.etl.match_crawler.requests.get", return_value=_FakeResponse(html)):
-        match = scrape_match_page("game", 301)
+    fake_official_site({f"{TVL_BASE_URL}/game/301": html})
+    match = scrape_match_page("game", 301)
     assert match is not None
     upsert_match(conn, match)
     home, away, home_id, away_id = _row(conn, gender="M")

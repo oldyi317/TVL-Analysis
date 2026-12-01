@@ -166,20 +166,19 @@ def test_dry_run_prints_parsed_results_without_opening_database(monkeypatch, cap
 
 
 @pytest.mark.parametrize("failure", ["network", "layout", "gate"])
-def test_dry_run_failures_return_nonzero_with_context(monkeypatch, capsys, failure):
+def test_dry_run_failures_return_nonzero_with_context(fake_official_site, capsys, failure):
     from src.etl.official_box_score import main
     import requests
 
-    def get(*args, **kwargs):
-        if failure == "network":
-            raise requests.Timeout("測試逾時")
-        response = requests.Response()
-        response.status_code = 200
-        html = fixture().replace('title="win_points">3</td>', 'title="win_points">4</td>', 1)
-        response._content = ("<html></html>" if failure == "layout" else html).encode()
-        return response
+    from src.utils.constants import TVL_BASE_URL
 
-    monkeypatch.setattr(requests, "get", get)
+    if failure == "network":
+        page = requests.Timeout("測試逾時")
+    elif failure == "layout":
+        page = "<html></html>"
+    else:
+        page = fixture().replace('title="win_points">3</td>', 'title="win_points">4</td>', 1)
+    fake_official_site({TVL_BASE_URL + "/wgame/281": page})
     assert main(["--dry-run", "--game-id", "281", "--gender", "F"]) == 1
     output = capsys.readouterr()
     if failure == "gate":

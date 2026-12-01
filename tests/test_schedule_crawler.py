@@ -1,7 +1,6 @@
 import logging
 import re
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 import requests
@@ -32,15 +31,6 @@ SCORE_COLUMNS = [
 ]
 
 
-class _FakeResponse:
-    def __init__(self, text: str):
-        self.text = text
-        self.encoding = "utf-8"
-
-    def raise_for_status(self):
-        pass
-
-
 def _html(name):
     return (FIXTURES / name).read_text(encoding="utf-8")
 
@@ -59,11 +49,6 @@ def conn(tmp_db_path):
     connection = connect_seeded(tmp_db_path)
     yield connection
     connection.close()
-
-
-def _fake_get(url, **kwargs):
-    path = url.replace(TVL_BASE_URL, "")
-    return _FakeResponse(_html(PAGES[path]))
 
 
 # ── 解析 ────────────────────────────────────────────────────
@@ -249,8 +234,9 @@ def test_upsert_writes_null_venue_even_with_placeholder_teams(conn, fixture):
 # ── 整頁流程 ─────────────────────────────────────────────────
 
 
-def test_scrape_pages_end_to_end(conn, caplog):
-    with patch("src.etl.schedule_crawler.requests.get", side_effect=_fake_get), caplog.at_level(logging.INFO):
+def test_scrape_pages_end_to_end(conn, caplog, fake_official_site):
+    fake_official_site({TVL_BASE_URL + path: _html(name) for path, name in PAGES.items()})
+    with caplog.at_level(logging.INFO):
         result = scrape_schedule_pages(conn)
     assert result["M"] == {"parsed": 73, "on_page": 73, "inserted": 73, "updated": 0}
     assert result["F"] == {"parsed": 57, "on_page": 57, "inserted": 57, "updated": 0}
@@ -260,24 +246,23 @@ def test_scrape_pages_end_to_end(conn, caplog):
     assert conn.execute("SELECT count(*), min(game_id) FROM matches WHERE cup_id=22 AND gender='M'").fetchone() == (8, 329)
     new_team = conn.execute("SELECT home_team, home_team_id FROM matches WHERE game_id=329 AND gender='M'").fetchone()
     assert new_team == ("三福產業", 11)
-    with patch("src.etl.schedule_crawler.requests.get", side_effect=_fake_get):
-        again = scrape_schedule_pages(conn, genders=("M",))
+    again = scrape_schedule_pages(conn, genders=("M",))
     assert again["M"]["updated"] == 73 and again["M"]["inserted"] == 0
 
 
-def test_unknown_season_skips_page_and_logs_error(conn, caplog):
+def test_unknown_season_skips_page_and_logs_error(conn, caplog, fake_official_site):
     conn.execute("DELETE FROM seasons")
-    with patch("src.etl.schedule_crawler.requests.get", side_effect=_fake_get), caplog.at_level(logging.ERROR):
+    fake_official_site({TVL_BASE_URL + path: _html(name) for path, name in PAGES.items()})
+    with caplog.at_level(logging.ERROR):
         result = scrape_schedule_pages(conn, genders=("M",))
     assert result["M"] == {"parsed": 73, "on_page": 73, "inserted": 0, "updated": 0}
     assert conn.execute("SELECT count(*) FROM matches").fetchone()[0] == 0
     assert "賽季" in caplog.text
 
 
-def test_request_failure_skips_page_without_raising(conn, caplog):
-    with patch(
-        "src.etl.schedule_crawler.requests.get", side_effect=requests.RequestException("boom")
-    ), caplog.at_level(logging.ERROR):
+def test_request_failure_skips_page_without_raising(conn, caplog, fake_official_site):
+    fake_official_site({TVL_BASE_URL + "/wschedule": requests.RequestException("boom")})
+    with caplog.at_level(logging.ERROR):
         result = scrape_schedule_pages(conn, genders=("F",))
     assert result["F"] == {"parsed": 0, "on_page": 0, "inserted": 0, "updated": 0}
     assert "boom" in caplog.text
