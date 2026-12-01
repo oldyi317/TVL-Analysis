@@ -21,6 +21,12 @@ export const test = base.extend({
 	}
 });
 
+export function skipIf(condition: boolean, category: '季節' | '稀有樣本', reason: string) {
+	if (!condition) return;
+	test.info().annotations.push({ type: 'skip-category', description: category });
+	test.skip(condition, reason);
+}
+
 export const BASE = '';
 export const OLD_CUP = 20;
 export const OLD_SEASON = '2024-25';
