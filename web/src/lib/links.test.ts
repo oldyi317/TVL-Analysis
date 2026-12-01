@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { detailLink, listLinkOf, notificationsLink, recordsLink, sectionLink, switchLink } from '#lib/links.js';
+import { detailLink, listLinkOf, notificationsLink, recordsLink, seasonPagePaths, sectionLink, switchLink } from '#lib/links.js';
 
 const place = { season: '2025-26', group: 'men' } as const;
 const home = '/[season]/[group]';
@@ -23,8 +23,8 @@ describe('sectionLink', () => {
 		expect(sectionLink(place, section)).toBe(expected);
 	});
 
-	it('賽事列表可指定月份', () => {
-		expect(sectionLink(place, 'matches', { month: '2025-12' })).toBe('/2025-26/men/matches/#m-2025-12');
+	it('賽事列表帶日期時落在該月份錨點', () => {
+		expect(sectionLink(place, 'matches', { date: '2025-12-07' })).toBe('/2025-26/men/matches/#m-2025-12');
 	});
 
 	it('編碼賽季名', () => {
@@ -118,5 +118,29 @@ describe('switchLink', () => {
 
 	it('切換後編碼目標賽季名', () => {
 		expect(switchLink(home, place, { season: 'a b' }, vi.fn())).toBe('/a%20b/men/');
+	});
+});
+
+describe('seasonPagePaths', () => {
+	const matches = [
+		{ season: '2026-27', group: 'men', game: '5' },
+		{ season: '2025-26', group: 'men', game: '6' }
+	] as const;
+	const players = [
+		{ season: '2026-27', group: 'women', player: '9' },
+		{ season: '2025-26', group: 'men', player: '8' }
+	] as const;
+
+	it('只回該賽季的單場頁與球員頁', () => {
+		expect(seasonPagePaths('2026-27', matches, players)).toEqual([
+			'/2026-27/men/matches/5/',
+			'/2026-27/women/players/9/'
+		]);
+	});
+
+	it('賽季名含空白時編碼', () => {
+		expect(seasonPagePaths('a b', [{ season: 'a b', group: 'men', game: '1' }], [])).toEqual([
+			'/a%20b/men/matches/1/'
+		]);
 	});
 });

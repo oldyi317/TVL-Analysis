@@ -41,11 +41,6 @@ export function tabOf(routeId: string | null): Tab | null {
 	return isMore(section) ? 'more' : section;
 }
 
-export function hrefOf(section: Section, base: string, recordsBase: string): string {
-	if (section === 'records') return recordsBase;
-	return section === 'home' ? base : `${base}${section}/`;
-}
-
 export type ListSection = 'matches' | 'teams' | 'players';
 
 const DETAIL_ROUTES: Record<string, ListSection> = {
@@ -56,12 +51,6 @@ const DETAIL_ROUTES: Record<string, ListSection> = {
 
 export function detailListOf(routeId: string | null): ListSection | null {
 	return (routeId && DETAIL_ROUTES[routeId]) || null;
-}
-
-// base 是含結尾斜線的 `/<base>/<season>/<group>/`；單場頁帶 date 時落在該月份錨點
-export function listHref(section: ListSection, base: string, date?: string): string {
-	const href = `${base}${section}/`;
-	return section === 'matches' && date ? `${href}#m-${date.slice(0, 7)}` : href;
 }
 
 export type NavType = 'enter' | 'popstate' | 'goto' | 'link' | 'form' | 'leave';

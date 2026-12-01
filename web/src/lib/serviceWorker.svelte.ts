@@ -1,6 +1,7 @@
 import { dev } from '$app/env';
 import { resolve } from '$app/paths';
-import { countsAsReopen, seasonPagePaths, type WorkerMessage } from '#lib/offline.js';
+import { seasonPagePaths } from '#lib/links.js';
+import { countsAsReopen, type WorkerMessage } from '#lib/offline.js';
 import { currentSeason, matchEntries, playerEntries } from '#lib/site.js';
 
 // off：dev、不支援 service worker 或註冊失敗；preparing：還沒被接手，或離線資料還沒備好；ready：備好了
@@ -35,7 +36,7 @@ function sync() {
 	if (!controller) return;
 	connection.status = 'preparing';
 	const paths = isStandalone()
-		? seasonPagePaths(resolve('/'), currentSeason.name, matchEntries(), playerEntries())
+		? seasonPagePaths(currentSeason.name, matchEntries(), playerEntries())
 		: null;
 	const { port1, port2 } = new MessageChannel();
 	port1.onmessage = (event) => {

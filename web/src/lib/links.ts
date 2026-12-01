@@ -19,14 +19,14 @@ function validGroup(group: string | undefined): group is Group {
 	return group === 'men' || group === 'women';
 }
 
-export function sectionLink(place: Place, section: Section, opts?: { month?: string }): string {
+export function sectionLink(place: Place, section: Section, opts?: { date?: string }): string {
 	const params = placeParams(place);
 	switch (section) {
 		case 'home':
 			return `${resolve('/[season]/[group]', params)}/`;
 		case 'matches': {
 			const href = `${resolve('/[season]/[group]/matches', params)}/`;
-			return opts?.month ? `${href}#m-${opts.month}` : href;
+			return opts?.date ? `${href}#m-${opts.date.slice(0, 7)}` : href;
 		}
 		case 'standings':
 			return `${resolve('/[season]/[group]/standings', params)}/`;
@@ -56,6 +56,17 @@ export function detailLink(place: Place, kind: ListSection, id: number | string)
 	}
 }
 
+export function seasonPagePaths(
+	season: string,
+	matchEntries: readonly (Place & { game: string })[],
+	playerEntries: readonly (Place & { player: string })[]
+): string[] {
+	return [
+		...matchEntries.filter((entry) => entry.season === season).map((entry) => detailLink(entry, 'matches', entry.game)),
+		...playerEntries.filter((entry) => entry.season === season).map((entry) => detailLink(entry, 'players', entry.player))
+	];
+}
+
 export function recordsLink(group: Group, kind?: RecordKind): string {
 	return `${resolve('/records/[group]/[[kind=recordKind]]', {
 		group: encodeURIComponent(group),
@@ -67,9 +78,12 @@ export function listLinkOf(routeId: string | null, params: Params, date?: string
 	const section = detailListOf(routeId);
 	const { season, group } = params;
 	if (!section || !season || !validGroup(group)) return undefined;
-	return sectionLink({ season, group }, section, { month: date?.slice(0, 7) });
+	return sectionLink({ season, group }, section, { date });
 }
 
+// 同一頁在另一個賽季或組別的連結。單場賽事只屬於一個賽季與組別，從單場頁切換一律退回賽事列表。
+// team_id 跨組別是不同隊、player_id 跨組別獨立，所以球隊頁與球員頁切組別一律退回列表；
+// 切賽季只在目標賽季也有這支球隊或這位球員時（由 exists 回答）保留詳情頁。
 export function switchLink(
 	routeId: string | null,
 	params: Params,

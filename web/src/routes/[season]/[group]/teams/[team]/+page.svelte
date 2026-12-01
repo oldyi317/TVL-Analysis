@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import TeamBadge from '#lib/components/TeamBadge.svelte';
 	import ChartFrame from '#lib/components/ChartFrame.svelte';
@@ -9,7 +8,7 @@
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import PlayerLink from '#lib/components/PlayerLink.svelte';
 	import { isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
-	import { listHref } from '#lib/nav.js';
+	import { detailLink, sectionLink } from '#lib/links.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import {
 		metricLabel,
@@ -34,9 +33,7 @@
 	const CIRC = 2 * Math.PI * 34;
 
 	const team = $derived(data.team);
-	const backHref = $derived(
-		listHref('teams', `${resolve('/[season]/[group]', { season: data.season.name, group: data.group })}/`)
-	);
+	const backHref = $derived(sectionLink({ season: data.season.name, group: data.group }, 'teams'));
 
 	const hasUnplayed = $derived(data.matches.some((m) => !isPlayed(m)));
 
@@ -49,11 +46,7 @@
 	const trendOption = $derived(comparison ? teamTrendOption(comparison.team, trendMetric, teamName) : null);
 
 	function matchHref(gameId: number): string {
-		return `${resolve('/[season]/[group]/matches/[game]', {
-			season: data.season.name,
-			group: data.group,
-			game: String(gameId)
-		})}/`;
+		return detailLink({ season: data.season.name, group: data.group }, 'matches', gameId);
 	}
 </script>
 

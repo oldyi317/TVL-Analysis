@@ -34,21 +34,6 @@ export function dataKey(url: string): string {
 	return url.split(/[?#]/)[0];
 }
 
-type Entries = { season: string; group: string };
-
-export function seasonPagePaths(
-	scope: string,
-	season: string,
-	matchEntries: (Entries & { game: string })[],
-	playerEntries: (Entries & { player: string })[]
-): string[] {
-	const prefix = (e: Entries) => `${scope}${encodeURIComponent(e.season)}/${e.group}`;
-	return [
-		...matchEntries.filter((e) => e.season === season).map((e) => `${prefix(e)}/matches/${e.game}/`),
-		...playerEntries.filter((e) => e.season === season).map((e) => `${prefix(e)}/players/${e.player}/`)
-	];
-}
-
 type PredownloadOptions = {
 	store: Pick<Cache, 'match' | 'put'>;
 	fetch: (url: string, init: RequestInit) => Promise<Response>;

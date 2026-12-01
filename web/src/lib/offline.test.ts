@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { seasonPagePaths } from '#lib/links.js';
 import {
 	AWAY_LIMIT_MS,
 	PREDOWNLOAD_CONCURRENCY,
@@ -7,7 +8,6 @@ import {
 	dataUrlOf,
 	precachedAssets,
 	predownload,
-	seasonPagePaths,
 	uninstall
 } from './offline.js';
 
@@ -52,34 +52,6 @@ describe('dataUrlOf / dataKey', () => {
 		expect(dataKey('/a/__data.json?x-sveltekit-invalidated=01#h')).toBe('/a/__data.json');
 		expect(dataKey('http://localhost/a/__data.json?x=1')).toBe('http://localhost/a/__data.json');
 		expect(dataKey('/a/__data.json')).toBe('/a/__data.json');
-	});
-});
-
-describe('seasonPagePaths', () => {
-	const matches = [
-		{ season: '2026-27', group: 'men', game: '5' },
-		{ season: '2025-26', group: 'men', game: '6' }
-	];
-	const players = [
-		{ season: '2026-27', group: 'women', player: '9' },
-		{ season: '2025-26', group: 'men', player: '8' }
-	];
-
-	it('只回該賽季的單場頁與球員頁', () => {
-		expect(seasonPagePaths('/', '2026-27', matches, players)).toEqual([
-			'/2026-27/men/matches/5/',
-			'/2026-27/women/players/9/'
-		]);
-	});
-
-	it('scope 帶 base、賽季編碼；換賽季後只回新賽季', () => {
-		expect(seasonPagePaths('/tvl-shell-proto/', '2025-26', matches, players)).toEqual([
-			'/tvl-shell-proto/2025-26/men/matches/6/',
-			'/tvl-shell-proto/2025-26/men/players/8/'
-		]);
-		expect(seasonPagePaths('/', 'a b', [{ season: 'a b', group: 'men', game: '1' }], [])).toEqual([
-			'/a%20b/men/matches/1/'
-		]);
 	});
 });
 
@@ -138,7 +110,7 @@ describe('predownload', () => {
 		const store = fakeStore();
 		const oldUrl = dataUrlOf('/2025-26/men/matches/1/');
 		await store.put(oldUrl, new Response('old'));
-		const paths = seasonPagePaths('/', '2026-27', [{ season: '2026-27', group: 'men', game: '2' }], []);
+		const paths = seasonPagePaths('2026-27', [{ season: '2026-27', group: 'men', game: '2' }], []);
 		const f = fakeFetch();
 		await predownload({ store, fetch: f.fn, urls: paths.map(dataUrlOf), version: 'v1', markerUrl: MARKER });
 		expect(f.calls.map((c) => c.url)).toEqual(['/2026-27/men/matches/2/__data.json']);

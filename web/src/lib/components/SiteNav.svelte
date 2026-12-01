@@ -1,20 +1,18 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { resolve } from '$app/paths';
-	import { hrefOf, NAV_ITEMS, sectionOf } from '#lib/nav.js';
+	import { sectionLink } from '#lib/links.js';
+	import { NAV_ITEMS, sectionOf } from '#lib/nav.js';
 	import type { Group } from '#lib/site.js';
 	import Icon from './Icon.svelte';
 
 	let { season, group }: { season: string; group: Group } = $props();
 
-	const base = $derived(`${resolve('/[season]/[group]', { season: encodeURIComponent(season), group })}/`);
-	const recordsBase = $derived(`${resolve('/records/[group]/[[kind=recordKind]]', { group })}/`);
 	const section = $derived(sectionOf(page.route.id));
 </script>
 
 <nav aria-label="頁面">
 	{#each NAV_ITEMS as item (item.label)}
-		<a href={hrefOf(item.section, base, recordsBase)} aria-current={section === item.section ? 'page' : undefined}>
+		<a href={sectionLink({ season, group }, item.section)} aria-current={section === item.section ? 'page' : undefined}>
 			<Icon name={item.icon} />
 			<span>{item.label}</span>
 		</a>
