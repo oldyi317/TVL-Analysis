@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
 	BASE,
 	currentMatches,
@@ -12,7 +13,7 @@ import {
 	expect,
 	test
 } from './helpers.js';
-import { type Locator, type Page } from '@playwright/test';
+import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { isPlayed } from '../src/lib/match.js';
 
 // 開季初當季還沒有已完賽場次，退回最近一個有已完賽場次的賽季
@@ -237,4 +238,44 @@ test('/matches/#d-… 轉到記住的組別、帶著錨點捲到該比賽日；�
 	await expectDayUncovered(page, date);
 	await page.goBack();
 	await expect(page).toHaveURL(home);
+});
+
+// 發送服務把通知要開的網址組成「正式網址＋推播賽事檔 links 的路徑＋#d-比賽日」，路徑是匯出器寫的：確認它們在建好的站上有頁面
+
+type PushMatches = {
+	links: Record<'men' | 'women' | 'both', string>;
+	matches: { group: 'men' | 'women'; date: string }[];
+};
+const pushMatches: PushMatches = JSON.parse(readFileSync('static/push/matches.json', 'utf8'));
+
+async function expectPublishedLinks(request: APIRequestContext) {
+	const published = await request.get(`${BASE}/push/matches.json`);
+	expect(published.status()).toBe(200);
+	expect((await published.json()).links).toEqual(pushMatches.links);
+}
+
+for (const [group, label] of [
+	['men', '男子組'],
+	['women', '女子組']
+] as const) {
+	test(`推播賽事檔的連結：${label}頁打得開且有該組第一個比賽日的錨點`, async ({ page, request }) => {
+		const date = pushMatches.matches.find((m) => m.group === group)?.date;
+		test.skip(!date, noCurrent);
+		await expectPublishedLinks(request);
+		const path = pushMatches.links[group];
+		expect(path).toBe(`/${currentSeason}/${group}/matches/`);
+		const response = await page.goto(`${BASE}${path}#d-${date}`);
+		expect(response?.status()).toBe(200);
+		await expect(page.locator(`#d-${date}`)).toBeAttached();
+	});
+}
+
+test('推播賽事檔的連結：兩組合併頁打得開並轉到當季賽事頁', async ({ page, request }) => {
+	const date = pushMatches.matches.find((m) => m.group === 'men')?.date;
+	test.skip(!date, noCurrent);
+	await expectPublishedLinks(request);
+	const response = await page.goto(`${BASE}${pushMatches.links.both}#d-${date}`);
+	expect(response?.status()).toBe(200);
+	await expect(page).toHaveURL(new RegExp(`/${currentSeason}/(men|women)/matches/#d-${date}$`));
+	await expect(page.locator(`#d-${date}`)).toBeAttached();
 });

@@ -69,7 +69,8 @@ else
 	echo "✗ e2e      略過（build 失敗）"
 	failed+=(e2e)
 fi
-# 發送服務與比分服務（score 匯入 push/src/time.ts 與 web/schema，改到那些檔也靠這裡擋）
+# 發送服務與比分服務（score 匯入 push/src/time.ts 與 web/schema；push 測試匯入 web/schema 與 web/src/lib/pushPrefs.ts，
+# 改到那些檔也靠這裡擋；網站單元測試匯入 push/src/text.ts，由前面的 unit 步驟擋）
 for svc in push score; do
 	if need_deps "$svc"; then
 		step "$svc-chk" "$repo/$svc" npm run check && step "$svc-test" "$repo/$svc" npm test
