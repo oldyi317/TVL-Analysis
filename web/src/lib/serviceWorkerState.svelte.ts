@@ -1,3 +1,11 @@
+// 頁面端 service worker 的換版、連線探測、預存狀態；瀏覽器操作全部經由 ServiceWorkerAdapter 傳進來，
+// 規則與順序可以用 serviceWorkerState.test.ts 的假 adapter 測。
+// adapter 一個方法只包一個瀏覽器原語，刻意不在裡面放判斷：adapter 裡的程式只有 e2e 測得到（真瀏覽器的 adapter 在 serviceWorker.svelte.ts）。
+// 新版通知的兩條路徑（updatefound 與直接看 reg.installing）、啟動時已在等候的新版、controllerchange 第一次與之後的差別都留在這裡。
+// 這裡不能出現 service worker 的腳本檔名：註冊網址只放在 serviceWorker.svelte.ts 裡 removing 的分支，
+// 自我移除版建置時才會整段去掉（scripts/verify-sw-removal.sh 檢查）。
+// serviceWorkerState.test.ts 裡五個「現況：」測試鎖住的是已知的競態，修的時候一併改那幾條測試。
+
 import { countsAsReopen, type WorkerMessage } from '#lib/offline.js';
 
 type WorkerLike = {
@@ -22,6 +30,7 @@ export interface ServiceWorkerAdapter {
 	probe(): Promise<unknown>;
 	controller(): Pick<WorkerLike, 'postMessage'> | null;
 	onControllerChange(cb: () => void): void;
+	// 自我移除版沒有這個方法：殼在建置時依 removing 拿掉整段註冊
 	register?: () => Promise<RegistrationLike | undefined>;
 	requestSync(message: WorkerMessage, onReply: (data: { ready?: boolean } | undefined) => void): void;
 	seasonPaths(): string[];

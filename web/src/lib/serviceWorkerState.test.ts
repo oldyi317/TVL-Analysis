@@ -523,7 +523,7 @@ describe('createServiceWorkerState', () => {
 		expect(unsupported.probes).toHaveLength(1);
 	});
 
-	// 後續票修正時改這條
+	// #372 修正時改這條
 	it('現況：重疊的 checkForUpdate 會互相覆寫 reopening 旗標', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
@@ -547,7 +547,7 @@ describe('createServiceWorkerState', () => {
 		expect(next.messages).toEqual([]);
 	});
 
-	// 後續票修正時改這條
+	// #372 修正時改這條
 	it('現況：重新開啟時安裝中的新版變 redundant，reopening 沒收回，之後別處找到的新版會自動換', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
@@ -574,7 +574,7 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.update.ready).toBe(false);
 	});
 
-	// 後續票修正時改這條
+	// #372 修正時改這條
 	it('現況：sync 回覆沒有序號，後到的舊回覆會蓋掉新回覆的狀態', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
@@ -590,7 +590,7 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.connection.status).toBe('preparing');
 	});
 
-	// 後續票修正時改這條
+	// #372 修正時改這條
 	it('現況：每次回到前景跑 sync 會先把狀態設回 preparing', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
@@ -606,7 +606,7 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.connection.status).toBe('ready');
 	});
 
-	// 後續票修正時改這條
+	// #372 修正時改這條
 	it('現況：重複呼叫 start 會重複註冊並重複掛監聽', async () => {
 		const h = createHarness();
 		h.state.start();

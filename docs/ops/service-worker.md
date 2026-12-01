@@ -9,7 +9,7 @@
 - **版本怎麼來**：版本字串是 SvelteKit 每次建置產生的時間戳，同一個值寫在 `_app/version.json` 與 `service-worker.js` 裡。每次部署（含每日更新觸發的重新建置）都是一個新版本。預存的 cache 叫 `precache-<版本>`；看過的頁面資料放在 `data`，名稱不帶版本、換版不清。
   線上是哪一版：`curl -s https://vstat.tw/_app/version.json`。
   `service-worker.js` 是不是同一版：`curl -s https://vstat.tw/service-worker.js | grep -c "$(curl -s https://vstat.tw/_app/version.json | grep -o '[0-9]\{6,\}')"`，印出 1 以上就是。
-- **什麼時候檢查新版**：只有兩個時機，頁面啟動（整頁載入、註冊完成之後）與回到前景（`visibilitychange` 變成可見）。不定時輪詢。檢查是 `registration.update()`，註冊時設了 `updateViaCache: 'none'`，所以抓 `service-worker.js` 不經瀏覽器的 HTTP 快取。程式在 `web/src/lib/serviceWorker.svelte.ts`。
+- **什麼時候檢查新版**：只有兩個時機，頁面啟動（整頁載入、註冊完成之後）與回到前景（`visibilitychange` 變成可見）。不定時輪詢。檢查是 `registration.update()`，註冊時設了 `updateViaCache: 'none'`，所以抓 `service-worker.js` 不經瀏覽器的 HTTP 快取。規則在 `web/src/lib/serviceWorkerState.svelte.ts`，`web/src/lib/serviceWorker.svelte.ts` 只負責把瀏覽器接上去。
 - **發現新版之後**：瀏覽器在背景把新版的預存整批抓完，新版停在等待狀態，畫面跳出更新條「有新資料，點此更新」。瀏覽到一半不會自動換。
 - **什麼時候換上**，三種：
   - 按更新條：新版立刻接手，頁面重新載入、停在同一個網址。同一個瀏覽器裡這個站的其他分頁也會一起重新載入（新版接手時會刪掉舊版的預存，舊分頁留著會缺檔，PR #269）。
@@ -17,6 +17,7 @@
   - 獨立視窗（從主畫面開的）離開超過 30 分鐘再回來：視同重新開啟，有新版就自動換、停在原本那一頁。換上的時間點是新版抓完的那一刻，不一定是回到前景的當下。iPhone 的獨立視窗切到背景不算關掉，所以需要這一條。瀏覽器分頁不管離開多久都只跳更新條。門檻是 `web/src/lib/offline.ts` 的 `AWAY_LIMIT_MS`，剛好 30 分鐘不算。離開的時間只記在記憶體裡。
 - **一次換版抓多少**：以一次每日更新的差異估計，壓縮後約 0.78 MB（預算 3 MB）；瀏覽器的 HTTP 快取全空時連沒變的檔也要重抓，共 3.07 MB（PR #269 實測）。獨立視窗另外會把當季的資料檔重新驗證一輪，多半是 304（PR #268）。
 - **伺服器端看到的請求**：頁面啟動時 `service-worker.js` 會被要兩次，一次是頁面主動檢查，一次是 Chromium 在頁面載入完之後自己檢查（PR #269 實測，只在 Chromium 量過）。
+- **改換版規則時**：先改 `web/src/lib/serviceWorkerState.test.ts`（vitest，不用建置，幾秒跑完），再跑 `web/e2e/update.e2e.ts` 與 `offline.e2e.ts` 驗真瀏覽器；動到註冊或 `removing` 的分支時再跑 `scripts/verify-sw-removal.sh`。
 
 ## 更新最久多久到使用者手上
 
