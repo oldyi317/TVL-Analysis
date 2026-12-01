@@ -322,7 +322,7 @@ components:
 
 斷點只有三個：
 - **≥40rem**：球隊列表變兩欄；數據磚內距從 12px 升到 16px、數字從 `--num-md` 升到 `--num-lg`。
-- **≥48rem**（單場數據表）／**容器 ≥44rem**（戰績表，用 `@container standings`）：隱藏「詳細」展開鈕，直接顯示寬欄。球員頁逐場紀錄同樣是 48rem，但看容器寬度（`container-type: inline-size`，見「展開式明細表」）。
+- **≥48rem**（單場數據表）／**容器 ≥44rem**（戰績表，用 `@container standings`）：隱藏「詳細」展開鈕，直接顯示寬欄。球員頁逐場紀錄同樣是 48rem，但看容器寬度（`container-type: inline-size`，見「展開式明細表」）。三張表的門檻各自留在元件，共用的只有 `--wide-cols`／`--expander` 開關。
 - **≥64rem**：頂部列與分頁列隱藏；`body` 變成 `grid-template-columns: var(--sidebar) minmax(0, 1fr)`（`--sidebar: 17rem`）；SiteHeader 的 `<header>` 變成 sticky、`100dvh` 高、可捲的左側 sidebar（內距 24px，右側 1px `--card-edge` 邊線，淺色模式透明）；內容欄 `.wrap` 內距 32px／48px、`max-inline-size: 72rem`、靠左貼 sidebar 不置中，頁尾隨內容欄落在 sidebar 右側。卡片內距升到 24px，h1 升到 1.75rem。首頁雙欄 `minmax(0,1fr) 22rem`（左：最新比分＋下一場；右：戰績摘要）、賽事列表雙欄、球隊列表三欄。
 
 導覽在兩種版型各輸出一套，CSS 只顯示其中一套（斷點 64rem，`+layout.svelte`）：<64rem 顯示頂部列 TopBar 與分頁列 TabBar，SiteHeader（側欄）`display: none`；≥64rem 顯示 SiteHeader（站名、非官方註記、組別 SegmentNav、賽季 SeasonSwitch、七項 SiteNav），TopBar 與 TabBar `display: none`。兩套共用 `nav.ts` 的 `NAV_ITEMS`（導覽項定義）、`SegmentNav` 與 `SeasonSwitch`；桌面 sidebar 的賽季 chip 改 `auto-fit minmax(3.75rem,1fr)` 網格，導覽項顯示圖示。
@@ -433,7 +433,7 @@ h2 同列右側，`--text-sm` 700 靛藍；hover `accent-strong` + underline。�
 第一列 meta：左「日期 星期 時間 · 場館」附註灰 14px，右階段標籤。主體三欄 `minmax(0,1fr) auto minmax(0,1fr)`：左主隊、右客隊各為圓標（56px；lg 64px）上、隊名 700 下、置中，勝方旁加黃色「勝」標籤，敗方整欄轉附註灰。中欄已完賽顯示「3 : 1」（數字 `--num-lg` 800，敗方數字附註灰，冒號 `--num-md` 靛藍）；未開打顯示「未開打」標籤 + 時間。卡底 1px `--line` 線之後列各局比分（領先方 800 `text`），黃金決勝局以標籤標示；未開打則顯示甜甜圈 + 「主隊 62% – 38% 客隊」。整卡是連結時 hover 升起。
 
 ### 表格（戰績、逐局比分、單場數據、進階數據）
-白卡內，`border-collapse`，16px；表頭 14px 600 附註灰、無底色、底線 1px `--line`；主列 48px 高、列間 1px `--line`（最後一列不畫）；數字欄右對齊，勝場 800、其他數字 600；戰績前三名名次是 24px 靛藍 tint 圓點 + 靛藍數字；展開列底 `--surface-2`、底角 14px，用 `dl` 兩欄顯示。可橫捲時只包一層 `overflow-x: auto` 的 div。PR 值是 6px 高藥丸形進度條（軌道 tint、填色靛藍、最寬 7rem）+ 數字。
+白卡內，`border-collapse`，16px；表頭 14px 600 附註灰、無底色、底線 1px `--line`（戰績表表頭內距 8px，寬版次要欄左右內距 6px）；主列 48px 高、列間 1px `--line`（最後一列不畫；戰績表展開中那一列也不畫底線）；數字欄右對齊，戰績表主要數字維持正文字色（勝場 800、敗場與積分 600），寬版次要數字 14px 600 附註灰；戰績前三名名次是 24px 靛藍 tint 圓點 + 靛藍 700 數字（第 4 名起無底、700 正文字色）；展開列底 `--surface-2`（戰績表展開列底角 14px、內距 12px／16px／16px），用 `dl` 兩欄顯示（戰績表局數比分布與近五場跨兩欄，值用 `--num-md` 800）。可橫捲時只包一層 `overflow-x: auto` 的 div。PR 值是 6px 高藥丸形進度條（軌道 tint、填色靛藍、最寬 7rem）+ 數字。
 
 ### 名次圓點 RankDot
 24px 正圓、置中、tabular 數字。前三名靛藍 tint 底 + 靛藍 700 數字（與戰績表前三名同一規則）；第 4 名起無底、附註灰 600 數字——名次是附註，數值才是結論。不另給獎牌色、不加 icon。
@@ -441,10 +441,10 @@ h2 同列右側，`--text-sm` 700 靛藍；hover `accent-strong` + underline。�
 ### 名次表 `.rank-table`
 排行榜卡與單場前三名的表格共用 `app.css` 的 `.rank-table`，表頭、列、名次欄、數值欄、球員入口與姓名的規格同下方排行榜卡，另外定下那一段沒寫的三個值：數值欄 72px 寬、表頭不換行、姓名行高 1.4。元件裡只寫與它不同的部分：排行榜卡的數值欄表頭可換行（比率榜項目名最長六個字）；單場前三名的數值大一級（`--text-lg`），球員欄是列標題（`th scope="row"`，字重 400），姓名下方放球隊簡稱。歷史紀錄的表格（RecordBoard）還是自己的一份，尚未改用。
 
-### 展開式明細表 `.expand-table`
-單場數據表（BoxScoreTable）與球員頁逐場紀錄（PlayerGameLog）共用 `app.css` 的 `.expand-table`（加在 `<table>` 上，緊接在 `.rank-table` 之後）：窄版只顯示主要欄位，其餘五欄（攻擊次數、發球次數、接發球、防守、舉球）收進每列的展開列，寬版全部顯示。共用的部分：表格骨架、表頭與儲存格內距、表頭字級、數字欄與得分格（`td.points`）、寬欄的顯示與隱藏（`.wide`、`.toggle`、`.detail`）、展開鈕的尺寸與置中、展開列底色與 `dl` 骨架、視覺隱藏文字 `.sr`。選擇器包在 `:where()` 裡，元件自己的樣式一定蓋得過。元件各自留的是兩邊值不同的部分：展開列內距與 `dl` 間距、`dt`／`dd` 字級字重、列分隔線畫在 `tr` 還是 `td`、展開鈕圖示與 hover，以及各自獨有的欄位（單場數據表的背號與球員欄；逐場紀錄的日期連結、對手格標記、勝敗與局數比、表下說明）。五欄的定義與「到位／總數」組字只有一份（`boxScore.ts` 的 `detailCols`）：接發球欄名預設「接發球」，單場數據表覆寫成「接發」；分母為 0 時單場數據表顯示「0／0」、逐場紀錄顯示「—」。
+### 展開式明細表 `ExpandTable`／`.expand-table`
+單場數據表（BoxScoreTable）、球員頁逐場紀錄（PlayerGameLog）與戰績表（StandingsTable）共用 `ExpandTable.svelte` 與 `app.css` 的 `.expand-table`（加在 `<table>` 上，緊接在 `.rank-table` 之後）：窄版只顯示主要欄位，其餘欄（單場數據表與逐場紀錄是五項技術次數／到位；戰績表是勝率、局數比分布、勝敗局、得失分與近五場）收進每列的展開列，寬版全部顯示。`ExpandTable` 擁有展開狀態（可多列同時展開）、展開鈕與 `aria-controls`／`aria-expanded` 接線、`Icon` `chevron-down` 圖示（展開時旋轉 180 度）、展開列與由表頭資料算出的 `colspan`（不含 `wide` 的欄數 + 1），且展開內容一律渲染。各表擁有表頭資料（`ExpandColumn[]`）、主列儲存格與展開內容兩個 snippet、寬窄查詢與自己的外觀；呼叫端碰到骨架元素（`table`、`thead th`、`tr.main`、`tr.detail`、`td.toggle`、`button`）的樣式從自己的外層元素以 `:global(...)` 指過去。共用樣式在 `app.css` 以 `:where(.expand-table)` 提供：表格骨架、表頭與儲存格預設內距、表頭字級、數字欄與得分格（`td.points`）、寬欄顯示開關（`.wide`、`.toggle`、`.detail`）、展開鈕尺寸與置中、展開列底色與 `dl` 骨架、視覺隱藏文字 `.sr`，特異度為 0，元件樣式一定蓋得過。前兩張表的五個寬欄定義與「到位／總數」組字只有一份（`boxScore.ts` 的 `detailCols`）：接發球欄名預設「接發球」，單場數據表覆寫成「接發」；分母為 0 時單場數據表顯示「0／0」、逐場紀錄顯示「—」。
 
-何時算寬由元件決定：共用樣式只提供開關 `--wide-cols`（寬欄的 display）與 `--expander`（展開鈕與展開列的 display），元件在自己的查詢裡對 `table` 設 `--wide-cols: table-cell; --expander: none`。單場數據表用 `@media (min-width: 48rem)`；逐場紀錄用 `@container (min-width: 48rem)`，因為球員頁在 1024px 出現側欄，表格可用寬度比 900px 時還小，要看容器而不是視窗。
+何時算寬由元件決定：共用樣式只提供開關 `--wide-cols`（寬欄的 display）與 `--expander`（展開鈕與展開列的 display），元件在自己的查詢裡對 `table` 設 `--wide-cols: table-cell; --expander: none`。單場數據表用 `@media (min-width: 48rem)`；逐場紀錄用 `@container (min-width: 48rem)`，因為球員頁在 1024px 出現側欄，表格可用寬度比 900px 時還小，要看容器而不是視窗；戰績表用 `@container standings (min-width: 44rem)`，因為它同時出現在完整戰績頁與首頁 22rem 右欄，需依容器寬度切換。
 
 ### 排行榜卡 LeaderBoard
 每個統計項目一張卡，h2（項目名）在卡外。白卡內距縮為 8px／12px（≥64rem 12px／16px）讓表格貼邊；表頭「名次／球員／<項目>」14px 600 附註灰、底線 1px `--line`。列 48px、列線 1px `--line`（最後一列不畫）：名次欄 40px 寬置中放 RankDot；球員欄為 32px 隊徽圓標（sm）+ 姓名 700 `text` 連到球員頁（hover 靛藍 + underline offset 0.2em，過長省略）+ 位置 14px 附註灰；數值欄右對齊 800 tabular。球員入口涵蓋隊徽、姓名與位置，至少 44px 高；連結名稱為姓名，讀屏描述補當季隊名、位置與稱號。比率榜數值沿用進階數據格式，數值下附 14px／600／附註灰的「分子／分母」；h2 下附同樣字級的匯出門檻文字。門檻為出賽局數 ≥5（無局數時出賽場數 ≥2）且該項分母 ≥10；同值依分母較大者優先。總得分榜的數值下附同樣字級的一行分項「攻 N 攔 N 發 N」：畫面上每項一個字，完整項目名（攻擊得分、攔網得分、發球得分）以視覺隱藏文字交給讀屏軟體，三項各留固定字寬讓上下列對齊；數值欄加寬到放得下這一行（三個字 + 七位數字 + 間距，約 145px），名次欄縮為 32px，卡片左右內距固定 12px（視窗 ≤22.5rem 時 8px）；姓名可折行、不省略；「得分王」標籤移到數值同一行。單榜空狀態保留標題、門檻與項目 chip，卡內使用 EmptyState。預設只列前 10 名，第 10 名並列時全部顯示；超過時卡底加一顆 44px 全寬展開鈕（上緣 1px `--line`、透明底、14px 700 靛藍，同區塊連結樣式，hover `accent-strong` + underline），文案「展開全部（N 人）」／「收合」，`aria-expanded` + `aria-controls` 指向表格；收合時把該卡捲回吸頂項目列下方（`scroll-margin-block-start: calc(var(--tap) + 2 * var(--space-2) + var(--space-4))`，即 44px 列高 + 16px 上下留白 + 16px 間距）。頁面層：h1 下一行 14px 附註灰「統計至 X 月 X 日 · 共 N 場」，其後本季四王與榜單類型分段。格線間距 24px，≥40rem 兩欄、≥90rem 三欄：側欄在 64rem 出現後內容欄變窄，64rem 到 90rem 維持兩欄。總得分榜在兩欄與三欄版面都佔兩欄，卡片才放得下一行分項，列高維持 48px。卡片內容寬（扣掉左右內距）不到 20rem 時，稱號與「補算達標」標籤從姓名那一行移到位置那一行、排在位置右邊，名次欄、球員欄內距與隊徽間距比照總得分榜縮小（32px、4px、4px），列高不變；判斷看卡片不看視窗（容器查詢），實際落在視窗 ≤377px 的手機、640–747px 與 1024–1099px 的兩欄，以及三欄。姓名因此完整顯示或至少有五個字寬（80px）。缺位置就省略位置；隊名與隊徽均依當季資料，由 TeamBadge 處理無圖退回；榜單提供隊名 label，隊徽圖片 alt 或退回圓標的 `role="img"`／`aria-label` 承載當季簡稱。整組無數據時只顯示 EmptyState「本季尚無單場數據」，不顯示四王、分段與 chip。
