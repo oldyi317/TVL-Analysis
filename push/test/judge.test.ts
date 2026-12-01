@@ -1,28 +1,8 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { checkFeed, claimMatches, claimToday } from '../src/judge';
-import type { Content, FeedMatch } from '../src/types';
-
-const LINKS = { men: '/2026-27/men/matches/', women: '/2026-27/women/matches/', both: '/matches/' };
-
-function match(overrides: Partial<FeedMatch> = {}): FeedMatch {
-	return {
-		group: 'men',
-		game_id: 1,
-		date: '2026-11-07',
-		start_time: '13:00',
-		home: '臺電',
-		away: '雲林美津濃',
-		home_sets_won: 3,
-		away_sets_won: 1,
-		home_win_prob: null,
-		...overrides
-	};
-}
-
-function feedOf(matches: FeedMatch[], extra: Record<string, unknown> = {}) {
-	return { version: 1, cup_id: 22, generated_at: '2026-11-08T00:00:00Z', links: LINKS, matches, ...extra };
-}
+import type { Content } from '../src/types';
+import { feedOf, LINKS, match } from './feed-fixture';
 
 // 台北時間的某一分鐘，例如 at('2026-11-08', '10:00') 是 2026-11-08T02:00:00Z。
 function at(date: string, time: string): Date {

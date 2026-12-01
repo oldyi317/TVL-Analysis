@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "push_matches.schema.json",
   "title": "PushMatches",
-  "description": "推播賽事檔（當季場次精簡版），供發送服務讀取；由 src.export.site_data 產出到 web/static/push/，網站端不讀",
+  "description": "推播賽事檔（當季場次精簡版），供發送服務讀取，比分服務也用它判斷當天有沒有賽事。由 src.export.site_data 產出到 web/static/push/，網站端不讀",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "generated_at", "cup_id", "links", "matches"],
@@ -19,9 +19,9 @@
       "additionalProperties": false,
       "required": ["men", "women", "both"],
       "properties": {
-        "men": { "type": "string", "pattern": "^/[^#]*/$", "description": "男子組當季賽事頁路徑，如 /2026-27/men/matches/" },
-        "women": { "type": "string", "pattern": "^/[^#]*/$", "description": "女子組當季賽事頁路徑，如 /2026-27/women/matches/" },
-        "both": { "type": "string", "pattern": "^/[^#]*/$", "description": "兩組合併的賽事頁路徑 /matches/" }
+        "men": { "type": "string", "pattern": "^/(?:[A-Za-z0-9._-]+/)*$", "description": "男子組當季賽事頁路徑，如 /2026-27/men/matches/" },
+        "women": { "type": "string", "pattern": "^/(?:[A-Za-z0-9._-]+/)*$", "description": "女子組當季賽事頁路徑，如 /2026-27/women/matches/" },
+        "both": { "type": "string", "pattern": "^/(?:[A-Za-z0-9._-]+/)*$", "description": "兩組合併的賽事頁路徑 /matches/" }
       }
     },
     "matches": {
@@ -37,9 +37,9 @@
           "group": { "type": "string", "enum": ["men", "women"] },
           "game_id": { "type": "integer" },
           "date": { "type": "string", "format": "date" },
-          "start_time": { "type": ["string", "null"], "description": "開賽時間 HH:MM；官網未提供則 null" },
-          "home": { "type": "string", "description": "主隊當季簡稱" },
-          "away": { "type": "string", "description": "客隊當季簡稱" },
+          "start_time": { "type": ["string", "null"], "pattern": "^[0-9]{2}:[0-9]{2}$", "description": "開賽時間 HH:MM；官網未提供則 null" },
+          "home": { "type": "string", "minLength": 1, "description": "主隊當季簡稱" },
+          "away": { "type": "string", "minLength": 1, "description": "客隊當季簡稱" },
           "home_sets_won": { "type": ["integer", "null"], "minimum": 0 },
           "away_sets_won": { "type": ["integer", "null"], "minimum": 0 },
           "home_win_prob": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "賽前主隊勝率；無預測則 null" }

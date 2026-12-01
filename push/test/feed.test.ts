@@ -1,26 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { hasResult, parseFeed } from '../src/feed';
 import type { FeedMatch } from '../src/types';
-
-const LINKS = { men: '/2026-27/men/matches/', women: '/2026-27/women/matches/', both: '/matches/' };
+import { feedOf, LINKS, match as makeMatch, matchesSchema } from './feed-fixture';
 
 function match(overrides: Record<string, unknown> = {}) {
-	return {
-		group: 'men',
+	const base = makeMatch({
 		game_id: 330,
 		date: '2026-10-24',
 		start_time: '15:00',
 		home: '雲林美津濃',
 		away: '屏東台電',
-		home_sets_won: 3,
-		away_sets_won: 1,
-		home_win_prob: 0.3992871485506498,
-		...overrides
-	};
+		home_win_prob: 0.3992871485506498
+	});
+	return { ...base, ...overrides };
 }
 
 function feed(overrides: Record<string, unknown> = {}) {
-	return { version: 1, generated_at: '2026-11-16T18:29:06+08:00', cup_id: 22, links: LINKS, matches: [match()], ...overrides };
+	return { ...feedOf([match()]), ...overrides };
 }
 
 function without(source: Record<string, unknown>, key: string) {
@@ -167,6 +163,59 @@ describe('parseFeed 每一場', () => {
 
 	it.each(['group', 'game_id', 'date', 'start_time', 'home', 'away', 'home_sets_won', 'away_sets_won', 'home_win_prob'])('缺 %s 回 null', (key) => {
 		expect(parseFeed(feed({ matches: [without(match(), key)] }))).toBeNull();
+	});
+});
+
+function expectAgreement(data: unknown, expected: boolean) {
+	const valid = matchesSchema(data);
+	const accepted = parseFeed(data) !== null;
+	expect(valid).toBe(accepted);
+	expect(valid).toBe(expected);
+}
+
+describe.each(['men', 'women', 'both'])('推播賽事檔 links.%s', (key) => {
+	it.each([
+		['/2026-27/men/matches/', true],
+		['/matches/', true],
+		['/', true],
+		['//evil.com/', false],
+		['/a b/', false],
+		['/x?y/', false],
+		['/x#y/', false],
+		['/x', false],
+		['x/', false],
+		['/../', true],
+		['/賽事/', false]
+	] as const)('%j 的兩邊判定都是 %s', (value, expected) => {
+		expectAgreement(feed({ links: { ...LINKS, [key]: value } }), expected);
+	});
+});
+
+describe('推播賽事檔的開賽時間與隊名', () => {
+	it.each([
+		['start_time', null, true],
+		['start_time', '15:00', true],
+		['start_time', '19:00:00', false],
+		['start_time', '9:00', false],
+		['start_time', '', false],
+		['start_time', '15：00', false],
+		['home', '雲林美津濃', true],
+		['home', '', false],
+		['away', '雲林美津濃', true],
+		['away', '', false]
+	] as const)('%s 為 %j 的兩邊判定都是 %s', (key, value, expected) => {
+		expectAgreement(feed({ matches: [match({ [key]: value })] }), expected);
+	});
+});
+
+describe('parseFeed 刻意放寬的檢查', () => {
+	it.each([
+		['多出頂層欄位', feed({ extra: 1 })],
+		['沒有 generated_at', without(feed(), 'generated_at')],
+		['日期為 2026-99-99', feed({ matches: [match({ date: '2026-99-99' })] })]
+	] as const)('%s 時 schema 拒絕，parseFeed 接受', (_name, data) => {
+		expect(matchesSchema(data)).toBe(false);
+		expect(parseFeed(data)).not.toBeNull();
 	});
 });
 

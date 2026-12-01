@@ -1,32 +1,16 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { tick } from '../src/sender';
-import type { Push } from '../src/types';
+import type { FeedMatch, Push } from '../src/types';
+import { feedOf, match } from './feed-fixture';
 
-const LINKS = { men: '/2026-27/men/matches/', women: '/2026-27/women/matches/', both: '/matches/' };
-
-function game(id: number, overrides: Record<string, unknown> = {}) {
-	return {
-		group: 'men',
-		game_id: id,
-		date: '2026-11-07',
-		start_time: '13:00',
-		home: `主隊${id}`,
-		away: `客隊${id}`,
-		home_sets_won: 3,
-		away_sets_won: 1,
-		home_win_prob: null,
-		...overrides
-	};
+function game(id: number, overrides: Partial<FeedMatch> = {}) {
+	return match({ game_id: id, home: `主隊${id}`, away: `客隊${id}`, ...overrides });
 }
 
 // 今天（2026-11-08）還沒打的一場。
 function todayGame(id: number) {
 	return game(id, { date: '2026-11-08', start_time: '14:00', home_sets_won: null, away_sets_won: null });
-}
-
-function feedOf(matches: unknown[]) {
-	return { version: 1, cup_id: 22, generated_at: '2026-11-08T00:00:00Z', links: LINKS, matches };
 }
 
 // 台北時間的某一分鐘，例如 at('10:00') 是 2026-11-08T02:00:00Z。

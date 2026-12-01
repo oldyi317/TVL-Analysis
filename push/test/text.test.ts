@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resultsVersions, todayVersions } from '../src/text';
 import type { FeedMatch } from '../src/types';
+import { LINKS } from './feed-fixture';
 
 const ROOT = 'https://vstat.tw';
-const LINKS = { men: '/2026-27/men/matches/', women: '/2026-27/women/matches/', both: '/matches/' };
 const MEN_URL = 'https://vstat.tw/2026-27/men/matches/';
 const WOMEN_URL = 'https://vstat.tw/2026-27/women/matches/';
 const BOTH_URL = 'https://vstat.tw/matches/';

@@ -1,3 +1,4 @@
+import { payloadOf } from './text';
 import type { Content, GroupPref, Kind, Push, Versions } from './types';
 
 const BATCH_SIZE = 15;
@@ -98,10 +99,7 @@ export async function sendNextBatch(db: D1Database, now: Date, push: Push): Prom
 
 	const statuses = await Promise.allSettled(
 		batch.map((sub) => {
-			const payload = JSON.stringify({
-				web_push: 8030,
-				notification: JSON.parse(contentFor(notification, sub.group_pref)!)
-			});
+			const payload = payloadOf(JSON.parse(contentFor(notification, sub.group_pref)!));
 			return push({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth }, payload);
 		})
 	);

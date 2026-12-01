@@ -35,6 +35,7 @@ curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=*+*+*+*+*&time=17952264
 注意：`src/index.ts` 只能 `export default`（其他 export 會讓 workerd 啟動失敗），`test/entry.test.ts` 會擋。
 
 `score/` 的 `src/schedule.ts` 匯入了 `push/src/time.ts`；改它要連 `score/` 的測試一起跑（`cd ../score && npm test`）。
+這個套件的測試匯入了 `web/schema/push_matches.schema.json` 與 `web/src/lib/pushPrefs.ts`，網站的測試匯入了 `src/text.ts`；哪份合約由誰擁有見 `CODING_STANDARDS.md`「測試」。
 
 ## 入口
 
@@ -166,7 +167,7 @@ curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=*+*+*+*+*&time=17952264
 
 ## 通知內容
 
-發送服務與 service worker 後備（#248）共同的合約。解密後的本文是 Declarative Web Push 的 JSON：
+發送服務與 service worker 後備（#248）共同的合約，由 `src/text.ts` 的 `payloadOf` 組出、網站的測試直接用它。解密後的本文是 Declarative Web Push 的 JSON：
 
 ```json
 {

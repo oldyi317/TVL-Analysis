@@ -5,6 +5,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig(async () => {
 	const migrations = await readD1Migrations(path.join(import.meta.dirname, 'migrations'));
 	return {
+		// 測試會匯入 web/src/lib/pushPrefs.ts。不指定的話 vite 會替那個檔去讀 web/tsconfig.json，它繼承的檔要裝好 web/ 的依賴才存在，CI 的這個 job 沒裝
+		tsconfig: './tsconfig.json',
 		plugins: [
 			cloudflareTest({
 				wrangler: { configPath: './wrangler.jsonc' },
