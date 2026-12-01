@@ -6,6 +6,7 @@ import { currentSeason, teamsIn, type StandingsRow } from '#lib/site.js';
 import BoxScoreTable from './BoxScoreTable.svelte';
 import PlayerGameLog from './PlayerGameLog.svelte';
 import StandingsTable from './StandingsTable.svelte';
+import ExpandTableFixture from './__fixtures__/ExpandTableFixture.svelte';
 import TwoBoxScoreTables from './__fixtures__/TwoBoxScoreTables.svelte';
 
 type ParsedHeader = { wide: boolean; classes: string[] };
@@ -326,6 +327,42 @@ describe('同一次 render 出現兩張 BoxScoreTable', () => {
 		expect(ids0).toHaveLength(boxRows.length);
 		expect(ids1).toHaveLength(boxRows.length);
 		expect(new Set([...ids0, ...ids1]).size).toBe(boxRows.length * 2);
+
+		expect(tables[0].mainRows.flatMap((r) => r.buttons.map((b) => b.ariaControls))).toEqual(ids0);
+		expect(tables[1].mainRows.flatMap((r) => r.buttons.map((b) => b.ariaControls))).toEqual(ids1);
+	});
+});
+
+describeExpandTable('ExpandTable 共用骨架', () => render(ExpandTableFixture).body, 2);
+
+describe('ExpandTable 共用骨架額外契約', () => {
+	it('ExpandTable：收合時展開列仍渲染 detail snippet 內容', () => {
+		const html = render(ExpandTableFixture).body.replace(/<!--[\s\S]*?-->/g, '');
+		const detailMatches = Array.from(html.matchAll(/<tr\b[^>]*class="[^"]*\bdetail\b[^"]*"[^>]*>[\s\S]*?<\/tr>/g), (m) => m[0]);
+		expect(detailMatches).toHaveLength(2);
+		expect(detailMatches[0]).toContain('甲-次要一');
+		expect(detailMatches[0]).toContain('甲-次要二');
+		expect(detailMatches[1]).toContain('乙-次要一');
+		expect(detailMatches[1]).toContain('乙-次要二');
+	});
+
+	it('ExpandTable：未設定 class 且非 wide 的表頭欄不輸出空 class 屬性', () => {
+		const html = render(ExpandTableFixture).body.replace(/<!--[\s\S]*?-->/g, '');
+		const thead = html.match(/<thead\b[^>]*>[\s\S]*?<\/thead>/)?.[0] ?? '';
+		expect(thead).toContain('<th scope="col">項目</th>');
+		expect(thead).not.toContain('class=""');
+	});
+
+	it('ExpandTable：同一次 render 出現兩張表時展開列 id 不撞，且各自按鈕對回自己的展開列', () => {
+		const html = render(ExpandTableFixture, { props: { twice: true } }).body;
+		const tables = parseTables(html);
+		expect(tables).toHaveLength(2);
+
+		const ids0 = tables[0].detailRows.map((d) => d.id);
+		const ids1 = tables[1].detailRows.map((d) => d.id);
+		expect(ids0).toHaveLength(2);
+		expect(ids1).toHaveLength(2);
+		expect(new Set([...ids0, ...ids1]).size).toBe(4);
 
 		expect(tables[0].mainRows.flatMap((r) => r.buttons.map((b) => b.ariaControls))).toEqual(ids0);
 		expect(tables[1].mainRows.flatMap((r) => r.buttons.map((b) => b.ariaControls))).toEqual(ids1);
