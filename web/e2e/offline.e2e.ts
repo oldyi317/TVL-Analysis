@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import {
@@ -11,6 +12,7 @@ import {
 	loadAndWaitControlled,
 	openMoreSheet,
 	readJson,
+	skipIf,
 	test
 } from './helpers.js';
 
@@ -24,12 +26,12 @@ const playerSeason = findSeason('players');
 
 const noKitErrorPage = (page: Page) => expect(page.getByText('Internal Error')).toHaveCount(0);
 
-function playerUrl() {
+function playerUrl({ cupId, season }: { cupId: number; season: string }) {
 	const player = readJson('players').players.find(
 		(p: { group: string; seasons: { cup_id: number }[] }) =>
-			p.group === 'men' && p.seasons.some((s) => s.cup_id === playerSeason!.cupId)
+			p.group === 'men' && p.seasons.some((s) => s.cup_id === cupId)
 	);
-	return `${BASE}/${playerSeason!.season}/men/players/${player.player_id}/`;
+	return `${BASE}/${season}/men/players/${player.player_id}/`;
 }
 
 test('註冊的路徑與範圍從 base 推導', async ({ page }) => {
@@ -49,7 +51,7 @@ test('預存以這一版的版本命名，啟用時清掉舊版的預存', async
 });
 
 test('線上且已被接手：整頁載入列表頁、用戶端導覽到單場頁都正常', async ({ page }) => {
-	test.skip(!playedSeason, '所有賽季的男子組都沒有已完賽場次');
+	assert.ok(playedSeason, '所有賽季的男子組都沒有已完賽場次');
 	const list = `${BASE}/${playedSeason}/men/matches/`;
 	await loadAndWaitControlled(page, list);
 	await page.reload();
@@ -97,7 +99,7 @@ for (const { name, path, h1 } of listPages) {
 }
 
 test('離線點到沒存的頁：顯示說明頁與返回鈕，返回回到賽事列表', async ({ page, context }) => {
-	test.skip(!playedSeason, '所有賽季的男子組都沒有已完賽場次');
+	assert.ok(playedSeason, '所有賽季的男子組都沒有已完賽場次');
 	const list = `${BASE}/${playedSeason}/men/matches/`;
 	await loadAndWaitControlled(page, list);
 	await context.setOffline(true);
@@ -110,11 +112,11 @@ test('離線點到沒存的頁：顯示說明頁與返回鈕，返回回到賽�
 });
 
 test('離線直接開沒存的球員頁：由空殼頁啟動，顯示說明頁，返回到上一頁', async ({ page, context }) => {
-	test.skip(!playerSeason, '所有賽季的男子組都沒有球員');
+	assert.ok(playerSeason, '所有賽季的男子組都沒有球員');
 	const home = `${BASE}/${currentSeason}/men/`;
 	await loadAndWaitControlled(page, home);
 	await context.setOffline(true);
-	const response = await page.goto(playerUrl());
+	const response = await page.goto(playerUrl(playerSeason));
 	expect(response!.fromServiceWorker()).toBe(true);
 	expect(await response!.text()).toBe(shellHtml);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(MISS);
@@ -125,13 +127,13 @@ test('離線直接開沒存的球員頁：由空殼頁啟動，顯示說明頁�
 });
 
 test('離線直接開沒存的球員頁、沒有上一頁：返回到當季首頁', async ({ page, context }) => {
-	test.skip(!playerSeason, '所有賽季的男子組都沒有球員');
+	assert.ok(playerSeason, '所有賽季的男子組都沒有球員');
 	await loadAndWaitControlled(page, `${BASE}/${OLD_SEASON}/men/standings/`);
 	await context.setOffline(true);
 	// window.open 開出的分頁沒有上一頁，像從主畫面或連結直接開到這一頁（newPage 再 goto 會留一筆 about:blank）
 	const [fresh] = await Promise.all([
 		context.waitForEvent('page'),
-		page.evaluate((url) => void window.open(url), playerUrl())
+		page.evaluate((url) => void window.open(url), playerUrl(playerSeason))
 	]);
 	await expect(fresh.getByRole('heading', { level: 1 })).toHaveText(MISS);
 	await fresh.getByRole('button', { name: '返回' }).click();
@@ -179,7 +181,7 @@ test('離線開根路徑會轉到當季首頁', async ({ page, context }) => {
 
 test('離線開 /matches/#d-… 轉到記住的組別的賽事頁並帶著錨點', async ({ page, context }) => {
 	const matches = currentMatches('women');
-	test.skip(matches.length === 0, '現行賽季女子組還沒有賽事');
+	skipIf(matches.length === 0, '季節', '現行賽季女子組還沒有賽事');
 	const date = matches.at(-1)!.date;
 	await loadAndWaitControlled(page, `${BASE}/${currentSeason}/women/`);
 	await context.setOffline(true);
@@ -237,7 +239,8 @@ for (const season of [currentSeason, OLD_SEASON]) {
 	test(`看過就存（整頁載入）：${season} 的單場頁與球員頁離線再開得起來`, async ({ page, context }) => {
 		const match = detailPaths(season, 'matches')[0];
 		const player = detailPaths(season, 'players')[0];
-		test.skip(!match || !player, `${season} 沒有單場頁或球員頁`);
+		assert.ok(match, `${season} 沒有單場頁或球員頁`);
+		assert.ok(player, `${season} 沒有單場頁或球員頁`);
 		await loadAndWaitControlled(page, `${BASE}/${season}/men/`);
 		await page.goto(match);
 		await page.goto(player);
@@ -250,13 +253,14 @@ for (const season of [currentSeason, OLD_SEASON]) {
 }
 
 test('看過就存（站內導覽）：由列表點進單場頁與球員頁，離線再開得起來', async ({ page, context }) => {
-	test.skip(!playedSeason || !playerSeason, '沒有已完賽場次或球員');
+	assert.ok(playedSeason, '沒有已完賽場次或球員');
+	assert.ok(playerSeason, '沒有已完賽場次或球員');
 	await loadAndWaitControlled(page, `${BASE}/${playedSeason}/men/matches/`);
 	const card = page.locator('.card-link').first();
 	const matchPath = (await card.getAttribute('href'))!;
 	await card.click();
 	await expect(page).toHaveURL(matchPath);
-	await page.goto(`${BASE}/${playerSeason!.season}/men/players/`);
+	await page.goto(`${BASE}/${playerSeason.season}/men/players/`);
 	const link = page.locator('a[href*="/players/"]:not([href$="/players/"])').first();
 	const playerPath = (await link.getAttribute('href'))!;
 	await link.click();

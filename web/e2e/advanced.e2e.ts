@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { BASE, currentSeason, findSeason, readJson, expect, test } from './helpers.js';
+import { BASE, currentSeason, findSeason, readJson, skipIf, expect, test } from './helpers.js';
 
 type Adv = {
 	player_id: number;
@@ -55,7 +55,7 @@ const open = async (page: Page, a: Adv) => {
 
 test('進階數據預設收合，展開後有 PR 值與兩個圖表', async ({ page }) => {
 	const a = pick(false);
-	test.skip(!a, '用於比對的賽季沒有達浮動門檻且有位置的出賽球員');
+	skipIf(!a, '季節', '用於比對的賽季沒有達浮動門檻且有位置的出賽球員');
 	await open(page, a!);
 	const table = page.getByRole('table', { name: 'PR 值' });
 	await expect(table.getByRole('row', { name: /攻擊成功率/ })).toBeVisible();
@@ -67,7 +67,7 @@ test('進階數據預設收合，展開後有 PR 值與兩個圖表', async ({ p
 
 test('同位置分佈切換指標後圖表會重畫', async ({ page }) => {
 	const a = pick(false);
-	test.skip(!a, '用於比對的賽季沒有達浮動門檻且有位置的出賽球員');
+	skipIf(!a, '季節', '用於比對的賽季沒有達浮動門檻且有位置的出賽球員');
 	await open(page, a!);
 	const canvas = page.locator('[role="img"]').first().locator('canvas').first();
 	await expect(canvas).toBeVisible();
@@ -90,7 +90,7 @@ test('同位置分佈切換指標後圖表會重畫', async ({ page }) => {
 
 test('逐場趨勢預設依主要位置選指標，可切換其他指標', async ({ page }) => {
 	const a = pick(false);
-	test.skip(!a, '用於比對的賽季沒有達浮動門檻且有位置的出賽球員');
+	skipIf(!a, '季節', '用於比對的賽季沒有達浮動門檻且有位置的出賽球員');
 	await open(page, a!);
 	const defaults: Record<string, string> = {
 		S: '舉球到位率',
@@ -118,7 +118,7 @@ const pickAt = (match: (position: string) => boolean) =>
 
 test('非自由（L）球員的 PR 表、分佈與趨勢可選場均攔網／攔網得分', async ({ page }) => {
 	const a = pickAt((pos) => pos !== 'L');
-	test.skip(!a, '用於比對的賽季沒有達浮動門檻的非自由（L）球員');
+	skipIf(!a, '季節', '用於比對的賽季沒有達浮動門檻的非自由（L）球員');
 	await open(page, a!);
 	const chip = (group: string, name: string) =>
 		page.getByRole('group', { name: group }).getByRole('button', { name, exact: true });
@@ -129,7 +129,7 @@ test('非自由（L）球員的 PR 表、分佈與趨勢可選場均攔網／攔
 
 test('自由（L）球員進階數據區不出現任何攔網指標', async ({ page }) => {
 	const a = pickAt((pos) => pos === 'L');
-	test.skip(!a, '用於比對的賽季沒有達浮動門檻的自由（L）球員');
+	skipIf(!a, '稀有樣本', '用於比對的賽季沒有達浮動門檻的自由（L）球員');
 	await open(page, a!);
 	await expect(page.getByRole('table', { name: 'PR 值' })).toBeVisible();
 	const panel = page.locator('[id$="-panel"]');
@@ -146,7 +146,7 @@ test('沒有 PR 值的球員（未達浮動門檻或無位置）展開後看到�
 	const a = advanced.find(
 		(x) => x.cup_id === cup && (x.below_threshold || x.position === null) && played(x)
 	);
-	test.skip(!a, '用於比對的賽季沒有未達浮動門檻或無位置的出賽球員');
+	skipIf(!a, '稀有樣本', '用於比對的賽季沒有未達浮動門檻或無位置的出賽球員');
 	await open(page, a!);
 	await expect(page.getByRole('note').filter({ hasText: expectedReason(a!) })).toBeVisible();
 	await expect(page.getByRole('table', { name: 'PR 值' })).toHaveCount(0);
@@ -155,7 +155,7 @@ test('沒有 PR 值的球員（未達浮動門檻或無位置）展開後看到�
 
 test('分佈圖提供數字摘要，鍵盤展開表格後切換指標同步更新', async ({ page }) => {
 	const a = pick(false);
-	test.skip(!a, '用於比對的賽季沒有可比較球員');
+	skipIf(!a, '季節', '用於比對的賽季沒有可比較球員');
 	await open(page, a!);
 	const section = page.getByRole('region', { name: '同位置分佈', exact: true });
 	const chart = section.getByRole('img');
@@ -180,7 +180,7 @@ test('分佈圖提供數字摘要，鍵盤展開表格後切換指標同步更�
 
 test('趨勢表格包含最新一場數值，切換指標後摘要與表格同步', async ({ page }) => {
 	const a = pick(false);
-	test.skip(!a, '用於比對的賽季沒有可比較球員');
+	skipIf(!a, '季節', '用於比對的賽季沒有可比較球員');
 	await open(page, a!);
 	const section = page.getByRole('region', { name: '逐場趨勢', exact: true });
 	await section.getByRole('button', { name: '得分', exact: true }).click();

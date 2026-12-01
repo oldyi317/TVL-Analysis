@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { BASE, currentSeason as current, findSeason, seasonsData, expect, test } from './helpers.js';
 import { readFileSync } from 'node:fs';
 import { isPlayed } from '../src/lib/match.js';
@@ -45,11 +46,11 @@ test('首頁三段：最新比分、戰績、下一場', async ({ page }) => {
 test('最新比分有「全部賽事」連結', async ({ page }) => {
 	// 開季初當季沒有已完賽場次，退回最近一個有已完賽場次的賽季
 	const picked = findSeason('played');
-	test.skip(!picked, '所有賽季的男子組都沒有已完賽場次');
-	await page.goto(`${BASE}/${picked!.season}/men/`);
+	assert.ok(picked, '所有賽季的男子組都沒有已完賽場次');
+	await page.goto(`${BASE}/${picked.season}/men/`);
 	await expect(
 		page.getByRole('region', { name: '最新比分' }).getByRole('link', { name: '全部賽事' })
-	).toHaveAttribute('href', `${BASE}/${picked!.season}/men/matches/`);
+	).toHaveAttribute('href', `${BASE}/${picked.season}/men/matches/`);
 });
 
 test('記住上次看的組別', async ({ page }) => {

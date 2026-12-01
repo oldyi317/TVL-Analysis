@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
-import { BASE, currentSeason as current, readJson, seasonsData, topBar, expect, test } from './helpers.js';
+import { BASE, currentSeason as current, readJson, seasonsData, topBar, skipIf, expect, test } from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
 const cupId: number = seasonsData.current_cup_id;
@@ -21,7 +21,7 @@ const teamUrl = `${group}/teams/${game?.home_team_id}/`;
 const playerUrl = `${group}/players/${player?.player_id}/`;
 
 test.beforeEach(() => {
-	test.skip(!game || !player, '本季男子組還沒有已完賽場次或報名球員');
+	skipIf(!game || !player, '季節', '本季男子組還沒有已完賽場次或報名球員');
 });
 
 const backButton = (page: Page) => topBar(page).getByRole('link', { name: '返回' });
