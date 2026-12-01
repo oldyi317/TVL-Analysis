@@ -13,7 +13,7 @@ import {
 	expect,
 	test
 } from './helpers.js';
-import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import { isPlayed } from '../src/lib/match.js';
 
 // 開季初當季還沒有已完賽場次，退回最近一個有已完賽場次的賽季
@@ -248,20 +248,19 @@ type PushMatches = {
 };
 const pushMatches: PushMatches = JSON.parse(readFileSync('static/push/matches.json', 'utf8'));
 
-async function expectPublishedLinks(request: APIRequestContext) {
+test('推播賽事檔的連結：發佈在 /push/matches.json 的那一份與匯出的相同', async ({ request }) => {
 	const published = await request.get(`${BASE}/push/matches.json`);
 	expect(published.status()).toBe(200);
 	expect((await published.json()).links).toEqual(pushMatches.links);
-}
+});
 
 for (const [group, label] of [
 	['men', '男子組'],
 	['women', '女子組']
 ] as const) {
-	test(`推播賽事檔的連結：${label}頁打得開且有該組第一個比賽日的錨點`, async ({ page, request }) => {
+	test(`推播賽事檔的連結：${label}頁打得開且有該組第一個比賽日的錨點`, async ({ page }) => {
 		const date = pushMatches.matches.find((m) => m.group === group)?.date;
 		test.skip(!date, noCurrent);
-		await expectPublishedLinks(request);
 		const path = pushMatches.links[group];
 		expect(path).toBe(`/${currentSeason}/${group}/matches/`);
 		const response = await page.goto(`${BASE}${path}#d-${date}`);
@@ -270,12 +269,12 @@ for (const [group, label] of [
 	});
 }
 
-test('推播賽事檔的連結：兩組合併頁打得開並轉到當季賽事頁', async ({ page, request }) => {
+// 沒記過組別時 /matches/ 轉到男子組（上面那條測試鎖著），所以取男子組的比賽日
+test('推播賽事檔的連結：兩組合併頁打得開並轉到當季賽事頁', async ({ page }) => {
 	const date = pushMatches.matches.find((m) => m.group === 'men')?.date;
 	test.skip(!date, noCurrent);
-	await expectPublishedLinks(request);
 	const response = await page.goto(`${BASE}${pushMatches.links.both}#d-${date}`);
 	expect(response?.status()).toBe(200);
-	await expect(page).toHaveURL(new RegExp(`/${currentSeason}/(men|women)/matches/#d-${date}$`));
+	await expect(page).toHaveURL(`${BASE}/${currentSeason}/men/matches/#d-${date}`);
 	await expect(page.locator(`#d-${date}`)).toBeAttached();
 });

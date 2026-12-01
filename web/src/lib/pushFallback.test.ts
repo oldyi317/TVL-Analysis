@@ -23,62 +23,35 @@ const dataOf = (value: unknown) => ({ json: () => value });
 const sent = (content: Content): Record<string, unknown> => JSON.parse(payloadOf(content));
 
 describe('showPush', () => {
-	it('照發送服務組出的賽果摘要取標題、內文與要開的網址，顯示成通知', async () => {
-		const finishedMatch: FeedMatch = {
-			group: 'men',
-			game_id: 1,
-			date: '2026-11-21',
-			start_time: '14:00',
-			home: '臺電',
-			away: '雲林美津濃',
-			home_sets_won: 3,
-			away_sets_won: 1,
-			home_win_prob: null
-		};
-		const content = resultsVersions([finishedMatch], LINKS, SITE_ROOT).men;
-		expect(content).not.toBeNull();
-		const registration = fakeRegistration();
-		await showPush(registration, dataOf(sent(content!)));
-		expect(registration.shown).toEqual([
-			{
-				title: content!.title,
-				options: { body: content!.body, data: { navigate: content!.navigate } }
-			}
-		]);
-		expect(registration.shown[0].title).not.toBe('VStat 企排');
-		expect(content!.navigate.startsWith('https://vstat.tw/')).toBe(true);
-		expect(content!.navigate).toContain('#d-');
-	});
+	const generic = { title: 'VStat 企排', options: { body: '有新消息，點開查看', data: { navigate: SCOPE } } };
 
-	it('照發送服務組出的今日賽事取標題、內文與要開的網址，顯示成通知', async () => {
-		const upcomingMatch: FeedMatch = {
-			group: 'men',
-			game_id: 2,
-			date: '2026-11-21',
-			start_time: '14:00',
-			home: '臺電',
-			away: '雲林美津濃',
-			home_sets_won: null,
-			away_sets_won: null,
-			home_win_prob: 0.62
-		};
-		const content = todayVersions([upcomingMatch], LINKS, SITE_ROOT, '2026-11-21').men;
-		expect(content).not.toBeNull();
+	const game: FeedMatch = {
+		group: 'men',
+		game_id: 1,
+		date: '2026-11-21',
+		start_time: '14:00',
+		home: '臺電',
+		away: '雲林美津濃',
+		home_sets_won: 3,
+		away_sets_won: 1,
+		home_win_prob: 0.62
+	};
+	const upcoming: FeedMatch = { ...game, home_sets_won: null, away_sets_won: null };
+
+	it.each<[string, Content | null]>([
+		['賽果摘要', resultsVersions([game], LINKS, SITE_ROOT).men],
+		['今日賽事', todayVersions([upcoming], LINKS, SITE_ROOT, upcoming.date).men]
+	])('照發送服務組出的%s取標題、內文與要開的網址，顯示成通知', async (_kind, content) => {
+		expect(content?.navigate).toMatch(/^https:\/\/vstat\.tw\/.+#d-2026-11-21$/);
 		const registration = fakeRegistration();
 		await showPush(registration, dataOf(sent(content!)));
 		expect(registration.shown).toEqual([
-			{
-				title: content!.title,
-				options: { body: content!.body, data: { navigate: content!.navigate } }
-			}
+			{ title: content!.title, options: { body: content!.body, data: { navigate: content!.navigate } } }
 		]);
-		expect(registration.shown[0].title).not.toBe('VStat 企排');
-		expect(content!.navigate.startsWith('https://vstat.tw/')).toBe(true);
-		expect(content!.navigate).toContain('#d-');
+		expect(registration.shown[0].title).not.toBe(generic.title);
 	});
 
 	const valid: Content = { title: '今日賽事', body: '14:00 台電 vs 屏東台電', navigate: NAVIGATE };
-	const generic = { title: 'VStat 企排', options: { body: '有新消息，點開查看', data: { navigate: SCOPE } } };
 	const withoutNotification = sent(valid);
 	delete withoutNotification.notification;
 

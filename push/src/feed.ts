@@ -1,6 +1,7 @@
 import type { Feed, FeedLinks, FeedMatch } from './types';
 
-// #365 的 schema 採用相同的連結規則。發送服務不信任讀進來的檔，仍自行檢查。
+// 連結、開賽時間、隊名的規則與 web/schema/push_matches.schema.json 相同，改一邊要改另一邊（test/feed.test.ts 的對照表會擋）。
+// 發送服務不信任讀進來的檔，所以這裡仍自己檢查。
 const LINK_PATTERN = /^\/(?:[A-Za-z0-9._-]+\/)*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
