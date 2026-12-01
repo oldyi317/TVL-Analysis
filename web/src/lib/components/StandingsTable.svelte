@@ -153,6 +153,10 @@
 		border-block-end: 1px solid var(--line);
 	}
 
+	.scroll :global(thead th.toggle) {
+		padding: 0;
+	}
+
 	td {
 		padding: var(--space-1) var(--space-2);
 	}
