@@ -213,6 +213,19 @@ describe('createServiceWorkerState', () => {
 		expect(h.reloadCalls).toBe(0);
 	});
 
+	it('新版安裝失敗變 redundant：不跳更新條', async () => {
+		const installing = fakeWorker('installing');
+		const h = createHarness();
+		h.reg.installing = installing;
+
+		h.state.start();
+		await flush();
+		installing.setState('redundant');
+
+		expect(h.state.update.ready).toBe(false);
+		expect(installing.messages).toEqual([]);
+	});
+
 	it('沒有 controller 時的第一次安裝不算換版', async () => {
 		const installing = fakeWorker('installing');
 		const waiting = fakeWorker('installed');
@@ -424,15 +437,20 @@ describe('createServiceWorkerState', () => {
 		await pOld;
 		expect(h.state.connection.offline).toBe(true);
 
+		const pBack = h.state.checkConnection();
+		h.probes[4].resolve();
+		await pBack;
+		expect(h.state.connection.offline).toBe(false);
+
 		h.emit('offline');
 		expect(h.state.connection.offline).toBe(true);
-		expect(h.probes).toHaveLength(5);
-		h.probes[4].resolve();
+		expect(h.probes).toHaveLength(6);
+		h.probes[5].resolve();
 		await flush();
 		expect(h.state.connection.offline).toBe(false);
 
 		h.emit('online');
-		expect(h.probes).toHaveLength(6);
+		expect(h.probes).toHaveLength(7);
 	});
 
 	it('接管前 rememberPage 的頁面接管後補存；已接管時只有 enter 才送 save', async () => {
