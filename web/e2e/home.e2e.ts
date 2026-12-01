@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict';
-import { BASE, currentSeason as current, findSeason, seasonsData, expect, test } from './helpers.js';
-import { readFileSync } from 'node:fs';
+import { BASE, currentMatches, currentSeason as current, findSeason, expect, test } from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
-const cupId: number = seasonsData.current_cup_id;
-const matchesData = JSON.parse(readFileSync('src/lib/data/matches.json', 'utf8'));
-const menMatches: { date: string; sets: unknown[] }[] = matchesData.matches.find(
-	(m: { cup_id: number; group: string }) => m.cup_id === cupId && m.group === 'men'
-).matches;
+const menMatches = currentMatches('men', { requireGroup: true });
 const played = menMatches.filter(isPlayed);
 const latestDate = played.map((m) => m.date).sort().at(-1);
 const hasUpcoming = menMatches.some((m) => !isPlayed(m));

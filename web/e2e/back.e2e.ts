@@ -1,19 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
-import { BASE, currentSeason as current, readJson, seasonsData, topBar, skipIf, expect, test } from './helpers.js';
+import { BASE, currentMatches, currentSeason as current, firstCurrentMensPlayer, topBar, skipIf, expect, test } from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
-const cupId: number = seasonsData.current_cup_id;
-const matchesData = JSON.parse(readFileSync('src/lib/data/matches.json', 'utf8'));
-const menMatches: { date: string; game_id: number; home_team_id: number; sets: unknown[] }[] = matchesData.matches.find(
-	(m: { cup_id: number; group: string }) => m.cup_id === cupId && m.group === 'men'
-).matches;
+const menMatches = currentMatches('men', { requireGroup: true });
 const game = menMatches.find(isPlayed);
 const month = game?.date.slice(0, 7);
-const player = readJson('players').players.find(
-	(p: { group: string; seasons: { cup_id: number }[] }) =>
-		p.group === 'men' && p.seasons.some((s) => s.cup_id === cupId)
-);
+const player = firstCurrentMensPlayer();
 
 const group = `${BASE}/${current}/men`;
 const gameUrl = `${group}/matches/${game?.game_id}/`;

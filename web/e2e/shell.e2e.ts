@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import {
 	BASE,
+	currentMatches,
 	currentSeason as current,
+	firstCurrentMensPlayer,
 	groupLink,
 	openMoreSheet,
 	openSeasonSheet,
@@ -19,19 +20,13 @@ import {
 import { isPlayed } from '../src/lib/match.js';
 
 const cupId: number = seasonsData.current_cup_id;
-const matchesData = JSON.parse(readFileSync('src/lib/data/matches.json', 'utf8'));
-const menMatches: { date: string; game_id: number; sets: unknown[] }[] = matchesData.matches.find(
-	(m: { cup_id: number; group: string }) => m.cup_id === cupId && m.group === 'men'
-).matches;
+const menMatches = currentMatches('men', { requireGroup: true });
 const anyGame = menMatches.find(isPlayed) ?? menMatches[0];
 const team = readJson('teams').teams.find(
 	(t: { group: string; is_active: boolean; cup_ids: number[] }) =>
 		t.group === 'men' && t.is_active && t.cup_ids.includes(cupId)
 );
-const player = readJson('players').players.find(
-	(p: { group: string; seasons: { cup_id: number }[] }) =>
-		p.group === 'men' && p.seasons.some((s) => s.cup_id === cupId)
-);
+const player = firstCurrentMensPlayer()!;
 
 const tabs = (page: Page) => page.getByRole('navigation', { name: '主要分頁' });
 const moreButton = (page: Page) => tabs(page).getByRole('button', { name: '更多' });
