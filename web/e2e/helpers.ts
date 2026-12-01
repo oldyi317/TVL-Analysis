@@ -25,7 +25,7 @@ export const test = base.extend({
 export function skipIf(condition: boolean, category: '季節' | '稀有樣本', reason: string) {
 	if (!condition) return;
 	test.info().annotations.push({ type: 'skip-category', description: category });
-	test.skip(condition, reason);
+	test.skip(true, reason);
 }
 
 export const BASE = '';

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { type Page } from '@playwright/test';
 import { BASE, currentSeason, groupLink, openMoreSheet, readJson, seasonButton, switchGroup, skipIf, expect, test } from './helpers.js';
 
@@ -17,7 +18,7 @@ test('男子組歷史紀錄頁：標題、涵蓋範圍、四個得分項與附�
 		await expect(card.getByRole('heading', { name: board.label, exact: true })).toBeVisible();
 		const table = card.getByRole('table', { name: `${board.label}單季紀錄` });
 		await expect(table.locator('tbody tr')).toHaveCount(board.season_records.length);
-		expect(board.season_records.length).toBeGreaterThan(0);
+		assert.ok(board.season_records.length, `${board.label}沒有單季紀錄`);
 		const first = board.season_records[0];
 		await expect(table.getByRole('link', { name: first.name }).first()).toHaveAttribute(
 			'href', /\/players\/\d+\/$/
@@ -38,7 +39,7 @@ test('男子組累計紀錄頁：四個得分項、列說明、連到最近一�
 	for (const board of men.boards) {
 		const table = page.locator(`#r-${board.key}`).getByRole('table', { name: `${board.label}累計紀錄` });
 		await expect(table.locator('tbody tr')).toHaveCount(board.cumulative_records.length);
-		expect(board.cumulative_records.length).toBeGreaterThan(0);
+		assert.ok(board.cumulative_records.length, `${board.label}沒有累計紀錄`);
 		const first = board.cumulative_records[0];
 		await expect(table.getByRole('link', { name: first.name }).first()).toHaveAttribute(
 			'href', new RegExp(`/${first.season}/men/players/${first.player_id}/$`)
@@ -58,7 +59,7 @@ test('男子組單場紀錄頁：列說明、連到紀錄所在賽季的球員�
 	for (const board of men.boards) {
 		const table = page.locator(`#r-${board.key}`).getByRole('table', { name: `${board.label}單場紀錄` });
 		await expect(table.locator('tbody tr')).toHaveCount(board.match_records.length);
-		expect(board.match_records.length).toBeGreaterThan(0);
+		assert.ok(board.match_records.length, `${board.label}沒有單場紀錄`);
 		const first = board.match_records[0];
 		const row = table.locator('tbody tr').first();
 		await expect(row.getByRole('link', { name: first.name })).toHaveAttribute(
@@ -71,7 +72,7 @@ test('男子組單場紀錄頁：列說明、連到紀錄所在賽季的球員�
 
 for (const board of men.boards) {
 	test(`男子組單場紀錄頁：${board.label}第一列連到賽事頁`, async ({ page }) => {
-		expect(board.match_records.length).toBeGreaterThan(0);
+		assert.ok(board.match_records.length, `${board.label}沒有單場紀錄`);
 		const first = board.match_records[0];
 		skipIf(first.game_id === null, '稀有樣本', '第一筆單場紀錄沒有對應賽事頁');
 		await page.goto(`${BASE}/records/men/match/`);
