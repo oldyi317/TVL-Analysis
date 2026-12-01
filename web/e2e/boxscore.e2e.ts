@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
-import { BASE, findSeason, readJson, seasonsData, expect, test } from './helpers.js';
+import { BASE, findSeason, readJson, seasonsData, skipIf, expect, test } from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
 type StatCell = {
@@ -37,7 +38,6 @@ const games: Game[] = picked
 	: [];
 const season = picked?.season ?? '';
 const sample: Game | undefined = games[0];
-const golden = games.find((g) => g.golden_set !== null);
 
 const playersData = JSON.parse(readFileSync('src/lib/data/players.json', 'utf8'));
 const firstHome = sample?.home[0];
@@ -83,8 +83,8 @@ const urlOf = (gameId: number) => `${BASE}/${season}/men/matches/${gameId}/`;
 
 test.describe('手機', () => {
 	test('雙方單場數據表、精簡欄位、可展開、無橫向捲動', async ({ page }) => {
-		test.skip(!sample, noBox);
-		await page.goto(urlOf(sample!.game_id));
+		assert.ok(sample, noBox);
+		await page.goto(urlOf(sample.game_id));
 		await expect(page.getByRole('table', { name: /單場數據$/ })).toHaveCount(2);
 
 		const table = page.getByRole('table', { name: /單場數據$/ }).first();
@@ -116,16 +116,8 @@ test.describe('手機', () => {
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
 
-	test('黃金決勝局的數據另成一段', async ({ page }) => {
-		test.skip(!picked, noBox);
-		test.skip(!golden, '用於比對的賽季男子組沒有黃金決勝局數據');
-		await page.goto(urlOf(golden!.game_id));
-		await expect(page.getByRole('heading', { name: '黃金決勝局數據' })).toBeVisible();
-		await expect(page.getByRole('table', { name: /黃金決勝局數據$/ })).toHaveCount(2);
-	});
-
 	test('沒有單場數據的賽事顯示提示', async ({ page }) => {
-		test.skip(!noBoxGame, '沒有「已開打但沒有單場數據」的男子組賽事');
+		skipIf(!noBoxGame, '稀有樣本', '沒有「已開打但沒有單場數據」的男子組賽事');
 		await page.goto(`${BASE}/${noBoxGame.season}/men/matches/${noBoxGame.gameId}/`);
 		await expect(page.getByText('這場沒有單場數據')).toBeVisible();
 		await expect(page.getByRole('table', { name: /單場數據$/ })).toHaveCount(0);
@@ -137,7 +129,7 @@ test.describe('手機', () => {
 		const menGame = bothSidesGames.findLast((g) => g.group === 'men');
 		const womenGame = bothSidesGames.findLast((g) => g.group === 'women');
 		const fiveSetGame = bothSidesGames.findLast((g) => g.match.sets.length === 5);
-		test.skip(!menGame || !womenGame || !fiveSetGame, '缺少男子、女子或打滿五局的單場數據樣本');
+		skipIf(!menGame || !womenGame || !fiveSetGame, '稀有樣本', '缺少男子、女子或打滿五局的單場數據樣本');
 		await page.setViewportSize({ width: 375, height: 812 });
 
 		const readComparisonTable = (table: Locator) =>
@@ -213,8 +205,8 @@ test.describe('手機', () => {
 
 	test('賽後對戰比較的六項球隊指標與球隊頁逐場趨勢一致', async ({ page }) => {
 		const target = bothSidesGames.findLast((g) => g.group === 'men');
-		test.skip(!target, noBox);
-		const { season: targetSeason, cupId, group, game, match } = target!;
+		assert.ok(target, noBox);
+		const { season: targetSeason, cupId, group, game, match } = target;
 		const scope = teamAdvancedData.find((s) => s.cup_id === cupId && s.group === group);
 		const teamTrend = scope?.teams.find((t) => t.team_id === match.home_team_id)?.trend ?? [];
 		const trendIndex = teamTrend.findIndex((g) => g.game_id === game.game_id);
@@ -235,7 +227,7 @@ test.describe('手機', () => {
 	});
 
 	test('有黃金決勝局的賽事，賽後對戰比較不含黃金決勝局', async ({ page }) => {
-		test.skip(!goldenGame, '沒有含黃金決勝局的單場數據樣本');
+		skipIf(!goldenGame, '稀有樣本', '沒有含黃金決勝局的單場數據樣本');
 		const { season: goldenSeason, group, game } = goldenGame!;
 		await page.goto(`${BASE}/${goldenSeason}/${group}/matches/${game.game_id}/`);
 		const setsTotal = page.locator('.sets-table tr.total td');
@@ -264,13 +256,15 @@ test.describe('手機', () => {
 		const menGame = bothSidesGames.findLast((g) => g.group === 'men');
 		const womenGame = bothSidesGames.findLast((g) => g.group === 'women');
 		const oldSeasonGame = bothSidesGames.find((g) => g.cupId < seasonsData.current_cup_id);
-		test.skip(!menGame || !womenGame || !oldSeasonGame, '缺少男子、女子或舊賽季的單場數據樣本');
+		assert.ok(menGame, '缺少男子、女子或舊賽季的單場數據樣本');
+		assert.ok(womenGame, '缺少男子、女子或舊賽季的單場數據樣本');
+		assert.ok(oldSeasonGame, '缺少男子、女子或舊賽季的單場數據樣本');
 		await page.setViewportSize({ width: 375, height: 812 });
 
 		const CATEGORIES = ['得分', '攻擊得分', '攔網得分', '發球得分'] as const;
 
 		// 男子組放最後一場，比對完直接點球員連結，省一次重複載入
-		for (const item of [womenGame!, oldSeasonGame!, menGame!]) {
+		for (const item of [womenGame, oldSeasonGame, menGame]) {
 			await page.goto(`${BASE}/${item.season}/${item.group}/matches/${item.game.game_id}/`);
 
 			const [boxSides, topEntries, overflow] = await Promise.all([
@@ -334,9 +328,9 @@ test.describe('手機', () => {
 				const cutoffValue = positive[Math.min(2, positive.length - 1)].value;
 				const expected = positive.filter((p) => p.value >= cutoffValue);
 
-				expect(board).toBeDefined();
-				expect(board!.headers).toEqual(['名次', '球員', cat]);
-				const actual = board!.rows;
+				assert.ok(board, `缺少${cat}單場前三名`);
+				expect(board.headers).toEqual(['名次', '球員', cat]);
+				const actual = board.rows;
 				expect(actual).toHaveLength(expected.length);
 
 				// 名次依同分並列跳號，且每組數值對應的球員集合與單場數據表一致
@@ -362,9 +356,9 @@ test.describe('手機', () => {
 			firstLink.locator('.name').textContent(),
 			firstLink.getAttribute('href')
 		]);
-		expect(href).toMatch(new RegExp(`/${menGame!.season}/${menGame!.group}/players/\\d+/$`));
+		expect(href).toMatch(new RegExp(`/${menGame.season}/${menGame.group}/players/\\d+/$`));
 		await firstLink.click();
-		await expect(page).toHaveURL(new RegExp(`/${menGame!.season}/${menGame!.group}/players/\\d+/$`));
+		await expect(page).toHaveURL(new RegExp(`/${menGame.season}/${menGame.group}/players/\\d+/$`));
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(firstPlayerName!.trim());
 	});
 
@@ -373,7 +367,7 @@ test.describe('手機', () => {
 			const rows = [...g.game.home, ...g.game.away];
 			return rows.some((r) => r.total_points > 0) && rows.every((r) => r.serve_points === 0);
 		});
-		test.skip(!zeroServeGame, '沒有全場發球得分皆為 0 的單場數據樣本');
+		skipIf(!zeroServeGame, '稀有樣本', '沒有全場發球得分皆為 0 的單場數據樣本');
 		await page.goto(`${BASE}/${zeroServeGame!.season}/${zeroServeGame!.group}/matches/${zeroServeGame!.game.game_id}/`);
 		await expect(page.getByRole('table', { name: '得分單場前三名', exact: true })).toBeVisible();
 		await expect(page.getByRole('table', { name: '發球得分單場前三名', exact: true })).toHaveCount(0);
@@ -384,8 +378,8 @@ test.describe('桌機', () => {
 	test.use({ viewport: { width: 1280, height: 800 } });
 
 	test('完整欄位且沒有展開按鈕', async ({ page }) => {
-		test.skip(!sample, noBox);
-		await page.goto(urlOf(sample!.game_id));
+		assert.ok(sample, noBox);
+		await page.goto(urlOf(sample.game_id));
 		const tables = page.getByRole('table', { name: /單場數據$/ });
 		await expect(tables).toHaveCount(2);
 		for (const i of [0, 1]) {

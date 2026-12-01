@@ -64,7 +64,7 @@ step check "$repo/web" npm run check
 step unit "$repo/web" npm run test:unit
 if step build "$repo/web" npm run build; then
 	step e2e "$repo" bash scripts/e2e.sh
-	grep -E '^\s+[0-9]+ (passed|failed|flaky|skipped)' "$logs/e2e.log" | sed 's/^/    /'
+	grep -E '^\s+[0-9]+ (passed|failed|flaky|skipped)|^跳過 [0-9]+ 條：' "$logs/e2e.log" | sed 's/^/    /'
 else
 	echo "✗ e2e      略過（build 失敗）"
 	failed+=(e2e)

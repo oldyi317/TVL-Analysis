@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import type { PlayerAdvancedEntry } from '../src/lib/data/types.js';
 import { type Page } from '@playwright/test';
 import {
@@ -11,6 +12,7 @@ import {
 	readJson,
 	switchGroup,
 	expect,
+	skipIf,
 	test
 } from './helpers.js';
 
@@ -35,6 +37,17 @@ const noPlayers = '所有賽季的男子組都沒有球員';
 const registeredIn = (cup: number, group: string) =>
 	players.filter((p) => p.group === group && p.seasons.some((s) => s.cup_id === cup));
 const seasonOf = (p: Player, cup: number) => p.seasons.find((s) => s.cup_id === cup)!;
+function firstListedPlayer(registered: Player[]) {
+	const firstTeam = teamIds.find((id) => registered.some((p) => seasonOf(p, currentCup).team_id === id))!;
+	return registered
+		.filter((p) => seasonOf(p, currentCup).team_id === firstTeam)
+		.sort(
+			(a, b) =>
+				(seasonOf(a, currentCup).jersey_number ?? Infinity) -
+					(seasonOf(b, currentCup).jersey_number ?? Infinity) ||
+				(a.name ?? '').localeCompare(b.name ?? '', 'zh-Hant')
+		)[0];
+}
 const noOverflow = (page: Page) =>
 	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const moreButton = (page: Page) =>
@@ -52,15 +65,16 @@ test('導覽「球員」到球員列表', async ({ page }) => {
 });
 
 test('列表第一張球員卡進球員頁：球員資料與本季數據', async ({ page }) => {
-	test.skip(!picked, noPlayers);
+	assert.ok(picked, noPlayers);
 	await page.goto(`${BASE}/${current}/men/players/`);
 	const card = page.locator('ul.players li a').first();
 	await expect(card).toBeVisible();
 	await card.click();
 	await expect(page).toHaveURL(/\/men\/players\/\d+\/$/);
 	const id = Number(page.url().match(/\/players\/(\d+)\/$/)![1]);
-	const player = players.find((p) => p.group === 'men' && p.player_id === id)!;
-	expect(player.seasons.find((s) => s.cup_id === currentCup)).toBeDefined();
+	const player = players.find((p) => p.group === 'men' && p.player_id === id);
+	assert.ok(player, '列表的球員卡沒有對應球員');
+	assert.ok(player.seasons.find((s) => s.cup_id === currentCup), '該球員沒有該季資料');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(player.name ?? `球員 #${id}`);
 
 	await expect(page.getByRole('heading', { level: 2, name: '球員資料' })).toBeVisible();
@@ -68,11 +82,16 @@ test('列表第一張球員卡進球員頁：球員資料與本季數據', async
 		await expect(page.locator('dl.profile dt', { hasText: label })).toBeVisible();
 	}
 	await expect(page.getByRole('heading', { level: 2, name: '本季數據' })).toBeVisible();
-	if (seasonOf(player, currentCup).games > 0) {
-		await expect(page.locator('.stats .value')).toHaveCount(3);
-	}
 	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
 	await expect(moreButton(page)).toHaveAttribute('aria-current', 'page');
+});
+
+test('列表第一位球員有出賽時，球員頁顯示三項本季數據', async ({ page }) => {
+	assert.ok(picked, noPlayers);
+	const first = firstListedPlayer(registeredIn(currentCup, 'men'));
+	skipIf(seasonOf(first, currentCup).games <= 0, '稀有樣本', '列表第一位球員本季尚無出賽紀錄');
+	await page.goto(`${BASE}/${current}/men/players/${first.player_id}/`);
+	await expect(page.locator('.stats .value')).toHaveCount(3);
 });
 
 test('舉球員的主卡顯示舉球到位率等匯出值，位置顯示中文簡稱', async ({ page }) => {
@@ -80,7 +99,7 @@ test('舉球員的主卡顯示舉球到位率等匯出值，位置顯示中文�
 		const s = seasonOf(p, currentCup) as Season & Record<string, number>;
 		return s.games > 0 && s.position === 'S' && s.set_total > 0;
 	});
-	test.skip(!player, '用於比對的賽季男子組沒有有舉球紀錄的舉球員');
+	skipIf(!player, '稀有樣本', '用於比對的賽季男子組沒有有舉球紀錄的舉球員');
 	await page.goto(`${BASE}/${current}/men/players/${player!.player_id}/`);
 	const s = seasonOf(player!, currentCup) as Season & Record<string, number>;
 	const position = page.locator('dl.profile div', { hasText: '位置' }).locator('dd');
@@ -109,27 +128,19 @@ test('舉球員的主卡顯示舉球到位率等匯出值，位置顯示中文�
 
 test('沒有單場數據的球員顯示空狀態', async ({ page }) => {
 	const player = registeredIn(currentCup, 'men').find((p) => seasonOf(p, currentCup).games === 0);
-	test.skip(!player, '用於比對的賽季男子組沒有 games = 0 的球員');
+	skipIf(!player, '稀有樣本', '用於比對的賽季男子組沒有 games = 0 的球員');
 	await page.goto(`${BASE}/${current}/men/players/${player!.player_id}/`);
 	await expect(page.getByText('本季尚無上場紀錄')).toBeVisible();
 	await expect(page.locator('.stats')).toHaveCount(0);
 });
 
 test('列表依球隊分組：每隊一個標題，第一張卡是第一隊的第一位', async ({ page }) => {
-	test.skip(!picked, noPlayers);
+	assert.ok(picked, noPlayers);
 	const registered = registeredIn(currentCup, 'men');
-	const firstTeam = teamIds.find((id) => registered.some((p) => seasonOf(p, currentCup).team_id === id))!;
 	const teamCount = teamIds.filter((id) =>
 		registered.some((p) => seasonOf(p, currentCup).team_id === id)
 	).length;
-	const first = registered
-		.filter((p) => seasonOf(p, currentCup).team_id === firstTeam)
-		.sort(
-			(a, b) =>
-				(seasonOf(a, currentCup).jersey_number ?? Infinity) -
-					(seasonOf(b, currentCup).jersey_number ?? Infinity) ||
-				(a.name ?? '').localeCompare(b.name ?? '', 'zh-Hant')
-		)[0];
+	const first = firstListedPlayer(registered);
 	await page.goto(`${BASE}/${current}/men/players/`);
 	await expect(page.getByRole('heading', { level: 2 })).toHaveCount(teamCount);
 	const card = page.locator('ul.players li').first();
@@ -157,8 +168,8 @@ test('2024-25 球員列表依資料顯示', async ({ page }) => {
 test('球隊頁的球員卡連到球員頁', async ({ page }) => {
 	// 球隊頁的球員卡來自週登錄，退回最近一個有週登錄的賽季
 	const rosterSeason = findSeason('rosters');
-	test.skip(!rosterSeason, '所有賽季的男子組都沒有週登錄');
-	await page.goto(`${BASE}/${rosterSeason!.season}/men/teams/`);
+	assert.ok(rosterSeason, '所有賽季的男子組都沒有週登錄');
+	await page.goto(`${BASE}/${rosterSeason.season}/men/teams/`);
 	await page.locator('li a').first().click();
 	const card = page.locator('ul.players li a').first();
 	await expect(card).toHaveAttribute('href', /\/players\/\d+\/$/);
@@ -168,7 +179,7 @@ test('球隊頁的球員卡連到球員頁', async ({ page }) => {
 });
 
 test('球員頁切換組別退回列表', async ({ page }) => {
-	test.skip(!picked, noPlayers);
+	assert.ok(picked, noPlayers);
 	const player = registeredIn(currentCup, 'men')[0];
 	await page.goto(`${BASE}/${current}/men/players/${player.player_id}/`);
 	await expect(groupLink(page, '女子')).toHaveAttribute('href', `${BASE}/${current}/women/players/`);

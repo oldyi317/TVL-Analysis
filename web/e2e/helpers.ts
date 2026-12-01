@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test as base, expect, type Page } from '@playwright/test';
+import type { MatchesData, PlayersData } from '../src/lib/data/types.js';
 import { KINDS, pickSeason, type Kind } from './pick-season.js';
 
 export { expect };
@@ -21,6 +22,12 @@ export const test = base.extend({
 	}
 });
 
+export function skipIf(condition: boolean, category: '季節' | '稀有樣本', reason: string) {
+	if (!condition) return;
+	test.info().annotations.push({ type: 'skip-category', description: category });
+	test.skip(true, reason);
+}
+
 export const BASE = '';
 export const OLD_CUP = 20;
 export const OLD_SEASON = '2024-25';
@@ -30,10 +37,21 @@ export const seasonsData = readJson('seasons');
 export const currentSeason: string = seasonsData.seasons.find(
 	(s: { cup_id: number }) => s.cup_id === seasonsData.current_cup_id
 ).name;
-export const currentMatches = (group: string): { date: string }[] =>
-	readJson('matches').matches.find(
-		(g: { cup_id: number; group: string }) => g.cup_id === seasonsData.current_cup_id && g.group === group
-	)?.matches ?? [];
+
+export function currentMatches(group: string, { requireGroup = false } = {}) {
+	const data: MatchesData = readJson('matches');
+	const cupId = seasonsData.current_cup_id;
+	const row = data.matches.find((g) => g.cup_id === cupId && g.group === group);
+	if (!row && requireGroup) throw new Error(`matches.json 沒有現行賽季（cup ${cupId}）組別 ${group} 的賽程`);
+	return row?.matches ?? [];
+}
+
+export function firstCurrentMensPlayer() {
+	const data: PlayersData = readJson('players');
+	return data.players.find((p) =>
+		p.group === 'men' && p.seasons.some((s) => s.cup_id === seasonsData.current_cup_id)
+	);
+}
 
 // 讀匯出 JSON 的薄包裝：給 spec 取「最近一個有該資料的賽季」
 export const findSeason = (kind: Kind, group = 'men') => {

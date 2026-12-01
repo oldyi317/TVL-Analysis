@@ -90,6 +90,14 @@ describe('排行榜頁整組無單場數據', () => {
 		expect(html).not.toContain('總得分');
 		expect(html).not.toContain('統計至');
 	});
+
+	it('缺單場數據時沒有四王卡與項目 chip 導覽', () => {
+		const html = renderPage([]);
+		expect(html).toContain('本季尚無單場數據');
+		expect(html).not.toContain('aria-label="本季四王"');
+		expect(html).not.toContain('aria-label="計數榜項目"');
+		expect(html).not.toContain('class="chip');
+	});
 });
 
 it('七個計數榜、四王卡與並列球員連結；稱號只出現在四榜及四王卡', () => {

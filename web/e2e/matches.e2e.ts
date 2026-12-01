@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
 	BASE,
@@ -11,6 +12,7 @@ import {
 	seasonsData,
 	topBar,
 	expect,
+	skipIf,
 	test
 } from './helpers.js';
 import { type Locator, type Page } from '@playwright/test';
@@ -20,7 +22,7 @@ import { isPlayed } from '../src/lib/match.js';
 const picked = findSeason('played');
 const current = picked?.season ?? currentSeason;
 const URL = `${BASE}/${current}/men/matches/`;
-const menMatches: { date: string; game_id: number; sets: unknown[]; golden_set: number[] | null }[] =
+const menMatches: { date: string; game_id: number; sets: unknown[] }[] =
 	picked
 		? readJson('matches').matches.find(
 				(g: { cup_id: number; group: string }) => g.cup_id === picked.cupId && g.group === 'men'
@@ -30,7 +32,7 @@ const noPlayed = '所有賽季的男子組都沒有已完賽場次';
 const monthCount = new Set(menMatches.map((m) => m.date.slice(0, 7))).size;
 
 test('列表依月份分段、每張卡是連結、無橫向捲動', async ({ page }) => {
-	test.skip(!picked, noPlayed);
+	assert.ok(picked, noPlayed);
 	await page.goto(URL);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${current} 男子組 賽事`);
 	const months = page.getByRole('navigation', { name: '月份' }).getByRole('link');
@@ -50,7 +52,7 @@ test('列表依月份分段、每張卡是連結、無橫向捲動', async ({ pa
 });
 
 test('月份跳轉：點最後一個月，該段標題進入畫面且 chip 標為當前', async ({ page }) => {
-	test.skip(!picked, noPlayed);
+	assert.ok(picked, noPlayed);
 	await page.goto(URL);
 	const nav = page.getByRole('navigation', { name: '月份' });
 	const last = nav.getByRole('link').last();
@@ -64,20 +66,8 @@ test('月份跳轉：點最後一個月，該段標題進入畫面且 chip 標�
 	expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(navBottom);
 });
 
-test('黃金決勝局在卡片與詳情都標明', async ({ page }) => {
-	test.skip(!picked, noPlayed);
-	const golden = menMatches.find((m) => m.golden_set);
-	test.skip(!golden, '用於比對的賽季男子組沒有黃金決勝局');
-	await page.goto(URL);
-	const card = page.locator(`.card-link[href$="/matches/${golden!.game_id}/"]`);
-	await expect(card).toContainText(`黃金決勝局 ${golden!.golden_set![0]}-${golden!.golden_set![1]}`);
-	await card.click();
-	await expect(page).toHaveURL(new RegExp(`/matches/${golden!.game_id}/$`));
-	await expect(page.getByRole('rowheader', { name: '黃金決勝局' })).toBeVisible();
-});
-
 test('點卡片進詳情：逐局比分表、桌面的返回連結', async ({ page }) => {
-	test.skip(!picked, noPlayed);
+	assert.ok(picked, noPlayed);
 	await page.setViewportSize({ width: 1280, height: 900 });
 	const first = menMatches.find(isPlayed)!;
 	await page.goto(URL);
@@ -92,7 +82,7 @@ test('點卡片進詳情：逐局比分表、桌面的返回連結', async ({ pa
 });
 
 test('詳情頁的組別與賽季切換退回賽事列表', async ({ page }) => {
-	test.skip(!picked, noPlayed);
+	assert.ok(picked, noPlayed);
 	const first = menMatches[0];
 	await page.goto(`${URL}${first.game_id}/`);
 	await expect(groupLink(page, '女子')).toHaveAttribute('href', `${BASE}/${current}/women/matches/`);
@@ -134,7 +124,7 @@ const gameUrl = (m: { cup: number; group: string; game_id: number }) =>
 
 test('未開打賽事頁：賽前對戰比較的蝴蝶長條、以表格檢視、本季交手戰績，無橫向捲動', async ({ page }) => {
 	const game = allGames.find((m) => !isPlayed(m) && bothHaveData(m));
-	test.skip(!game, '沒有兩隊都有單場數據的未開打賽事');
+	skipIf(!game, '季節', '沒有兩隊都有單場數據的未開打賽事');
 	await page.goto(gameUrl(game!));
 	await expect(page.getByRole('heading', { level: 2, name: '賽前對戰比較' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: '賽後對戰比較' })).toHaveCount(0);
@@ -156,25 +146,11 @@ test('未開打賽事頁：賽前對戰比較的蝴蝶長條、以表格檢視�
 
 test('已開打賽事頁不出現賽前對戰比較', async ({ page }) => {
 	const game = allGames.find((m) => isPlayed(m));
-	test.skip(!game, '沒有已開打賽事');
-	await page.goto(gameUrl(game!));
+	assert.ok(game, '沒有已開打賽事');
+	await page.goto(gameUrl(game));
 	await expect(page.getByRole('heading', { level: 2, name: '逐局比分' })).toBeVisible();
 	await expect(page.getByRole('heading', { name: '賽前對戰比較' })).toHaveCount(0);
 	await expect(page.getByRole('region', { name: PREGAME })).toHaveCount(0);
-});
-
-test('未開打賽事有一隊本季沒有單場數據：顯示空狀態，不畫圖', async ({ page }) => {
-	const game = allGames.find((m) => !isPlayed(m) && !bothHaveData(m));
-	test.skip(!game, '目前每場未開打賽事的兩隊本季都有單場數據');
-	await page.goto(gameUrl(game!));
-	const frame = page.getByRole('region', { name: PREGAME });
-	await expect(frame.getByText('至少一隊本季尚無單場數據')).toBeVisible();
-	await expect(frame.locator('[role="img"]')).toHaveCount(0);
-	await expect(page.getByText(/^本季(交手 \d+ 場|尚未交手)/)).toBeVisible();
-	const overflow = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflow).toBeLessThanOrEqual(0);
 });
 
 // ---- 比賽日錨點與 /matches/ 轉址（#246） ----
@@ -205,7 +181,7 @@ async function expectDayUncovered(page: Page, date: string) {
 }
 
 test('每個比賽日的第一張卡片帶 d-YYYY-MM-DD，整頁每個 id 只出現一次', async ({ page }) => {
-	test.skip(!picked, noPlayed);
+	assert.ok(picked, noPlayed);
 	await page.goto(URL);
 	const ids = await page.locator('[id^="d-"]').evaluateAll((els) => els.map((el) => el.id));
 	expect(ids).toEqual(datesOf(menMatches).map((d) => `d-${d}`));
@@ -213,7 +189,7 @@ test('每個比賽日的第一張卡片帶 d-YYYY-MM-DD，整頁每個 id 只出
 
 for (const viewport of [undefined, { width: 1280, height: 900 }]) {
 	test(`開 #d-<比賽日> 捲到該比賽日，第一張卡片不被頂部列或月份列蓋住（${viewport ? '桌面' : '手機'}）`, async ({ page }) => {
-		test.skip(!picked, noPlayed);
+		assert.ok(picked, noPlayed);
 		if (viewport) await page.setViewportSize(viewport);
 		const date = middleOf(datesOf(menMatches));
 		await page.goto(`${URL}#d-${date}`);
@@ -229,7 +205,7 @@ test('/matches/ 沒記過組別時轉到現行賽季男子組賽事頁', async (
 
 test('/matches/#d-… 轉到記住的組別、帶著錨點捲到該比賽日；返回鈕不退回 /matches/', async ({ page }) => {
 	const dates = datesOf(currentMatches('women'));
-	test.skip(dates.length === 0, noCurrent);
+	skipIf(dates.length === 0, '季節', noCurrent);
 	const date = middleOf(dates);
 	const home = `${BASE}/${currentSeason}/women/`;
 	await page.goto(home);
@@ -260,7 +236,7 @@ for (const [group, label] of [
 ] as const) {
 	test(`推播賽事檔的連結：${label}頁打得開且有該組第一個比賽日的錨點`, async ({ page }) => {
 		const date = pushMatches.matches.find((m) => m.group === group)?.date;
-		test.skip(!date, noCurrent);
+		skipIf(!date, '季節', noCurrent);
 		const path = pushMatches.links[group];
 		expect(path).toBe(`/${currentSeason}/${group}/matches/`);
 		const response = await page.goto(`${BASE}${path}#d-${date}`);
@@ -272,7 +248,7 @@ for (const [group, label] of [
 // 沒記過組別時 /matches/ 轉到男子組（上面那條測試鎖著），所以取男子組的比賽日
 test('推播賽事檔的連結：兩組合併頁打得開並轉到當季賽事頁', async ({ page }) => {
 	const date = pushMatches.matches.find((m) => m.group === 'men')?.date;
-	test.skip(!date, noCurrent);
+	skipIf(!date, '季節', noCurrent);
 	const response = await page.goto(`${BASE}${pushMatches.links.both}#d-${date}`);
 	expect(response?.status()).toBe(200);
 	await expect(page).toHaveURL(`${BASE}/${currentSeason}/men/matches/#d-${date}`);

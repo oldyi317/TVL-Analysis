@@ -1,5 +1,6 @@
+import assert from 'node:assert/strict';
 import type { Locator } from '@playwright/test';
-import { BASE, readJson, seasonsData, expect, test } from './helpers.js';
+import { BASE, readJson, seasonsData, skipIf, expect, test } from './helpers.js';
 
 const entries = readJson('leaders').leaders;
 const seasonName = (cup: number) => seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
@@ -24,17 +25,6 @@ test('七項跳轉、吸頂 chip 與捲動的當前項目', async ({ page }) => 
 	expect((await page.locator('#b-set_excellent h2').boundingBox())!.y).toBeGreaterThanOrEqual(bottom);
 	await page.evaluate(() => window.scrollTo(0, 0));
 	await expect(nav.getByRole('link').first()).toHaveAttribute('aria-current', 'location');
-});
-
-test('缺單場數據時沒有四王卡或項目 chip', async ({ page }) => {
-	const empty = seasonsData.seasons.flatMap((s: { cup_id: number; name: string }) =>
-		['men', 'women'].map((group) => ({ ...s, group }))
-	).find((s: { cup_id: number; group: string }) => !entries.some((e: { cup_id: number; group: string }) => e.cup_id === s.cup_id && e.group === s.group));
-	test.skip(!empty, '每季每組皆有單場數據');
-	await page.goto(`${BASE}/${empty.name}/${empty.group}/leaders/`);
-	await expect(page.getByText('本季尚無單場數據')).toBeVisible();
-	await expect(page.getByRole('region', { name: '本季四王' })).toHaveCount(0);
-	await expect(page.getByRole('navigation', { name: '計數榜項目' })).toHaveCount(0);
 });
 
 // 每個組別與寬度各自一個測試：六次整頁載入擠在同一個測試裡，整套並行時會把 30 秒用完（#257）
@@ -63,18 +53,25 @@ for (const group of ['men', 'women']) {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 			await page.getByRole('button', { name: '比率榜', exact: true }).click();
 			await expect(page.getByRole('navigation', { name: '比率榜項目' }).getByRole('link')).toHaveCount(11);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+		});
+
+		test(`${group === 'men' ? '男' : '女'}子組寬 ${width}px：比率榜長姓名完整顯示`, async ({ page }) => {
 			const rateRows = data.boards.filter((b: { kind: string; rows: unknown[] }) => b.kind === 'rate' && b.rows.length > 0);
-			if (rateRows.length) {
-				const rateBoard = rateRows.at(-1)!;
-				const rateLongest = rateBoard.rows.reduce((a: { name: string }, b: { name: string }) => a.name.length >= b.name.length ? a : b);
-				const rateCard = page.locator(`#b-${rateBoard.key}`);
-				const rateExpand = rateCard.getByRole('button');
-				if (await rateExpand.count()) {
-					await rateExpand.click();
-					await expect(rateExpand).toHaveAttribute('aria-expanded', 'true');
-				}
-				await expect(rateCard.getByRole('link', { name: rateLongest.name, exact: true })).toBeVisible();
+			skipIf(!rateRows.length, '季節', '該組本季比率榜尚無球員達門檻');
+			await page.setViewportSize({ width, height: 900 });
+			await page.emulateMedia({ colorScheme: width === 768 ? 'dark' : 'light' });
+			await page.goto(`${BASE}/${seasonName(data.cup_id)}/${group}/leaders/`);
+			await page.getByRole('button', { name: '比率榜', exact: true }).click();
+			const rateBoard = rateRows.at(-1)!;
+			const rateLongest = rateBoard.rows.reduce((a: { name: string }, b: { name: string }) => a.name.length >= b.name.length ? a : b);
+			const rateCard = page.locator(`#b-${rateBoard.key}`);
+			const rateExpand = rateCard.getByRole('button');
+			if (await rateExpand.count()) {
+				await rateExpand.click();
+				await expect(rateExpand).toHaveAttribute('aria-expanded', 'true');
 			}
+			await expect(rateCard.getByRole('link', { name: rateLongest.name, exact: true })).toBeVisible();
 			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 		});
 	}
@@ -122,7 +119,7 @@ test('各寬度下稱號榜每一列的姓名完整顯示或至少留五個字�
 	}
 });
 
-test('鍵盤切分段、chip 與展開，切換不重新載入', async ({ page }) => {
+test('鍵盤切分段，切換不重新載入', async ({ page }) => {
 	await page.goto(url);
 	let navigations = 0;
 	page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navigations++; });
@@ -143,24 +140,30 @@ test('鍵盤切分段、chip 與展開，切換不重新載入', async ({ page }
 			await expect(card.getByText(`${row.numerator}／${row.denominator}`, { exact: true }).first()).toBeAttached();
 		} else await expect(card.getByText('尚無球員達門檻')).toBeAttached();
 	}
-	const expandable = rates.find((b: { rows: { rank: number }[] }) => b.rows.length > 10 && b.rows.at(-1)!.rank > b.rows[9].rank);
-	if (expandable) {
-		const chip = nav.getByRole('link', { name: expandable.label, exact: true });
-		await chip.focus();
-		await page.keyboard.press('Enter');
-		await expect(page.locator(`#b-${expandable.key} h2`)).toBeInViewport();
-		const button = page.locator(`#b-${expandable.key}`).getByRole('button');
-		await button.focus();
-		await page.keyboard.press('Enter');
-		await expect(button).toHaveAttribute('aria-expanded', 'true');
-		await page.keyboard.press('Enter');
-		await expect(button).toHaveAttribute('aria-expanded', 'false');
-	}
 	// 錨點會觸發同文件導航；分段本身應維持相同 document。
 	const before = navigations;
 	await page.getByRole('button', { name: '計數榜', exact: true }).click();
 	await expect(page.locator('#b-total_points')).toBeVisible();
 	expect(navigations).toBe(before);
+});
+
+test('鍵盤操作比率榜 chip 與展開按鈕', async ({ page }) => {
+	const rates = entry.boards.filter((b: { kind: string }) => b.kind === 'rate');
+	const expandable = rates.find((b: { rows: { rank: number }[] }) => b.rows.length > 10 && b.rows.at(-1)!.rank > b.rows[9].rank);
+	skipIf(!expandable, '季節', '沒有能展開更多名次的比率榜');
+	await page.goto(url);
+	await page.getByRole('button', { name: '比率榜', exact: true }).click();
+	const nav = page.getByRole('navigation', { name: '比率榜項目' });
+	const chip = nav.getByRole('link', { name: expandable.label, exact: true });
+	await chip.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator(`#b-${expandable.key} h2`)).toBeInViewport();
+	const button = page.locator(`#b-${expandable.key}`).getByRole('button');
+	await button.focus();
+	await page.keyboard.press('Enter');
+	await expect(button).toHaveAttribute('aria-expanded', 'true');
+	await page.keyboard.press('Enter');
+	await expect(button).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('比率榜錨點進站與歷史返回會選對分段並捲到卡片', async ({ page }) => {
@@ -174,14 +177,15 @@ test('比率榜錨點進站與歷史返回會選對分段並捲到卡片', async
 	await expect(page.locator('#b-serve_point_rate h2')).toBeInViewport();
 });
 
-test('每個賽季都有每局攔網與四個新每局項目榜，項目列可跳轉且數值不帶百分比符號', async ({ page }) => {
-	const perSetKeys = [
-		['points_per_set', '每局得分'],
-		['attack_points_per_set', '每局攻擊得分'],
-		['blocks_per_set', '每局攔網'],
-		['serve_points_per_set', '每局發球得分'],
-		['receive_excellent_per_set', '每局接發球到位']
-	] as const;
+const perSetKeys = [
+	['points_per_set', '每局得分'],
+	['attack_points_per_set', '每局攻擊得分'],
+	['blocks_per_set', '每局攔網'],
+	['serve_points_per_set', '每局發球得分'],
+	['receive_excellent_per_set', '每局接發球到位']
+] as const;
+
+test('每個賽季都有每局攔網與四個新每局項目榜，項目列可跳轉', async ({ page }) => {
 	for (const [key] of perSetKeys) {
 		expect(entries.every((e: typeof entry) => e.boards.some((b: { key: string }) => b.key === key))).toBe(true);
 	}
@@ -200,13 +204,21 @@ test('每個賽季都有每局攔網與四個新每局項目榜，項目列可�
 		expect((await card.locator('h2').boundingBox())!.y).toBeGreaterThanOrEqual(navBox.y + navBox.height);
 		const board = entry.boards.find((b: { key: string }) => b.key === key);
 		await expect(card.getByText(board.threshold, { exact: true })).toBeVisible();
-		if (board.rows.length) {
-			const firstCell = card.locator('tbody td.num').first();
-			await expect(firstCell).not.toContainText('%');
-			await expect(firstCell).toContainText(`${board.rows[0].numerator}／${board.rows[0].denominator}`);
-		}
 	}
 });
+
+for (const [key, label] of perSetKeys.filter(([k]) => k !== 'blocks_per_set')) {
+	test(`${label}榜數值不帶百分比符號並顯示分子與分母`, async ({ page }) => {
+		const board = entry.boards.find((b: { key: string }) => b.key === key);
+		skipIf(!board.rows.length, '季節', `${label}榜沒有球員達門檻`);
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`${url}#b-${key}`);
+		const card = page.locator(`#b-${key}`);
+		const firstCell = card.locator('tbody td.num').first();
+		await expect(firstCell).not.toContainText('%');
+		await expect(firstCell).toContainText(`${board.rows[0].numerator}／${board.rows[0].denominator}`);
+	});
+}
 
 test('比率榜項目列在 390 與 1440 寬度跳到最後一榜與第一榜時，當前項目完整落在項目列可視範圍內', async ({ page }) => {
 	const nav = page.getByRole('navigation', { name: '比率榜項目' });
@@ -266,7 +278,7 @@ test('歷史榜單沿用當季隊名，隊徽載入失敗退回簡稱', async ({
 for (const [cup, group] of [[22, 'men'], [22, 'women'], [20, 'men']] as const) {
 	test(`第 ${cup} 季${group === 'men' ? '男' : '女'}子組量率散點：四個技術分頁與以表格檢視`, async ({ page }) => {
 		const scope = entries.find((e: { cup_id: number; group: string }) => e.cup_id === cup && e.group === group);
-		test.skip(!scope, '該季該組沒有單場數據');
+		assert.ok(scope, '該季該組沒有單場數據');
 		await page.goto(`${BASE}/${seasonName(cup)}/${group}/leaders/`);
 		const frame = page.getByRole('region', { name: '量率散點' });
 		await expect(frame.getByRole('heading', { level: 2, name: '量率散點' })).toBeVisible();
