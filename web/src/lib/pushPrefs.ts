@@ -8,12 +8,16 @@ export const DEFAULT_PREFS: Prefs = { results: false, today: false, group: 'both
 
 const DAY_MS = 24 * 3600_000;
 
+// 不寫成 Pick<Storage, …>：發送服務的測試也匯入這個檔，那邊的型別環境沒有瀏覽器的 Storage
+type Readable = { getItem(key: string): string | null } | null | undefined;
+type Writable = { setItem(key: string, value: string): void } | null | undefined;
+
 function isPushGroup(value: unknown): value is PushGroup {
 	return value === 'men' || value === 'women' || value === 'both';
 }
 
 // 偏好與最後登記時間只放這台裝置：讀不到就用預設值，寫不進去不影響這次操作
-export function readPrefs(storage: Pick<Storage, 'getItem'> | null | undefined): Prefs {
+export function readPrefs(storage: Readable): Prefs {
 	try {
 		const raw = storage?.getItem(PREFS_KEY);
 		const value = raw ? JSON.parse(raw) : null;
@@ -26,13 +30,13 @@ export function readPrefs(storage: Pick<Storage, 'getItem'> | null | undefined):
 	}
 }
 
-export function writePrefs(storage: Pick<Storage, 'setItem'> | null | undefined, prefs: Prefs): void {
+export function writePrefs(storage: Writable, prefs: Prefs): void {
 	try {
 		storage?.setItem(PREFS_KEY, JSON.stringify(prefs));
 	} catch {}
 }
 
-export function readRegisteredAt(storage: Pick<Storage, 'getItem'> | null | undefined): number | null {
+export function readRegisteredAt(storage: Readable): number | null {
 	try {
 		const raw = storage?.getItem(REGISTERED_KEY);
 		const value = raw ? Number(raw) : NaN;
@@ -42,14 +46,14 @@ export function readRegisteredAt(storage: Pick<Storage, 'getItem'> | null | unde
 	}
 }
 
-export function writeRegisteredAt(storage: Pick<Storage, 'setItem'> | null | undefined, at: number): void {
+export function writeRegisteredAt(storage: Writable, at: number): void {
 	try {
 		storage?.setItem(REGISTERED_KEY, String(at));
 	} catch {}
 }
 
 // 首頁提示卡按過關閉、或在獨立視窗裡進過通知頁，都記在同一個記號；讀不到當作沒關過
-export function readPromptHidden(storage: Pick<Storage, 'getItem'> | null | undefined): boolean {
+export function readPromptHidden(storage: Readable): boolean {
 	try {
 		return storage?.getItem(PROMPT_KEY) === '1';
 	} catch {
@@ -57,7 +61,7 @@ export function readPromptHidden(storage: Pick<Storage, 'getItem'> | null | unde
 	}
 }
 
-export function writePromptHidden(storage: Pick<Storage, 'setItem'> | null | undefined): void {
+export function writePromptHidden(storage: Writable): void {
 	try {
 		storage?.setItem(PROMPT_KEY, '1');
 	} catch {}

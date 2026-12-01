@@ -84,3 +84,8 @@ export function todayVersions(matches: FeedMatch[], links: FeedLinks, siteRoot: 
 		anchorDate: () => date
 	});
 }
+
+// 送到裝置上的通知內容（形狀見 push/README.md「通知內容」），網站的後備顯示（web/src/lib/pushFallback.ts）讀的是同一份。
+export function payloadOf(content: Content): string {
+	return JSON.stringify({ web_push: 8030, notification: content });
+}

@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
+import { registerBody, type Prefs } from '../../web/src/lib/pushPrefs';
 
 const ORIGIN = 'https://vstat.tw';
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc123';
@@ -307,5 +308,37 @@ describe('其他路徑與方法', () => {
 
 		expect(res.status).toBe(405);
 		expect(res.headers.get('Allow')).toBe('POST, OPTIONS');
+	});
+});
+
+describe('網站組出的登記內容', () => {
+	const validPrefs: Prefs[] = (
+		[
+			{ results: true, today: false },
+			{ results: false, today: true },
+			{ results: true, today: true }
+		] as const
+	).flatMap((flags) => (['men', 'women', 'both'] as const).map((group) => ({ ...flags, group })));
+
+	it.each(validPrefs)('results=$results today=$today group=$group 都收且正確寫入', async (prefs) => {
+		const body = registerBody(
+			{ endpoint: ENDPOINT, expirationTime: null, keys: { p256dh: P256DH, auth: AUTH } },
+			prefs
+		);
+
+		const res = await post('/subscribe', body);
+
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ ok: true });
+		expect(await rows()).toMatchObject([
+			{
+				endpoint: ENDPOINT,
+				p256dh: P256DH,
+				auth: AUTH,
+				want_results: prefs.results ? 1 : 0,
+				want_today: prefs.today ? 1 : 0,
+				group_pref: prefs.group
+			}
+		]);
 	});
 });

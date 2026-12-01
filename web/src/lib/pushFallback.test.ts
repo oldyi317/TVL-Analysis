@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { payloadOf, resultsVersions, todayVersions } from '../../../push/src/text';
+import type { Content, FeedMatch } from '../../../push/src/types';
 import { openPush, showPush } from './pushFallback.js';
 
 const SCOPE = 'https://vstat.tw/';
+const SITE_ROOT = 'https://vstat.tw';
+const LINKS = { men: '/2026-27/men/matches/', women: '/2026-27/women/matches/', both: '/matches/' };
 const NAVIGATE = 'https://vstat.tw/2026-27/men/matches/#d-2026-11-21';
 
 type Shown = { title: string; options: NotificationOptions | undefined };
@@ -16,33 +20,73 @@ function fakeRegistration() {
 }
 
 const dataOf = (value: unknown) => ({ json: () => value });
+const sent = (content: Content): Record<string, unknown> => JSON.parse(payloadOf(content));
 
 describe('showPush', () => {
-	it('照發送服務的形狀取標題、內文與要開的網址，顯示成通知', async () => {
+	it('照發送服務組出的賽果摘要取標題、內文與要開的網址，顯示成通知', async () => {
+		const finishedMatch: FeedMatch = {
+			group: 'men',
+			game_id: 1,
+			date: '2026-11-21',
+			start_time: '14:00',
+			home: '臺電',
+			away: '雲林美津濃',
+			home_sets_won: 3,
+			away_sets_won: 1,
+			home_win_prob: null
+		};
+		const content = resultsVersions([finishedMatch], LINKS, SITE_ROOT).men;
+		expect(content).not.toBeNull();
 		const registration = fakeRegistration();
-		await showPush(
-			registration,
-			dataOf({
-				web_push: 8030,
-				notification: { title: '男子組賽果', body: '台電 3:1 屏東台電\n雲林美津濃 0:3 臺中太陽神', navigate: NAVIGATE }
-			})
-		);
+		await showPush(registration, dataOf(sent(content!)));
 		expect(registration.shown).toEqual([
 			{
-				title: '男子組賽果',
-				options: { body: '台電 3:1 屏東台電\n雲林美津濃 0:3 臺中太陽神', data: { navigate: NAVIGATE } }
+				title: content!.title,
+				options: { body: content!.body, data: { navigate: content!.navigate } }
 			}
 		]);
+		expect(registration.shown[0].title).not.toBe('VStat 企排');
+		expect(content!.navigate.startsWith('https://vstat.tw/')).toBe(true);
+		expect(content!.navigate).toContain('#d-');
 	});
 
-	const valid = { title: '今日賽事', body: '14:00 台電 vs 屏東台電', navigate: NAVIGATE };
+	it('照發送服務組出的今日賽事取標題、內文與要開的網址，顯示成通知', async () => {
+		const upcomingMatch: FeedMatch = {
+			group: 'men',
+			game_id: 2,
+			date: '2026-11-21',
+			start_time: '14:00',
+			home: '臺電',
+			away: '雲林美津濃',
+			home_sets_won: null,
+			away_sets_won: null,
+			home_win_prob: 0.62
+		};
+		const content = todayVersions([upcomingMatch], LINKS, SITE_ROOT, '2026-11-21').men;
+		expect(content).not.toBeNull();
+		const registration = fakeRegistration();
+		await showPush(registration, dataOf(sent(content!)));
+		expect(registration.shown).toEqual([
+			{
+				title: content!.title,
+				options: { body: content!.body, data: { navigate: content!.navigate } }
+			}
+		]);
+		expect(registration.shown[0].title).not.toBe('VStat 企排');
+		expect(content!.navigate.startsWith('https://vstat.tw/')).toBe(true);
+		expect(content!.navigate).toContain('#d-');
+	});
+
+	const valid: Content = { title: '今日賽事', body: '14:00 台電 vs 屏東台電', navigate: NAVIGATE };
 	const generic = { title: 'VStat 企排', options: { body: '有新消息，點開查看', data: { navigate: SCOPE } } };
+	const withoutNotification = sent(valid);
+	delete withoutNotification.notification;
 
 	it.each<[string, unknown]>([
 		['不是物件', '男子組賽果'],
 		['null', null],
-		['沒有 notification', { web_push: 8030 }],
-		['notification 不是物件', { web_push: 8030, notification: '男子組賽果' }],
+		['沒有 notification', withoutNotification],
+		['notification 不是物件', { ...sent(valid), notification: '男子組賽果' }],
 		['少了 title', { notification: { ...valid, title: undefined } }],
 		['title 是空字串', { notification: { ...valid, title: '' } }],
 		['title 不是字串', { notification: { ...valid, title: 3 } }],
@@ -79,7 +123,7 @@ describe('showPush', () => {
 
 	it('通知不帶 tag，同一天的兩則不會互相取代', async () => {
 		const registration = fakeRegistration();
-		await showPush(registration, dataOf({ web_push: 8030, notification: valid }));
+		await showPush(registration, dataOf(sent(valid)));
 		expect(registration.shown[0].options).not.toHaveProperty('tag');
 	});
 });
