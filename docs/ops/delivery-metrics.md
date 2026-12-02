@@ -56,9 +56,10 @@ _Avoid_: MTTR、修復時間
 
 ```bash
 python -m src.utils.delivery_metrics report
+python -m src.utils.delivery_metrics report --since 2026-11 --until 2026-12
 ```
 
-- **查詢範圍**：固定印出 `2026-10` 到當月（依台北時間 UTC+8 切月），中間沒有交付的月份照列。
+- **查詢範圍**：預設印出 `2026-10` 到當月（依台北時間 UTC+8 切月），中間沒有交付的月份照列；可用 `--since`、`--until` 指定起訖月份（`YYYY-MM`，台北時間，不能早於 `2026-10`、不能晚於當月，`--since` 不能晚於 `--until`，不合就印錯誤訊息到 stderr 並以非 0 退出、不呼叫 `gh`）。範圍外的交付不撈詳細資料，但「是不是交付」與「失敗交付」仍看全部 PR，所以範圍內月份的數字與不給參數時相同；「恢復時間」與「標記異常」清單只列合併時間在範圍內的救火 PR。
 - **資料來源**：只呼叫 GitHub REST API（`gh api`），明確指定公開 repo `oldyi317/TVL-Analysis`；不使用 GraphQL 或 `--jq`。
 - **失敗處理**：`gh` 執行失敗、回傳非 JSON 或欄位缺失時，錯誤訊息會印到 stderr 並以非 0 退出，stdout 不會印出殘缺表格。
 - **目前涵蓋範圍**：月報涵蓋全部五項交付指標、每日更新參考與 PR 大小；表格之後依序列出「恢復時間」逐筆清單與「標記異常」清單。

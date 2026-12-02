@@ -103,6 +103,31 @@ def _month_range(start: tuple[int, int], end: tuple[int, int]) -> list[tuple[int
     return months
 
 
+def _format_month(month: tuple[int, int]) -> str:
+    return f"{month[0]:04d}-{month[1]:02d}"
+
+
+def _month_arg(flag: str, raw: str, current_month: tuple[int, int]) -> tuple[int, int]:
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", raw):
+        raise ValueError(f"{flag} 格式不對，要 YYYY-MM：{raw}")
+    month = (int(raw[:4]), int(raw[5:]))
+    if month < START_MONTH:
+        raise ValueError(f"{flag} 最早只能 {_format_month(START_MONTH)}：{raw}")
+    if month > current_month:
+        raise ValueError(f"{flag} 最晚只能到當月（{_format_month(current_month)}）：{raw}")
+    return month
+
+
+def _month_bounds(
+    since: str | None, until: str | None, current_month: tuple[int, int]
+) -> tuple[tuple[int, int], tuple[int, int]]:
+    start = START_MONTH if since is None else _month_arg("--since", since, current_month)
+    end = current_month if until is None else _month_arg("--until", until, current_month)
+    if start > end:
+        raise ValueError(f"--since（{_format_month(start)}）不能晚於 --until（{_format_month(end)}）")
+    return start, end
+
+
 def _format_median(values: list[float]) -> str:
     if not values:
         return "—"
@@ -167,8 +192,8 @@ def _process_incident(
     return valid_fixes, RecoveryRecord(merged_at, pr["number"], valid_fixes, hours), anomalies
 
 
-def _collect_report(now_taipei: datetime) -> ReportData:
-    months = _month_range(START_MONTH, (now_taipei.year, now_taipei.month))
+def _collect_report(start: tuple[int, int], end: tuple[int, int]) -> ReportData:
+    months = _month_range(start, end)
     month_set = set(months)
     deliveries: dict[tuple[int, int], int] = defaultdict(int)
     daily_updates: dict[tuple[int, int], int] = defaultdict(int)
@@ -188,6 +213,11 @@ def _collect_report(now_taipei: datetime) -> ReportData:
     for pr in all_deliveries:
         merged_at = datetime.fromisoformat(pr["merged_at"]).astimezone(TAIPEI)
         month = (merged_at.year, merged_at.month)
+        incident = _is_incident(pr)
+        recovery, pr_anomalies = None, []
+        if incident:
+            valid_fixes, recovery, pr_anomalies = _process_incident(pr, merged_at, delivery_numbers)
+            failed_numbers.update(valid_fixes)
         if month not in month_set:
             continue
         deliveries[month] += 1
@@ -196,15 +226,12 @@ def _collect_report(now_taipei: datetime) -> ReportData:
         lead_hours[month].append(_lead_hours(pr["number"], pr["merged_at"]))
         if merged_at >= STABILITY_SINCE:
             stability_deliveries[month].append(pr["number"])
-        if _is_incident(pr):
-            valid_fixes, recovery, pr_anomalies = _process_incident(pr, merged_at, delivery_numbers)
-            failed_numbers.update(valid_fixes)
-            anomalies.extend(pr_anomalies)
-            if merged_at >= STABILITY_SINCE:
-                rework[month] += 1
-                if recovery is not None:
-                    recovery_hours[month].append(recovery.hours)
-                    recoveries.append(recovery)
+        anomalies.extend(pr_anomalies)
+        if incident and merged_at >= STABILITY_SINCE:
+            rework[month] += 1
+            if recovery is not None:
+                recovery_hours[month].append(recovery.hours)
+                recoveries.append(recovery)
 
     for commit in _gh_api_paginated(f"repos/{REPO}/commits?sha=main&since={DAILY_UPDATE_SINCE}"):
         if (commit["author"] or {}).get("login") != DAILY_UPDATE_BOT:
@@ -215,7 +242,7 @@ def _collect_report(now_taipei: datetime) -> ReportData:
 
     rows = [
         (
-            f"{year:04d}-{month:02d}",
+            _format_month((year, month)),
             str(deliveries[(year, month)]),
             str(daily_updates[(year, month)]),
             f"{statistics.median(lead_hours[(year, month)]):.1f}" if lead_hours[(year, month)] else "—",
@@ -347,10 +374,15 @@ def _check(event_path) -> int:
     return 0
 
 
-def _report(now: datetime | None) -> int:
+def _report(now: datetime | None, since: str | None, until: str | None) -> int:
     now_taipei = (now or datetime.now(TAIPEI)).astimezone(TAIPEI)
     try:
-        output = _format_report(_collect_report(now_taipei))
+        start, end = _month_bounds(since, until, (now_taipei.year, now_taipei.month))
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
+    try:
+        output = _format_report(_collect_report(start, end))
     except GhError as e:
         print(e, file=sys.stderr)
         return 1
@@ -366,11 +398,16 @@ def main(argv=None, now=None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="檢查救火 PR 的標記（讀 GitHub 傳給 workflow 的 PR 事件 JSON）")
     check.add_argument("event_path")
-    commands.add_parser("report", help="按月印出交付指標（2026-10 到當月，台北時間切月）")
+    report = commands.add_parser(
+        "report",
+        help="按月印出交付指標（預設 2026-10 到當月，可用 --since／--until 指定，台北時間切月）",
+    )
+    report.add_argument("--since", help="起始月份（YYYY-MM，預設 2026-10）")
+    report.add_argument("--until", help="結束月份（YYYY-MM，預設當月）")
     args = parser.parse_args(argv)
     if args.command == "check":
         return _check(args.event_path)
-    return _report(now)
+    return _report(now, args.since, args.until)
 
 
 if __name__ == "__main__":

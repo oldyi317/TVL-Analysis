@@ -20,7 +20,7 @@ bash scripts/e2e.sh [--repeat N | --profile] [spec…]  # 在自己挑的空 por
 bash scripts/verify-sw-removal.sh                # 自我移除版的檢查（建置兩次再用瀏覽器實測，不在 verify.sh 裡）；改了 service worker 的註冊、換版或 cache 之後跑
 bash scripts/ci-timings.sh [N]                   # 最近 N 次成功 CI 的 web job、e2e 步驟與測試本身耗時及範圍；比較 CI 前後先看範圍
 bash scripts/trigger-check.sh [日期]              # 那一天每日更新在各預定時間點有沒有被比分服務準時啟動、晚幾秒；驗收或該有的 run 沒出現時跑
-python -m src.utils.delivery_metrics report        # 交付指標月報（2026-10 到當月，台北時間切月，約 5 分鐘）；怎麼讀見 docs/ops/delivery-metrics.md
+python -m src.utils.delivery_metrics report [--since YYYY-MM] [--until YYYY-MM]  # 交付指標月報（2026-10 到當月，可指定起訖月份，台北時間切月，約 5 分鐘）；怎麼讀見 docs/ops/delivery-metrics.md
 python tests/test_vocabulary.py <檔…>              # 對任意檔查避免詞（含 Worker 這類英文專名）；文案、spec、票的草稿交給使用者或發出去之前先跑，單獨一個呼叫、讀完結果再發
 bash scripts/publish-tickets.sh <目錄>            # 開 spec 與子票、掛 sub-issue 與阻擋邊（目錄格式見腳本開頭；DRY_RUN=1 可演練）
 ```
