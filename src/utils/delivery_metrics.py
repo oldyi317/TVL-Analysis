@@ -1,4 +1,4 @@
-"""交付指標（ADR 0018、docs/ops/delivery-metrics.md）：check 檢查救火 PR 的標記，供 .github/workflows/incident-marks.yml 執行；report 從 GitHub REST API 按月印出交付頻率、每日更新、前置時間與 PR 大小。"""
+"""交付指標（ADR 0018、docs/ops/delivery-metrics.md）：check 檢查救火 PR 的標記，供 .github/workflows/incident-marks.yml 執行；report 從 GitHub REST API 按月印出交付指標、每日更新、PR 大小、恢復時間逐筆與標記異常。"""
 import argparse
 import json
 import re
@@ -21,6 +21,8 @@ DETECTED_FORMAT = "`Detected: YYYY-MM-DD HH:MM`（台北時間，恰好一行）
 REPO = "oldyi317/TVL-Analysis"
 START_MONTH = (2026, 10)
 DAILY_UPDATE_SINCE = "2026-09-30T16:00:00Z"  # 台北時間 2026-10-01 00:00:00
+STABILITY_SINCE = datetime(2026, 12, 2, tzinfo=TAIPEI)
+STABILITY_MONTH = (STABILITY_SINCE.year, STABILITY_SINCE.month)
 DAILY_UPDATE_BOT = "github-actions[bot]"
 PER_PAGE = 100
 
@@ -32,7 +34,29 @@ HEADERS = (
     "前置時間件數",
     "PR 大小中位數",
     "PR 大小最大值",
+    "變更失敗率",
+    "重工率",
+    "恢復時間中位數（小時）",
 )
+
+
+class RecoveryRecord(NamedTuple):
+    merged_at: datetime
+    pr_number: int
+    fixes_deploy: list[int]
+    hours: float
+
+
+class MarkAnomaly(NamedTuple):
+    merged_at: datetime
+    pr_number: int
+    reason: str
+
+
+class ReportData(NamedTuple):
+    rows: list[tuple[str, ...]]
+    recoveries: list[RecoveryRecord]
+    anomalies: list[MarkAnomaly]
 
 
 class GhError(RuntimeError):
@@ -91,32 +115,105 @@ def _lead_hours(number: int, merged_at: str) -> float:
     return (datetime.fromisoformat(merged_at) - earliest).total_seconds() / 3600
 
 
-def _collect_report(now_taipei: datetime) -> list[tuple[str, ...]]:
+def _is_incident(pr: dict) -> bool:
+    return INCIDENT_LABEL in {label["name"] for label in pr["labels"]}
+
+
+def _format_rate(numerator: int, denominator: int) -> str:
+    if denominator == 0:
+        return "—"
+    return f"{numerator / denominator:.0%}（{numerator}/{denominator}）"
+
+
+def _stability_cells(
+    month: tuple[int, int], failed: int, rework: int, total: int, hours: list[float]
+) -> tuple[str, str, str]:
+    if month < STABILITY_MONTH:
+        return ("沒有資料", "沒有資料", "沒有資料")
+    return (
+        _format_rate(failed, total),
+        _format_rate(rework, total),
+        f"{statistics.median(hours):.1f}" if hours else "—",
+    )
+
+
+def _process_incident(
+    pr: dict, merged_at: datetime, delivery_numbers: set[int]
+) -> tuple[list[int], RecoveryRecord | None, list[MarkAnomaly]]:
+    try:
+        marks = parse_incident_marks(pr["body"])
+    except IncidentMarkError as e:
+        return [], None, [MarkAnomaly(merged_at, pr["number"], "；".join(e.problems))]
+
+    valid_fixes: list[int] = []
+    anomalies: list[MarkAnomaly] = []
+    for target in marks.fixes_deploy:
+        if target in delivery_numbers:
+            valid_fixes.append(target)
+        else:
+            anomalies.append(MarkAnomaly(merged_at, pr["number"], f"#{target} 不是合併進 main 的 PR"))
+
+    if marks.detected > merged_at:
+        anomalies.append(
+            MarkAnomaly(
+                merged_at,
+                pr["number"],
+                f"Detected（{marks.detected:%Y-%m-%d %H:%M}）晚於合併時間（{merged_at:%Y-%m-%d %H:%M}）",
+            )
+        )
+        return valid_fixes, None, anomalies
+
+    hours = (merged_at - marks.detected).total_seconds() / 3600
+    return valid_fixes, RecoveryRecord(merged_at, pr["number"], valid_fixes, hours), anomalies
+
+
+def _collect_report(now_taipei: datetime) -> ReportData:
     months = _month_range(START_MONTH, (now_taipei.year, now_taipei.month))
+    month_set = set(months)
     deliveries: dict[tuple[int, int], int] = defaultdict(int)
     daily_updates: dict[tuple[int, int], int] = defaultdict(int)
     lead_hours: dict[tuple[int, int], list[float]] = defaultdict(list)
     sizes: dict[tuple[int, int], list[int]] = defaultdict(list)
+    stability_deliveries: dict[tuple[int, int], list[int]] = defaultdict(list)
+    rework: dict[tuple[int, int], int] = defaultdict(int)
+    recovery_hours: dict[tuple[int, int], list[float]] = defaultdict(list)
+    failed_numbers: set[int] = set()
+    recoveries: list[RecoveryRecord] = []
+    anomalies: list[MarkAnomaly] = []
 
-    for pr in _gh_api_paginated(f"repos/{REPO}/pulls?state=closed&base=main"):
-        if not pr["merged_at"] or pr["base"]["ref"] != "main":
-            continue
-        month = _taipei_month(pr["merged_at"])
-        if month not in months:
+    pulls = _gh_api_paginated(f"repos/{REPO}/pulls?state=closed&base=main")
+    all_deliveries = [pr for pr in pulls if pr["merged_at"] and pr["base"]["ref"] == "main"]
+    delivery_numbers = {pr["number"] for pr in all_deliveries}
+
+    for pr in all_deliveries:
+        merged_at = datetime.fromisoformat(pr["merged_at"]).astimezone(TAIPEI)
+        month = (merged_at.year, merged_at.month)
+        if month not in month_set:
             continue
         deliveries[month] += 1
         detail = _gh_api(f"repos/{REPO}/pulls/{pr['number']}")
         sizes[month].append(detail["additions"] + detail["deletions"])
         lead_hours[month].append(_lead_hours(pr["number"], pr["merged_at"]))
+        if merged_at >= STABILITY_SINCE:
+            stability_deliveries[month].append(pr["number"])
+        if _is_incident(pr):
+            valid_fixes, recovery, pr_anomalies = _process_incident(pr, merged_at, delivery_numbers)
+            failed_numbers.update(valid_fixes)
+            anomalies.extend(pr_anomalies)
+            if merged_at >= STABILITY_SINCE:
+                rework[month] += 1
+                if recovery is not None:
+                    recovery_hours[month].append(recovery.hours)
+                    recoveries.append(recovery)
 
     for commit in _gh_api_paginated(f"repos/{REPO}/commits?sha=main&since={DAILY_UPDATE_SINCE}"):
         if (commit["author"] or {}).get("login") != DAILY_UPDATE_BOT:
             continue
         month = _taipei_month(commit["commit"]["committer"]["date"])
-        if month in months:
+        if month in month_set:
             daily_updates[month] += 1
 
-    return [
+    rows = [
         (
             f"{year:04d}-{month:02d}",
             str(deliveries[(year, month)]),
@@ -125,9 +222,19 @@ def _collect_report(now_taipei: datetime) -> list[tuple[str, ...]]:
             str(len(lead_hours[(year, month)]) or "—"),
             _format_median(sizes[(year, month)]),
             str(max(sizes[(year, month)], default="—")),
+            *_stability_cells(
+                (year, month),
+                sum(1 for number in stability_deliveries[(year, month)] if number in failed_numbers),
+                rework[(year, month)],
+                len(stability_deliveries[(year, month)]),
+                recovery_hours[(year, month)],
+            ),
         )
         for year, month in months
     ]
+    recoveries.sort(key=lambda r: (r.merged_at, r.pr_number))
+    anomalies.sort(key=lambda a: (a.merged_at, a.pr_number))
+    return ReportData(rows, recoveries, anomalies)
 
 
 def _display_width(text: str) -> int:
@@ -147,6 +254,25 @@ def _format_table(rows: list[tuple[str, ...]]) -> str:
         cells = [_pad(row[i], widths[i], align_right=(i > 0)) for i in range(len(HEADERS))]
         lines.append("  ".join(cells))
     return "\n".join(lines)
+
+
+def _format_recovery_line(record: RecoveryRecord) -> str:
+    fixes = "、".join(f"#{n}" for n in record.fixes_deploy) if record.fixes_deploy else "—"
+    return f"#{record.pr_number}（失敗交付 {fixes}）：{record.hours:.1f} 小時"
+
+
+def _format_report(report: ReportData) -> str:
+    recovery_lines = [_format_recovery_line(r) for r in report.recoveries] or ["（無）"]
+    anomaly_lines = [f"#{a.pr_number}：{a.reason}" for a in report.anomalies] or ["（無）"]
+    return "\n".join([
+        _format_table(report.rows),
+        "",
+        "恢復時間",
+        *recovery_lines,
+        "",
+        "標記異常",
+        *anomaly_lines,
+    ])
 
 
 class IncidentMarks(NamedTuple):
@@ -206,7 +332,7 @@ def parse_incident_marks(body: str | None) -> IncidentMarks:
 def _check(event_path) -> int:
     with open(event_path, encoding="utf-8") as f:
         pr = json.load(f)["pull_request"]
-    if INCIDENT_LABEL not in {label["name"] for label in pr["labels"]}:
+    if not _is_incident(pr):
         print(f"沒掛 `{INCIDENT_LABEL}` label，不檢查")
         return 0
     try:
@@ -224,14 +350,14 @@ def _check(event_path) -> int:
 def _report(now: datetime | None) -> int:
     now_taipei = (now or datetime.now(TAIPEI)).astimezone(TAIPEI)
     try:
-        table = _format_table(_collect_report(now_taipei))
+        output = _format_report(_collect_report(now_taipei))
     except GhError as e:
         print(e, file=sys.stderr)
         return 1
     except (KeyError, TypeError, ValueError) as e:
         print(f"GitHub 回傳的資料形狀不符預期：{e!r}", file=sys.stderr)
         return 1
-    print(table)
+    print(output)
     return 0
 
 

@@ -67,7 +67,7 @@ def _read_gh_calls(log_path):
 
 
 def _parse_table(stdout):
-    lines = [line.strip() for line in stdout.splitlines() if line.strip()]
+    lines = [line.strip() for line in stdout.strip().split("\n\n")[0].splitlines()]
     assert len(lines) >= 2
     headers = lines[0].split()
     assert headers == [
@@ -80,16 +80,46 @@ def _parse_table(stdout):
         "大小中位數",
         "PR",
         "大小最大值",
+        "變更失敗率",
+        "重工率",
+        "恢復時間中位數（小時）",
     ]
     rows = {}
     for line in lines[1:]:
         parts = line.split()
+        assert len(parts) == 10
         rows[parts[0]] = parts
     return rows
 
 
-def _pr_item(number, merged_at, base_ref="main"):
-    return {"number": number, "merged_at": merged_at, "base": {"ref": base_ref}}
+def _parse_sections(stdout):
+    blocks = [block.splitlines() for block in stdout.strip().split("\n\n")]
+    return {block[0].strip(): [line.strip() for line in block[1:]] for block in blocks[1:]}
+
+
+def _pr_item(number, merged_at, base_ref="main", labels=None, body=None):
+    return {
+        "number": number,
+        "merged_at": merged_at,
+        "base": {"ref": base_ref},
+        "labels": [] if labels is None else labels,
+        "body": body,
+    }
+
+
+def _build_routes(prs):
+    routes = {
+        f"{PULLS_URL}&per_page=100&page=1": {"body": prs},
+        f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
+    }
+    for pr in prs:
+        if pr["merged_at"] and pr["base"]["ref"] == "main":
+            n = pr["number"]
+            routes[f"repos/{REPO}/pulls/{n}"] = {"body": {"additions": 10, "deletions": 5}}
+            routes[f"repos/{REPO}/pulls/{n}/commits?per_page=100&page=1"] = {
+                "body": [_commit_item(pr["merged_at"])]
+            }
+    return routes
 
 
 def _commit_item(author_date):
@@ -174,9 +204,9 @@ def test_report_分頁_台北跨月_排除非main與未合併_每日更新分欄
 
     rows = _parse_table(captured.out)
     assert list(rows) == ["2026-10", "2026-11", "2026-12"]
-    assert rows["2026-10"] == ["2026-10", "2", "1", "3.0", "2", "27.5", "40"]
-    assert rows["2026-11"] == ["2026-11", "2", "1", "4.0", "2", "35", "60"]
-    assert rows["2026-12"] == ["2026-12", "0", "1", "—", "—", "—", "—"]
+    assert rows["2026-10"] == ["2026-10", "2", "1", "3.0", "2", "27.5", "40", "沒有資料", "沒有資料", "沒有資料"]
+    assert rows["2026-11"] == ["2026-11", "2", "1", "4.0", "2", "35", "60", "沒有資料", "沒有資料", "沒有資料"]
+    assert rows["2026-12"] == ["2026-12", "0", "1", "—", "—", "—", "—", "—", "—", "—"]
 
     calls = _read_gh_calls(log_path)
     _assert_rest_only_calls(calls)
@@ -211,7 +241,7 @@ def test_report_沒有交付的中間月份照列且印破折號(tmp_path, monke
     assert rc == 0, captured.err
     rows = _parse_table(captured.out)
     assert list(rows) == ["2026-10", "2026-11", "2026-12"]
-    assert rows["2026-11"] == ["2026-11", "0", "0", "—", "—", "—", "—"]
+    assert rows["2026-11"] == ["2026-11", "0", "0", "—", "—", "—", "—", "沒有資料", "沒有資料", "沒有資料"]
     _assert_rest_only_calls(_read_gh_calls(log_path))
 
 
@@ -236,7 +266,7 @@ def test_report_pr_commits_多頁分頁取最早_author_date(tmp_path, monkeypat
 
     assert rc == 0, captured.err
     rows = _parse_table(captured.out)
-    assert rows["2026-10"] == ["2026-10", "1", "0", "6.0", "1", "24", "24"]
+    assert rows["2026-10"] == ["2026-10", "1", "0", "6.0", "1", "24", "24", "沒有資料", "沒有資料", "沒有資料"]
 
 
 def test_report_PR_大小中位數是半數時印一位小數_大數也不四捨五入(tmp_path, monkeypatch, capsys):
@@ -256,7 +286,9 @@ def test_report_PR_大小中位數是半數時印一位小數_大數也不四捨
     captured = capsys.readouterr()
 
     assert rc == 0, captured.err
-    assert _parse_table(captured.out)["2026-10"] == ["2026-10", "2", "0", "1.5", "2", "100001.5", "100002"]
+    assert _parse_table(captured.out)["2026-10"] == [
+        "2026-10", "2", "0", "1.5", "2", "100001.5", "100002", "沒有資料", "沒有資料", "沒有資料",
+    ]
 
 
 def test_report_now_傳入_utc_跨台北月底時納入下個月(tmp_path, monkeypatch, capsys):
@@ -319,3 +351,186 @@ def test_report_gh_回傳非_json_不印表格(tmp_path, monkeypatch, capsys, ba
     assert rc != 0
     assert captured.out == ""
     assert "不是 JSON" in captured.err
+
+
+def test_report_穩定度切線_2026_11以前沒有資料_12_02起計分母(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-01T15:59:00Z"),
+        _pr_item(302, "2026-12-01T16:00:00Z"),
+        _pr_item(
+            303,
+            "2026-12-03T02:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #302\nDetected: 2026-12-03 08:30",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert rows["2026-10"][-3:] == ["沒有資料", "沒有資料", "沒有資料"]
+    assert rows["2026-11"][-3:] == ["沒有資料", "沒有資料", "沒有資料"]
+    assert rows["2026-12"][1] == "3"
+    assert rows["2026-12"][-3:] == ["50%（1/2）", "50%（1/2）", "1.5"]
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == ["#303（失敗交付 #302）：1.5 小時"]
+    assert sections["標記異常"] == ["（無）"]
+    _assert_rest_only_calls(_read_gh_calls(log_path))
+
+
+def test_report_失敗交付算在它自己的月份_跨月救火算在救火合併月(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-05T04:00:00Z"),
+        _pr_item(302, "2026-12-10T04:00:00Z"),
+        _pr_item(
+            303,
+            "2027-01-02T05:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nDetected: 2027-01-02 10:00",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report"], now=datetime(2027, 1, 10, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert rows["2026-12"][-3:] == ["50%（1/2）", "0%（0/2）", "—"]
+    assert rows["2027-01"][-3:] == ["0%（0/1）", "100%（1/1）", "3.0"]
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == ["#303（失敗交付 #301）：3.0 小時"]
+    assert sections["標記異常"] == ["（無）"]
+    _assert_rest_only_calls(_read_gh_calls(log_path))
+
+
+def test_report_同一交付被兩個救火_PR_指到_失敗一次重工兩次恢復兩筆(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-03T04:00:00Z"),
+        _pr_item(302, "2026-12-04T04:00:00Z"),
+        _pr_item(
+            304,
+            "2026-12-06T06:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nDetected: 2026-12-06 10:00",
+        ),
+        _pr_item(
+            303,
+            "2026-12-05T03:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nDetected: 2026-12-05 10:00",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert rows["2026-12"][-3:] == ["25%（1/4）", "50%（2/4）", "2.5"]
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == [
+        "#303（失敗交付 #301）：1.0 小時",
+        "#304（失敗交付 #301）：4.0 小時",
+    ]
+    assert sections["標記異常"] == ["（無）"]
+    _assert_rest_only_calls(_read_gh_calls(log_path))
+
+
+def test_report_單一救火_PR_多行_Fixes_deploy(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-03T04:00:00Z"),
+        _pr_item(302, "2026-12-04T04:00:00Z"),
+        _pr_item(303, "2026-12-05T04:00:00Z"),
+        _pr_item(
+            304,
+            "2026-12-06T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nFixes-deploy: #302\nDetected: 2026-12-06 10:00",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert rows["2026-12"][-3:] == ["50%（2/4）", "25%（1/4）", "2.0"]
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == ["#304（失敗交付 #301、#302）：2.0 小時"]
+    assert sections["標記異常"] == ["（無）"]
+    _assert_rest_only_calls(_read_gh_calls(log_path))
+
+
+def test_report_三種標記異常各自列出且不算進對應數字(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-03T04:00:00Z"),
+        _pr_item(302, "2026-12-04T04:00:00Z"),
+        _pr_item(303, "2026-12-05T04:00:00Z", base_ref="integration"),
+        _pr_item(307, None),
+        _pr_item(
+            304,
+            "2026-12-06T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="只寫了說明",
+        ),
+        _pr_item(
+            305,
+            "2026-12-07T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nFixes-deploy: #303\nFixes-deploy: #307\nFixes-deploy: #999\nDetected: 2026-12-07 10:00",
+        ),
+        _pr_item(
+            306,
+            "2026-12-08T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #302\nDetected: 2026-12-08 13:00",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert rows["2026-12"][1] == "5"
+    assert rows["2026-12"][-3:] == ["40%（2/5）", "60%（3/5）", "2.0"]
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == ["#305（失敗交付 #301）：2.0 小時"]
+    anomalies = sections["標記異常"]
+    assert len(anomalies) == 5
+    assert anomalies[0].startswith("#304：") and "缺 `Fixes-deploy`" in anomalies[0] and "缺 `Detected`" in anomalies[0]
+    assert anomalies[1] == "#305：#303 不是合併進 main 的 PR"
+    assert anomalies[2] == "#305：#307 不是合併進 main 的 PR"
+    assert anomalies[3] == "#305：#999 不是合併進 main 的 PR"
+    assert anomalies[4] == "#306：Detected（2026-12-08 13:00）晚於合併時間（2026-12-08 12:00）"
+    _assert_rest_only_calls(_read_gh_calls(log_path))
+
+
+def test_report_分母為零印破折號_有交付無救火印零百分比(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-01T15:59:00Z"),
+        _pr_item(302, "2027-01-05T04:00:00Z"),
+        _pr_item(303, "2027-01-06T04:00:00Z"),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report"], now=datetime(2027, 1, 10, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert rows["2026-12"][1] == "1"
+    assert rows["2026-12"][-3:] == ["—", "—", "—"]
+    assert rows["2027-01"][1] == "2"
+    assert rows["2027-01"][-3:] == ["0%（0/2）", "0%（0/2）", "—"]
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == ["（無）"]
+    assert sections["標記異常"] == ["（無）"]
+    _assert_rest_only_calls(_read_gh_calls(log_path))
