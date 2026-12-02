@@ -31,7 +31,6 @@
 	--warn: #b45309;
 	--warn-tint: #fff3c4;
 	--warn-ink: #7a5a00;
-	--live: #f0555a;
 	--shadow-card: 0 6px 20px rgba(38, 43, 74, 0.07), 0 1px 2px rgba(38, 43, 74, 0.05);
 	--shadow-pop: 0 12px 32px rgba(38, 43, 74, 0.14);
 	--card-edge: transparent;
@@ -45,7 +44,6 @@
 	/* 數字專用階梯 */
 	--num-md: 1.5rem;
 	--num-lg: 2.25rem;
-	--num-xl: 3.25rem;
 	--weight-num: 800;
 
 	/* 間距：4px 基準 */
@@ -111,7 +109,6 @@
 		--warn: #fbbf24;
 		--warn-tint: #3a2a0a;
 		--warn-ink: #fde68a;
-		--live: #f77177;
 		--shadow-card: none;
 		--shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
 		--card-edge: var(--line);
@@ -313,11 +310,6 @@ button.chip {
 .tag-pending {
 	background: var(--accent-tint);
 	color: var(--accent);
-}
-
-.tag-live {
-	background: var(--live);
-	color: #ffffff;
 }
 
 .tag-stage {
