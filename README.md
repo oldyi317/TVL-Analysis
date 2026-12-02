@@ -85,6 +85,7 @@ TVL-Analysis/
 │       ├── domain_expiry.py       # 查 vstat.tw 的網域到期日（每週檢查用）
 │       └── logger.py              # 日誌設定
 ├── web/                           # SvelteKit 靜態站（含 schema/ JSON Schema 與 ECharts 圖表元件）
+│   └── DESIGN.md                  # 網站視覺與設計規範
 ├── sql/
 │   ├── schema.sql                 # SQLite Schema 唯一來源（冪等 CREATE TABLE IF NOT EXISTS）
 │   └── team_seed.sql              # 球隊身分、隊名別名、當季隊名與隊色種子資料
@@ -108,8 +109,7 @@ TVL-Analysis/
 │   ├── adr/                       # 架構決策紀錄（ADR）
 │   ├── ops/season-switch.md       # 換季操作檢查表
 │   ├── ops/daily-crawl.md         # daily-crawl 維運：雲端 runner、比分服務的部署與 token、失敗排查、備援期筆電 runner
-│   ├── ops/service-worker.md      # service worker 維運：換版機制、自我移除版的部署、退回與演練
-│   └── design-system.md           # 網站視覺與設計規範
+│   └── ops/service-worker.md      # service worker 維運：換版機制、自我移除版的部署、退回與演練
 ├── CONTEXT.md                     # 領域詞彙表（組別、賽季、週登錄、主要位置等命名規範）
 ├── AGENTS.md                      # AI Agent 開發流程與地雷清單
 ├── CODING_STANDARDS.md            # 寫碼規範（審查時逐條對）
