@@ -534,3 +534,200 @@ def test_report_分母為零印破折號_有交付無救火印零百分比(tmp_p
     assert sections["恢復時間"] == ["（無）"]
     assert sections["標記異常"] == ["（無）"]
     _assert_rest_only_calls(_read_gh_calls(log_path))
+
+
+def test_report_指定_since_與_until_只列該範圍且不撈範圍外PR詳細(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(101, "2026-10-21T10:00:00Z"),
+        _pr_item(102, "2026-11-10T10:00:00Z"),
+        _pr_item(103, "2026-12-05T10:00:00Z"),
+        _pr_item(104, "2027-01-05T10:00:00Z"),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(
+        ["report", "--since", "2026-11", "--until", "2026-12"],
+        now=datetime(2027, 1, 15, 12, 0, tzinfo=TAIPEI),
+    )
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    rows = _parse_table(captured.out)
+    assert list(rows) == ["2026-11", "2026-12"]
+    assert "2026-10" not in rows
+
+    calls = _read_gh_calls(log_path)
+    _assert_rest_only_calls(calls)
+    endpoints = [args[1] for args in calls]
+    for out_of_range in (101, 104):
+        assert f"repos/{REPO}/pulls/{out_of_range}" not in endpoints
+        assert all(
+            not ep.startswith(f"repos/{REPO}/pulls/{out_of_range}/commits")
+            for ep in endpoints
+        )
+    for in_range in (102, 103):
+        assert f"repos/{REPO}/pulls/{in_range}" in endpoints
+        assert any(
+            ep.startswith(f"repos/{REPO}/pulls/{in_range}/commits?")
+            for ep in endpoints
+        )
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "expected_months"),
+    [
+        (["--since", "2026-11"], ["2026-11", "2026-12", "2027-01"]),
+        (["--until", "2026-11"], ["2026-10", "2026-11"]),
+    ],
+    ids=["只給since", "只給until"],
+)
+def test_report_只給單邊參數時另一端用預設值(
+    tmp_path, monkeypatch, capsys, extra_args, expected_months
+):
+    prs = [
+        _pr_item(101, "2026-10-21T10:00:00Z"),
+        _pr_item(102, "2026-11-10T10:00:00Z"),
+        _pr_item(103, "2026-12-05T10:00:00Z"),
+        _pr_item(104, "2027-01-05T10:00:00Z"),
+    ]
+    _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(["report", *extra_args], now=datetime(2027, 1, 15, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    assert list(_parse_table(captured.out)) == expected_months
+
+
+@pytest.mark.parametrize(
+    ("extra_args", "expected_err_parts"),
+    [
+        (["--since", "2026-1"], ["--since 格式不對", "YYYY-MM", "2026-1"]),
+        (["--since", "2026-13"], ["--since 格式不對", "YYYY-MM", "2026-13"]),
+        (["--until", "abc"], ["--until 格式不對", "YYYY-MM", "abc"]),
+        (["--since", "2026-09"], ["2026-10", "2026-09"]),
+        (["--until", "2027-01"], ["當月", "2026-12", "2027-01"]),
+        (["--since", "2026-12", "--until", "2026-11"], ["2026-12", "2026-11"]),
+    ],
+    ids=["格式缺補零", "月份超過12", "非數字格式", "早於2026-10", "晚於當月", "since晚於until"],
+)
+def test_report_無效月份參數以非零退出且不呼叫_gh(
+    tmp_path, monkeypatch, capsys, extra_args, expected_err_parts
+):
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, {})
+
+    rc = main(["report", *extra_args], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc != 0
+    assert captured.out == ""
+    for part in expected_err_parts:
+        assert part in captured.err
+    assert _read_gh_calls(log_path) == []
+
+
+def test_report_範圍內救火PR指到範圍外交付不算標記異常(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(101, "2026-10-21T10:00:00Z"),
+        _pr_item(301, "2026-12-03T04:00:00Z"),
+        _pr_item(
+            302,
+            "2026-12-06T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #101\nDetected: 2026-12-06 10:00",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(
+        ["report", "--since", "2026-12", "--until", "2026-12"],
+        now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI),
+    )
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    sections = _parse_sections(captured.out)
+    assert sections["標記異常"] == ["（無）"]
+    assert sections["恢復時間"] == ["#302（失敗交付 #101）：2.0 小時"]
+    endpoints = [args[1] for args in _read_gh_calls(log_path)]
+    assert f"repos/{REPO}/pulls/101" not in endpoints
+
+
+def test_report_範圍外救火PR指到範圍內交付仍計入變更失敗率(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(301, "2026-12-05T04:00:00Z"),
+        _pr_item(
+            302,
+            "2027-01-05T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nDetected: 2027-01-05 10:00",
+        ),
+    ]
+    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    now = datetime(2027, 1, 15, 12, 0, tzinfo=TAIPEI)
+
+    rc_full = main(["report"], now=now)
+    full_out = capsys.readouterr()
+    assert rc_full == 0, full_out.err
+    full_dec = _parse_table(full_out.out)["2026-12"]
+
+    log_path.write_text("", encoding="utf-8")
+    rc_filtered = main(["report", "--until", "2026-12"], now=now)
+    filtered_out = capsys.readouterr()
+    assert rc_filtered == 0, filtered_out.err
+    filtered_rows = _parse_table(filtered_out.out)
+
+    assert filtered_rows["2026-12"] == full_dec
+    assert filtered_rows["2026-12"][7] == "100%（1/1）"
+    endpoints = [args[1] for args in _read_gh_calls(log_path)]
+    assert f"repos/{REPO}/pulls/302" not in endpoints
+
+
+def test_report_恢復時間與標記異常只列範圍內的救火PR(tmp_path, monkeypatch, capsys):
+    prs = [
+        _pr_item(
+            203,
+            "2026-11-20T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="標記缺失",
+        ),
+        _pr_item(301, "2026-12-03T04:00:00Z"),
+        _pr_item(
+            302,
+            "2026-12-06T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #301\nDetected: 2026-12-06 10:00",
+        ),
+        _pr_item(
+            303,
+            "2026-12-07T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="標記缺失",
+        ),
+        _pr_item(401, "2027-01-03T04:00:00Z"),
+        _pr_item(
+            402,
+            "2027-01-06T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="Fixes-deploy: #401\nDetected: 2027-01-06 10:00",
+        ),
+        _pr_item(
+            403,
+            "2027-01-07T04:00:00Z",
+            labels=[{"name": "incident"}],
+            body="標記缺失",
+        ),
+    ]
+    _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+
+    rc = main(
+        ["report", "--since", "2026-12", "--until", "2026-12"],
+        now=datetime(2027, 1, 15, 12, 0, tzinfo=TAIPEI),
+    )
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    sections = _parse_sections(captured.out)
+    assert sections["恢復時間"] == ["#302（失敗交付 #301）：2.0 小時"]
+    assert len(sections["標記異常"]) == 1
+    assert sections["標記異常"][0].startswith("#303：")
