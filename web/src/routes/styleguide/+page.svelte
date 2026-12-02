@@ -42,8 +42,7 @@
 		['--win', '#12804f', '#3ed48e'],
 		['--loss', '#cc3347', '#f2728a'],
 		['--warn-tint', '#fff3c4', '#3a2a0a'],
-		['--warn-ink', '#7a5a00', '#fde68a'],
-		['--live', '#f0555a', '#f77177']
+		['--warn-ink', '#7a5a00', '#fde68a']
 	] as const;
 	const MODES = [
 		{ label: '淺色', index: 1 },
@@ -58,8 +57,7 @@
 	];
 	const NUM_SCALE = [
 		{ token: '--num-md', px: 24, sample: '25-23' },
-		{ token: '--num-lg', px: 36, sample: '3' },
-		{ token: '--num-xl', px: 52, sample: '512' }
+		{ token: '--num-lg', px: 36, sample: '3' }
 	];
 	const SPACES = [1, 2, 3, 4, 5, 6, 7];
 	const RADII = ['--radius-sm', '--radius-md', '--radius-lg', '--radius-full'];
@@ -78,7 +76,6 @@
 		{ cls: 'tag-win', text: '勝' },
 		{ cls: 'tag-loss', text: '敗' },
 		{ cls: 'tag-pending', text: '未開打' },
-		{ cls: 'tag-live', text: '本週' },
 		{ cls: 'tag-stage', text: '例行賽・第 3 週' }
 	];
 
@@ -98,7 +95,7 @@
 
 	const barTeams = menTeams.slice(0, 4);
 	const barPoints = [92, 88, 85, 80];
-	const barOption = $derived(chartOption({
+	const barOption = chartOption({
 		tooltip: { trigger: 'axis', lines: (i) => [barTeams[i].short_name, `場均得分：${barPoints[i]}`] },
 		xAxis: { type: 'category', data: barTeams.map((t) => t.short_name) },
 		yAxis: { type: 'value' },
@@ -106,13 +103,13 @@
 			{
 				name: '場均得分',
 				type: 'bar',
-				data: barTeams.map((t, i) => {
-					const p = teamPalette(t.color);
-					return { value: barPoints[i], itemStyle: { color: dark ? p.inkDark : p.inkLight } };
-				})
+				data: barTeams.map((t, i) => ({
+					value: barPoints[i],
+					itemStyle: { color: teamPalette(t.color).chart }
+				}))
 			}
 		]
-	}));
+	});
 </script>
 
 <SiteHead title="樣式指南｜VStat 企排" />
