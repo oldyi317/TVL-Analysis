@@ -1,0 +1,4 @@
+Contact: https://github.com/oldyi317/TVL-Analysis/security/advisories/new
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: zh-TW, en
+Canonical: https://vstat.tw/.well-known/security.txt
