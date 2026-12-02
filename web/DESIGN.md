@@ -258,7 +258,7 @@ components:
 
 ## Colors
 
-一組靛藍系中性色加一個靛藍主色，配粉／橘／靛三條資料序列與勝敗警示語意色；淺深兩套各自獨立定義，鍵名相同。
+一組靛藍系中性色加一個靛藍主色，配粉／橘／靛三條資料序列與勝敗警示語意色；淺深兩套各自獨立定義，鍵名相同。雙模式跟隨系統設定（`color-scheme: light dark` 搭配 `@media (prefers-color-scheme: dark)` 覆寫同一組 token），不做手動切換開關；`app.html` 兩種模式各放一個 `<meta name="theme-color">`，對應 `--bg`（`#f3f4f9`／`#12141f`）。
 
 ### Primary
 - **靛藍 Accent**（`accent`，深色 `accent-dark`）：分頁列選中項文字與頂端指示條、「更多」面板與桌面 sidebar 的選中項、桌面 sidebar 右側 3px 指示條、區塊標題右側的小連結、返回連結、比分冒號、PR 值進度條、甜甜圈進度、focus outline。只說「你在哪、可以點哪」。
@@ -274,6 +274,7 @@ components:
 ### Tertiary（語意）
 - **勝**（`win`／`win-tint`）、**敗**（`loss`／`loss-tint`）：戰績表「近五場」的勝敗小標籤（底 tint、字主色）。賽事卡上的「勝」標籤**不用**這組，用警示黃（見 Named Rules）。
 - **警示黃**（`warn`／`warn-tint`／`warn-ink`）：資料備註 DataNote（底 tint、字 ink），以及賽事卡勝方旁的「勝」標籤。
+- **勝敗不只靠顏色辨識**：賽事卡以「勝」標籤與字色對比區分（敗方整欄轉 `text-muted`），戰績表近五場以「勝」「敗」文字搭配底色，拿掉顏色仍看得出誰贏。
 
 ### Neutral
 - **桌面底**（`bg`）：頁面背景；賽事列表的月份 chip 列吸頂時也用它當純色底。
@@ -283,16 +284,18 @@ components:
 - **附註灰**（`text-muted`）：日期、場館、欄名、位置、敗方隊名與數字、未選中的導覽項。
 - **分隔線**（`line`）：表格列線、卡片內的次級分隔、深色模式卡片邊線（`--card-edge`）、隊徽圓標的 1px 內描邊。
 
+中性色刻意以角色命名，不另設 gray-1 到 gray-9 數字階，避免元件各自挑灰導致淺深模式漂移；需要新灰階就新增角色 token 並補進 `tokens.test.ts` 的對比配對。
+
 ### Named Rules
 **The One Job Rule.** 靛藍只出現在「我在哪、可以點什麼」的位置：選中狀態、連結、焦點、進度。它不當裝飾、不當資料色；資料色只從 `series-*` 拿；圖表上顏色代表球隊身分時才改用 `teamPalette().chart`。
 
 **榮耀標籤規則：勝與王用警示黃。** 賽事卡勝方旁的「勝」與排行榜的「得分王、攻擊王、攔網王、發球王」標籤用 `warn-tint`／`warn-ink`；王的稱號只出現在四個稱號榜的第一名列（並列都加）與本季四王卡。戰績表近五場的 W／L 仍用 `win`／`loss` 語意色。兩者不互換。
 
-**The Contrast Gate Rule.** `src/lib/tokens.test.ts` 直接解析 `app.css`，淺深兩套各自檢查：`text`、`text-muted`、`win`、`loss`、`warn`、`focus` 對 `bg` 與 `surface`、`on-accent` 對 `accent`、`warn-ink` 對 `warn-tint` 皆 ≥4.5:1；`line` 對 `surface` ≥1.5:1；每條 `series` 對 `bg` ≥3:1；前四條 `series` 兩兩 OKLab ΔE ≥15（目前圖表最多同時畫四條）；兩套模式必須定義同一組鍵名。`text-muted`、`line`、`series-*`、`win`、`loss` 的值都是為了過這道門而比原始規格更深的，改色先跑 `npm run test:unit`。
+**The Contrast Gate Rule.** `src/lib/tokens.test.ts` 直接解析 `app.css`，淺深兩套各自檢查：`text`、`text-muted`、`win`、`loss`、`warn`、`focus` 對 `bg` 與 `surface`、`on-accent` 對 `accent`、`warn-ink` 對 `warn-tint` 皆 ≥4.5:1；`line` 對 `surface` ≥1.5:1；每條 `series` 對 `bg` ≥3:1；前四條 `series` 兩兩 OKLab ΔE ≥15（目前圖表最多同時畫四條）；兩套模式必須定義同一組鍵名。`text-muted`、`line`、`series-*`、`win`、`loss` 的值都是為了過這道門而比原始規格更深的，改色先跑 `npm run test:unit`。隊色衍生值另由 `src/lib/color.test.ts` 與 `src/lib/teamPalette.test.ts` 對全部球隊驗證（`onFill` 對隊色、`ink` 對淺深兩種表面 ≥4.5:1，`chart` 對淺深兩種表面 ≥3:1）；改任何色值都必須讓這些測試過關。
 
 **The Two Copies Rule.** 色值只准在三處出現：`src/app.css`（唯一來源）、`src/lib/chart/theme.ts`（ECharts 不吃 CSS 變數）、`src/lib/color.ts` 的 `SURFACE`（隊色對比計算）。後兩處由 `tokens.test.ts` 鎖住必須與 `app.css` 相同；其他檔案一律 `var(--token)`。
 
-**The Team Colour Rule.** 隊色由資料庫 `teams.color` 給定、不可改。`teamPalette()` 只衍生五個值：填色、填色上的黑或白字（WCAG 亮度門檻 0.179）、淺色與深色表面上達 4.5:1 的文字色、對淺色與深色表面同時達 3:1 的圖表色（後三者只動明度、不動色相）。圖表上顏色代表球隊時只用圖表色，不用原始隊色。靠隊色區分的地方一定有簡稱文字。
+**The Team Colour Rule.** 隊色由資料庫 `teams.color` 給定、不可改。`teamPalette()` 只衍生五個值：填色、填色上的黑或白字（WCAG 亮度門檻 0.179）、淺色與深色表面上達 4.5:1 的文字色、對淺色與深色表面同時達 3:1 的圖表色（後三者只動明度、不動色相）。`fill` 只當底色，隊色當文字一律用 `ink` 變體（CSS 讀 `--team-ink`，由 `app.css` 隨模式切換），避免淺色隊色直接當字對比不足；圖表上顏色代表球隊時只用圖表色，不用原始隊色。靠隊色區分的地方一定有簡稱文字。
 
 ## Typography
 
@@ -314,11 +317,11 @@ components:
 ### Named Rules
 **The Heavy Number Rule.** 任何「數字就是結論」的地方（比分、勝敗場、積分、PR 值）用 `--weight-num: 800` 加 tabular；敗方或次要的數字改 `text-muted` 而不是減字重。
 
-**The 16px Floor Rule.** 正文與表格內容最小 16px；`--text-sm`（14px）只給日期、場館、欄名、位置這類附註與標籤。
+**The 16px Floor Rule.** 正文與表格內容最小 16px；`--text-sm`（14px）只給日期、場館、欄名、位置這類附註與標籤。例外：隊色圓標無隊徽時退回的圓內簡稱屬裝飾文字（`aria-hidden`，名稱由旁邊文字承載），字級隨尺寸縮放（sm 10px／md 12px／lg 16px／xl 24px），不受 16px 下限約束。
 
 ## Layout
 
-手機優先、單欄。內容欄（`.wrap`，含 `<main>` 與頁尾 `SiteFooter`）內距 16px（加安全區）、底部 48px 加分頁列高度與底部安全區，頁尾與主內容間距 48px；頁面內容由 h1 起頭，區塊 h2 在卡片外，列表卡片用 grid、間距 12px（`.cards`）。間距以 4px 為基準的七階（`--space-1..7`：4／8／12／16／24／32／48px），最常用的是 12px（元素間）、8px（內部）、16px（卡片內距）。
+手機優先、單欄。內容欄（`.wrap`，含 `<main>` 與頁尾 `SiteFooter`）內距 16px（加安全區）、底部 48px 加分頁列高度與底部安全區，頁尾與主內容間距 48px；頁面內容由 h1 起頭，區塊 h2 在卡片外，列表卡片用 grid、間距 12px（`.cards`）。間距以 4px 為基準的七階（`--space-1..7`：4／8／12／16／24／32／48px），最常用的是 12px（元素間）、8px（內部）、16px（卡片內距）。`SiteFooter`（`<footer>`）每頁都有，上方以 1px `--line` 分隔、`--text-muted` 16px、連結帶底線；不收 props、自行 import `site.json`，顯示台北時間到分的資料更新時間（`<time datetime>`）、資料來源、非官方與商標聲明、MIT／GitHub／回報／官網等外部連結（開新分頁帶 `rel="noopener"`）以及「通知」連結。
 
 斷點只有三個：
 - **≥40rem**：球隊列表變兩欄；數據磚內距從 12px 升到 16px、數字從 `--num-md` 升到 `--num-lg`。
@@ -354,13 +357,13 @@ components:
 
 ## Components
 
-**元件慣例：** 新的按鈕或連結樣式先套 `web/src/app.css` 的全域元件 class（`.chip`、`.card`、`.tag`），元件內只寫與它不同的屬性（例如頂部列的賽季鈕套 `chip`，只改配色與字重）；審查時重寫了這些 class 已有樣式就退回。
+**元件慣例：** 元件放在 `web/src/lib/components/`，一律使用 token、不寫死色值；新的按鈕或連結樣式先套 `web/src/app.css` 的全域元件 class（`.chip`、`.card`、`.tag`），元件內只寫與它不同的屬性（例如頂部列的賽季鈕套 `chip`，只改配色與字重）；審查時重寫了這些 class 已有樣式就退回。
 
 ### 卡片 Card
 純白面、20px 圓角、Card 陰影（深色改邊線）、內距 16px（≥64rem 24px）。`a.card` 或 `MatchLink` 包起來時 hover `translateY(-2px)` + Pop 陰影，160ms ease-out。區塊 h2 放卡片外。戰績表的卡片內距縮為 8px／12px（容器 ≥44rem 時 12px／16px）讓表格貼邊。
 
 ### 內嵌面板 Panel／空狀態 EmptyState
-`--surface-2` 底、14px 圓角、內距 16px；空狀態內距 32px／16px、置中、附註灰文字、標題與提示都是 16px。
+`--surface-2` 底、14px 圓角、內距 16px；空狀態內距 32px／16px、置中、附註灰文字、標題與提示都是 16px，以一句話說明沒有什麼、可補一句能做什麼，不放插圖。
 
 ### Chip（賽季、月份與排行榜項目跳轉、指標切換）
 藥丸形、透明底、附註灰 600、高 44px、左右內距 12px；hover 靛藍 tint；選中（`aria-current` 或 `aria-pressed="true"`）靛藍底白字。桌面 sidebar 的賽季 chip 縮為 36px 高、14px 700、置中。
@@ -456,13 +459,16 @@ h2「本季四王」在卡外；卡內四列各至少 56px，高亮稱號使用�
 計數榜／比率榜分段沿用 SegmentNav 的軌道、文字與選中狀態，兩個等寬按鈕各至少 44px 高，`role="group"` 標示「榜單類型」，按鈕以 `aria-pressed` 表達選中。預設計數榜；切換只顯示該類卡片與 chip，卡片展開狀態回到收合。項目 chip 是真實頁內連結（`#b-<key>`），吸頂列用不透明 `--bg`，可橫向捲動；捲動與點選時以 `aria-current="location"` 標示目前項目。有效錨點進站或歷史返回會切換到所屬分段並捲至卡片。該季無出賽局數時省略每局攔網卡與 chip；單榜無人達門檻仍保留 chip。分段、chip 與展開控制均使用原生按鈕／連結，可由鍵盤操作並保留可見焦點。
 
 ### 球員列 PlayerCard
-56px 高一列：40px `--surface-2` 背號圓點（800）+ 姓名 700 + 位置附註灰；包成連結時 hover／active 靛藍 tint 底、14px 圓角。
+56px 高一列：40px `--surface-2` 背號圓點（800，缺值顯示「—」）+ 姓名 700 + 位置附註灰（缺值省略，不編造）；元件本身不含連結，由 `PlayerLink` 整卡連到球員頁，hover／active 靛藍 tint 底、14px 圓角。
 
 ### 資料備註 DataNote
 `role="note"`，警示黃 tint 底、ink 字、16px、14px 圓角、內距 12px／16px，無左邊條。
 
 ### 圖表 Chart（ECharts）
-`chartTheme(mode)`：序列色同 `series-1..5`；背景透明；長條 `barMaxWidth 18`、頂端圓角 6；折線 `smooth 0.3`、線寬 2.5、圓點 6；軸線與刻度不畫、數值軸 splitLine 用 `line` 實線、類別軸不畫格線；軸標籤附註灰 12px；legend 圓點 14px；tooltip 白卡、12px 圓角、Pop 陰影、無邊線、16px 字。
+- **主題與掛載**：`web/src/lib/chart/theme.ts` 匯出 `chartTheme(mode)`，序列色同 `series-1..5`；背景透明；長條 `barMaxWidth 18`、頂端圓角 6；折線 `smooth 0.3`、線寬 2.5、圓點 6；軸線與刻度不畫、數值軸 splitLine 用 `line` 實線、類別軸不畫格線且標籤不抽稀（`interval: 0`，類別過多時由呼叫端縮減或改橫向長條）；軸標籤附註灰 12px、圖例圓點 14px、tooltip 白卡 12px 圓角／Pop 陰影／無邊線／16px 字，手機不縮小字級。`Chart.svelte` 在瀏覽器端延遲載入並註冊 `tvl-light`／`tvl-dark`，隨系統淺深模式重建主題、隨容器寬度 `ResizeObserver` resize；序列有隊伍語意時由呼叫端改用 `teamPalette().chart`。
+- **設定合約（`spec.ts`）**：各圖設定一律經 `web/src/lib/chart/spec.ts` 的 `chartOption(spec)` 產生，`Chart.svelte` 與 `ChartFrame.svelte` 只收它回傳的 `ChartOption`（裸物件過不了 `npm run check`）。各圖只交代 `series`、兩軸、`legend`、`narrow`、`tooltip.lines`（呼叫規則見 `spec.ts` 檔頭）。
+- **圖例與響應式 `media`**：圖例固定放底部；底部留白由圖表層依圖例折行高度（`legend.ts`）與橫軸是否有 `name` 自動計算，各圖不寫 `grid.bottom`。圖表層唯一的窄螢幕斷點是容器寬度 480px（`NARROW_MAX`，看容器不看視窗）；各圖只在 `narrow` 寫和寬圖不同的值，寬圖對應值須在主設定同路徑（`grid.left`／`right` 除外），缺少時 `chartOption` 直接丟錯。`media` 由圖表層依圖例行數切點與 481 切成互不重疊區段合成，各圖不得自己寫 `media`。
+- **Tooltip 跳脫與測試接縫**：`tooltip.ts` 固定 `confine: true` 避免超出手機畫面，各圖只回純文字行（粗體用 `{ bold }` 標記），由圖表層逐行跳脫 HTML 後以 `<br/>` 串接；各圖不寫 HTML 也不自行跳脫。e2e 測試只驗容器（`[role="img"]`）存在與互動切換時 canvas 重繪，不驗圖內繪製細節。
 
 ### 動效
 只有三種：hover／focus 的 160ms ease-out 過渡（背景、文字色、位移、陰影）；首屏卡片的一次性 `.rise` 進場（`opacity 0 → 1`、`translateY(8px) → 0`，240ms `cubic-bezier(0.2, 0.7, 0.2, 1)`，`animation-delay: calc(var(--i) * 40ms)`，`--i` 最多 6）；甜甜圈的 600ms 填入。`prefers-reduced-motion: reduce` 下 `.rise` 停用、hover 不位移、所有 transition／animation 時長歸 0.01ms。
@@ -473,10 +479,13 @@ h2「本季四王」在卡外；卡內四列各至少 56px，高亮稱號使用�
 - **Do** 把區塊 h2 放在卡片外、上方，與卡片間距 12px；右側連結用 14px 700 靛藍。
 - **Do** 用 `--surface-2` 面板或 1px `--line` 線做卡內分區；卡片不巢狀。
 - **Do** 數字結論用 800 + tabular；敗方或次要數字改 `text-muted`。
-- **Do** 改任何色值前跑 `npm run test:unit`，讓 `tokens.test.ts` 的 4.5:1／1.5:1／3:1 與 JS 同步檢查過關；兩套模式鍵名要一致。
+- **Do** 改任何色值或設計 token 後跑 `npm run test:unit`（涵蓋 `tokens.test.ts` 的 4.5:1／1.5:1／3:1 與 JS 同步檢查、`color.test.ts` 與 `teamPalette.test.ts` 的全隊隊色對比）；兩套模式鍵名要一致。
 - **Do** 新 icon 加進 `Icon.svelte`，遵守 24 viewBox、stroke 1.75、round cap／join、`currentColor`。
 - **Do** 隊徽放 `static/logos/{group}-{team_id}.png`，交給 TeamBadge 退回；顏色區分處一定有簡稱文字。
 - **Do** 可點的東西至少 44px 高（`--tap`），hover 升起只在 `(hover: hover)` 下做。
+- **Do** 改動版面、字級或元件後跑 `npm run test:e2e`（`e2e/styleguide.e2e.ts` 會在手機視窗驗 `/styleguide/` 無橫向捲動、正文 ≥16px、展開收合可用、深色模式背景切換、隊色圓標不溢出與圖表容器存在），必要時在淺、深模式下實看 `/styleguide/`（隨站台公開部署；球隊為真實資料，比分、戰績、球員與圖表數字為示意資料，頁首已標明）。
+- **Do** 文案依 `CONTEXT.md` 詞彙（戰績、賽事、組別、賽季、週登錄），全繁體中文、句式口語；缺值就顯示缺值（如「—」或省略），不插補、不編造。
+- **Do** 保留 `:focus-visible` 的 2px `--accent` 外框（`outline-offset: 2px`），並確保所有展開收合與互動控制都能以鍵盤操作。
 
 ### Don't:
 - **Don't** 把靛藍拿來當資料色或裝飾；資料色只從 `series-*` 拿，介面上只用前三條；顏色代表球隊時才用 `teamPalette().chart`。

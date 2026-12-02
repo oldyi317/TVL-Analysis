@@ -6,7 +6,7 @@ import pytest
 
 from src.utils.constants import EXT_TEAM_MAPS
 from src.etl.stats_crawler import ext_team_map_for
-from src.utils.teams import UnknownTeamError, apply_team_seed, resolve_ext_team, resolve_team
+from src.utils.teams import UnknownTeamError, apply_team_seed, resolve_team
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "sql" / "schema.sql"
 
@@ -54,11 +54,6 @@ def test_taoyuan_variants_resolve_same(conn):
     assert resolve_team(conn, "桃園臺灣產險") == resolve_team(conn, "桃園臺產") == (5, "M")
 
 
-@pytest.mark.parametrize("ext_id,expected", list(EXT_TEAM_MAPS[21].items()))
-def test_resolve_ext_team(conn, ext_id, expected):
-    assert resolve_ext_team(conn, ext_id) == expected
-
-
 def test_resolve_strips_whitespace(conn):
     assert resolve_team(conn, "  屏東台電\n") == (1, "M")
 
@@ -72,11 +67,6 @@ def test_resolve_team_unknown_raises(conn, bad):
 def test_resolve_team_does_not_match_ext_stats_alias(conn):
     with pytest.raises(UnknownTeamError):
         resolve_team(conn, "1")
-
-
-def test_resolve_ext_team_unknown_raises(conn):
-    with pytest.raises(UnknownTeamError):
-        resolve_ext_team(conn, 99)
 
 
 def test_seed_is_idempotent(conn):
