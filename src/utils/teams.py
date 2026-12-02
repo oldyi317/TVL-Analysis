@@ -47,10 +47,3 @@ def resolve_team_id(conn: sqlite3.Connection, name: str, gender: str, context: s
     except UnknownTeamError as e:
         logger.warning("[%s] team_id 寫 NULL：%s", context, e)
         return None
-
-
-def resolve_ext_team(conn: sqlite3.Connection, ext_team_id: int) -> tuple[int, str]:
-    result = _lookup(conn, str(ext_team_id), "source = 'ext_stats'")
-    if result is None:
-        raise UnknownTeamError(f"未知外部統計系統 TeamID：{ext_team_id!r}（請補 sql/team_seed.sql 的 team_aliases）")
-    return result
