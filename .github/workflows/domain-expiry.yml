@@ -3,6 +3,7 @@
 # 跑在 GitHub 的機器上（查 TWNIC 不必經過筆電上的自架 runner）。
 # schedule 錯開整點，理由同 daily-crawl.yml。
 # 查詢失敗（連不上、非 2xx、回應裡沒有可用的到期日）就讓 workflow 失敗，GitHub 會寄通知給 repo 擁有者。
+# 另一個 job 每週讀 repo 裡的 security.txt，Expires 剩不到門檻天數就開 issue 提醒更新（#388）。
 name: domain-expiry
 on:
   schedule:
@@ -13,6 +14,10 @@ on:
         description: 剩餘天數少於這個數就開 issue（測試時調到大於剩餘天數）
         type: number
         default: 90
+      security_txt_threshold_days:
+        description: security.txt 剩餘天數少於這個數就開 issue（測試時調到大於剩餘天數）
+        type: number
+        default: 60
 
 permissions:
   contents: read
@@ -39,3 +44,24 @@ jobs:
           EXPIRES: ${{ steps.expiry.outputs.expires }}
           DAYS_LEFT: ${{ steps.expiry.outputs.days_left }}
         run: bash scripts/domain-expiry-issue.sh "$EXPIRES" "$DAYS_LEFT"
+
+  security-txt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: 讀 security.txt 到期日
+        id: expiry
+        env:
+          THRESHOLD: ${{ inputs.security_txt_threshold_days || 60 }}
+        run: python -m src.utils.security_txt_expiry --threshold "$THRESHOLD"
+      - name: 少於門檻就開 issue（同標題的還開著就不重開）
+        if: steps.expiry.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPIRES: ${{ steps.expiry.outputs.expires }}
+          DAYS_LEFT: ${{ steps.expiry.outputs.days_left }}
+        run: bash scripts/security-txt-expiry-issue.sh "$EXPIRES" "$DAYS_LEFT"
