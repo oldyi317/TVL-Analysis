@@ -239,6 +239,26 @@ def test_report_pr_commits_多頁分頁取最早_author_date(tmp_path, monkeypat
     assert rows["2026-10"] == ["2026-10", "1", "0", "6.0", "1", "24", "24"]
 
 
+def test_report_PR_大小中位數是半數時印一位小數_大數也不四捨五入(tmp_path, monkeypatch, capsys):
+    routes = {
+        f"{PULLS_URL}&per_page=100&page=1": {
+            "body": [_pr_item(301, "2026-10-21T10:00:00Z"), _pr_item(302, "2026-10-22T10:00:00Z")]
+        },
+        f"repos/{REPO}/pulls/301": {"body": {"additions": 100000, "deletions": 1}},
+        f"repos/{REPO}/pulls/301/commits?per_page=100&page=1": {"body": [_commit_item("2026-10-21T09:00:00Z")]},
+        f"repos/{REPO}/pulls/302": {"body": {"additions": 100000, "deletions": 2}},
+        f"repos/{REPO}/pulls/302/commits?per_page=100&page=1": {"body": [_commit_item("2026-10-22T08:00:00Z")]},
+        f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
+    }
+    _setup_fake_gh(tmp_path, monkeypatch, routes)
+
+    rc = main(["report"], now=datetime(2026, 10, 25, 10, 0, tzinfo=TAIPEI))
+    captured = capsys.readouterr()
+
+    assert rc == 0, captured.err
+    assert _parse_table(captured.out)["2026-10"] == ["2026-10", "2", "0", "1.5", "2", "100001.5", "100002"]
+
+
 def test_report_now_傳入_utc_跨台北月底時納入下個月(tmp_path, monkeypatch, capsys):
     routes = {
         f"{PULLS_URL}&per_page=100&page=1": {"body": []},

@@ -79,14 +79,14 @@ def _month_range(start: tuple[int, int], end: tuple[int, int]) -> list[tuple[int
     return months
 
 
-def _format_median(values: list[float], fmt: str) -> str:
-    return format(statistics.median(values), fmt) if values else "—"
+def _format_median(values: list[float]) -> str:
+    if not values:
+        return "—"
+    return f"{statistics.median(values):.1f}".removesuffix(".0")
 
 
-def _lead_hours(number: int, merged_at: str) -> float | None:
+def _lead_hours(number: int, merged_at: str) -> float:
     commits = _gh_api_paginated(f"repos/{REPO}/pulls/{number}/commits")
-    if not commits:
-        return None
     earliest = min(datetime.fromisoformat(c["commit"]["author"]["date"]) for c in commits)
     return (datetime.fromisoformat(merged_at) - earliest).total_seconds() / 3600
 
@@ -107,9 +107,7 @@ def _collect_report(now_taipei: datetime) -> list[tuple[str, ...]]:
         deliveries[month] += 1
         detail = _gh_api(f"repos/{REPO}/pulls/{pr['number']}")
         sizes[month].append(detail["additions"] + detail["deletions"])
-        hours = _lead_hours(pr["number"], pr["merged_at"])
-        if hours is not None:
-            lead_hours[month].append(hours)
+        lead_hours[month].append(_lead_hours(pr["number"], pr["merged_at"]))
 
     for commit in _gh_api_paginated(f"repos/{REPO}/commits?sha=main&since={DAILY_UPDATE_SINCE}"):
         if (commit["author"] or {}).get("login") != DAILY_UPDATE_BOT:
@@ -123,9 +121,9 @@ def _collect_report(now_taipei: datetime) -> list[tuple[str, ...]]:
             f"{year:04d}-{month:02d}",
             str(deliveries[(year, month)]),
             str(daily_updates[(year, month)]),
-            _format_median(lead_hours[(year, month)], ".1f"),
+            f"{statistics.median(lead_hours[(year, month)]):.1f}" if lead_hours[(year, month)] else "—",
             str(len(lead_hours[(year, month)]) or "—"),
-            _format_median(sizes[(year, month)], "g"),
+            _format_median(sizes[(year, month)]),
             str(max(sizes[(year, month)], default="—")),
         )
         for year, month in months
