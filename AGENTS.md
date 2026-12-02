@@ -73,6 +73,9 @@ npm 一律在 `web/` 執行：shell 呼叫明確指定 workdir 為 `web/`，檔�
 - 票會改動線上狀態（部署、secret、排程、timer）時，狀態每變一次就改寫 `~/work/tvl-issue-<N>-notes/STATE.md`：線上現況、已驗過的 run、下一步。
   換 session 接手靠它，`new-worktree.sh` 會印出來。
 - push 分支後開 PR，內文照 `/pr` 的格式（Summary／Evidence／Merge Danger）並寫 `Closes #<N>`；合併由使用者做，合併後才關票。
+- 救火 PR（處理已合進 `main` 的交付在上線後出的、要立即介入的問題，revert 也算）掛 `incident` label，內文每個失敗交付寫一行 `Fixes-deploy: #<失敗交付的 PR 編號>`，
+  另寫恰好一行 `Detected: YYYY-MM-DD HH:MM`（台北時間，維護者察覺出問題的時刻）。`incident-marks` 檢查會擋格式；
+  用語（交付、救火 PR、失敗交付、發現時間）照 `docs/ops/delivery-metrics.md`。
 - 驗收要手動觸發這張票新增的 workflow 時，等合併後在 main 上跑，再把結果補進 PR 內文
   （新 workflow 檔合併前 `gh workflow run` 回 404）。
 

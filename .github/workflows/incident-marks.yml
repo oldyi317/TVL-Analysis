@@ -1,0 +1,26 @@
+# 救火 PR 的標記檢查（#380、ADR 0018）：PR 掛了 incident label，內文就要有 Fixes-deploy 與 Detected 兩種標記，缺了或格式不對就失敗並說出缺哪一行。
+# 獨立於 ci.yml：改 label 或改內文只重跑這個輕量檢查，不重跑整套測試與 e2e。不設為必要檢查。
+name: incident-marks
+
+on:
+  pull_request:
+    types: [opened, edited, labeled, unlabeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: incident-marks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: 檢查救火 PR 的標記
+        run: python -m src.utils.delivery_metrics check "$GITHUB_EVENT_PATH"
