@@ -1,5 +1,7 @@
 import json
+import os
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -130,3 +132,52 @@ def fake_official_site(monkeypatch):
     yield install
     if missing_urls:
         pytest.fail(f"假官網未列出網址：{', '.join(missing_urls)}")
+
+
+FAKE_GH = f"""#!{sys.executable}
+import json
+import os
+import sys
+
+with open(os.environ["GH_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+
+with open(os.environ["GH_ROUTES"], encoding="utf-8") as f:
+    routes = json.load(f)
+
+args = sys.argv[1:]
+if len(args) < 2 or args[0] != "api":
+    sys.stderr.write(f"unexpected gh command: {{args}}\\n")
+    sys.exit(1)
+
+route = routes.get(args[1])
+if route is None:
+    sys.stderr.write(f"unmocked endpoint: {{args[1]}}\\n")
+    sys.exit(1)
+
+if route.get("stderr"):
+    sys.stderr.write(route["stderr"])
+if "raw" in route:
+    sys.stdout.write(route["raw"])
+elif "body" in route:
+    sys.stdout.write(json.dumps(route["body"]))
+sys.exit(route.get("exit_code", 0))
+"""
+
+
+def setup_fake_gh(tmp_path, monkeypatch, routes):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh_path = bin_dir / "gh"
+    gh_path.write_text(FAKE_GH, encoding="utf-8")
+    gh_path.chmod(0o755)
+
+    log_path = tmp_path / "gh.log"
+    log_path.write_text("", encoding="utf-8")
+    routes_path = tmp_path / "routes.json"
+    routes_path.write_text(json.dumps(routes), encoding="utf-8")
+
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    monkeypatch.setenv("GH_LOG", str(log_path))
+    monkeypatch.setenv("GH_ROUTES", str(routes_path))
+    return log_path
