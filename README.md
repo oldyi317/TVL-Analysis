@@ -83,6 +83,7 @@ TVL-Analysis/
 │       ├── seasons.py             # 賽季查詢輔助函式
 │       ├── teams.py               # 隊名別名解析與球隊身分查詢
 │       ├── domain_expiry.py       # 查 vstat.tw 的網域到期日（每週檢查用）
+│       ├── backup_schedule.py     # 備援排程的判斷：過去 24 小時有沒有被準時啟動過
 │       └── logger.py              # 日誌設定
 ├── web/                           # SvelteKit 靜態站（含 schema/ JSON Schema 與 ECharts 圖表元件）
 │   └── DESIGN.md                  # 網站視覺與設計規範
@@ -91,6 +92,7 @@ TVL-Analysis/
 │   └── team_seed.sql              # 球隊身分、隊名別名、當季隊名與隊色種子資料
 ├── scripts/
 │   ├── daily_update.sh            # 每日增量更新腳本（排程與本機演練共用）
+│   ├── backup_update.sh           # 備援排程：沒被準時觸發才補跑每日更新，跑完讓 run 失敗以寄出通知
 │   ├── export_snapshot.sh         # 匯出器 JSON 快照比對工具
 │   ├── setup_runner.sh            # 自架 GitHub Actions runner 安裝腳本
 │   ├── setup_crawl_trigger.sh     # 本機觸發 timer 安裝腳本（已停用，比分服務故障時的臨時觸發；#296 移除）
@@ -163,7 +165,7 @@ python -m src.models.predict                     # 未開打賽事的主隊賽�
 
 1. **每日增量爬蟲（`daily-crawl.yml`）**：
    - 跑在 GitHub 雲端 runner（`cloud` job，`ubuntu-latest`），整包預設、寫入。
-   - 觸發：比分服務（`score/`，部署在 Cloudflare Workers，名稱 `tvl-score`）每天台灣時間 09:23 啟動整包；當天有賽事時另在 15:30、18:30、21:15 各啟動一次精簡版（只抓當天場次並重算賽前勝率），比賽日的賽果當天進站。workflow 內的 `01:23 UTC` 排程留作備援，同樣在雲端整包、寫入，GitHub 實際常晚 4–7 小時才觸發；亦可手動 `workflow_dispatch`。比分服務的部署與 token 見 `docs/ops/daily-crawl.md`。
+   - 觸發：比分服務（`score/`，部署在 Cloudflare Workers，名稱 `tvl-score`）每天台灣時間 09:23 啟動整包；當天有賽事時另在 15:30、18:30、21:15 各啟動一次精簡版（只抓當天場次並重算賽前勝率），比賽日的賽果當天進站。workflow 內的 `01:23 UTC` 排程是備援，GitHub 實際常晚 4–7 小時才觸發：過去 24 小時已被準時啟動過就略過，沒有就在雲端整包補跑、寫入，再讓那次 run 失敗，由 GitHub 寄失敗通知；亦可手動 `workflow_dispatch`。比分服務的部署與 token 見 `docs/ops/daily-crawl.md`。
    - 備援期間（筆電 runner 退役前）可 `gh workflow run daily-crawl.yml -f runner=laptop` 改在筆電的自架 runner（`[self-hosted, tvl]`）跑，用法與時機見 `docs/ops/daily-crawl.md`。
    - 執行 `scripts/daily_update.sh`：依序跑官網賽事列表（`schedule_crawler`）、賽季報名名單（`crawler` + `db_loader`）、各局比分（`match_crawler`）、官網單場數據與週登錄（`match_stats_writer`）以及未開打賽事賽前勝率（`src.models.predict`）。
    - 腳本透過 SQLite `iterdump()` 計算資料庫邏輯內容 SHA-256 雜湊（忽略 `sqlite_sequence` 自增序號雜訊）；確認有實質資料變更才 commit 並 push `data/db/tvl_database.db`，隨後主動觸發 `pages.yml` 部署靜態站。

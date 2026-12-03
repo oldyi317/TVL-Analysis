@@ -9,7 +9,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "daily_update.sh"
+BACKUP_SCRIPT = ROOT / "scripts" / "backup_update.sh"
 DB = "data/db/tvl_database.db"
+BACKFILLED = "::error::過去 24 小時沒有被準時觸發：資料已由這次備援排程補上"
 
 # 替身 Python：帶 -m 的呼叫記下模組名、參數與當下的 UTC 偏移；不帶參數的呼叫是腳本在算資料庫雜湊
 FAKE_PYTHON = """#!/usr/bin/env bash
@@ -21,7 +23,7 @@ module=$2
 shift
 echo "$(date +%z) $*" >> "$CALLS"
 if [ "$module" = "${FAKE_CHANGES_DB_ON:-}" ]; then echo changed >> data/db/tvl_database.db; fi
-if [ "$module" = "${FAKE_FAILS_ON:-}" ]; then exit 1; fi
+case " ${FAKE_FAILS_ON:-} " in *" $module "*) exit 1 ;; esac
 """
 
 FULL_UPDATE_STEPS = [
@@ -68,6 +70,7 @@ def repo(tmp_path):
 
     (work / "scripts").mkdir(parents=True)
     (work / "scripts" / "daily_update.sh").write_bytes(SCRIPT.read_bytes())
+    (work / "scripts" / "backup_update.sh").write_bytes(BACKUP_SCRIPT.read_bytes())
     (work / DB).parent.mkdir(parents=True)
     (work / DB).write_text("original\n", encoding="utf-8")
     git("init", "--bare", "-b", "main", str(origin), cwd=tmp_path)
@@ -77,18 +80,26 @@ def repo(tmp_path):
     git("remote", "add", "origin", str(origin))
     git("push", "-u", "origin", "main")
 
-    def run(**extra_env):
+    def _run(script: str, **extra_env):
         return subprocess.run(
-            ["bash", "scripts/daily_update.sh"],
+            ["bash", script],
             cwd=work, env={**env, **extra_env}, capture_output=True, text=True, timeout=60,
         )
+
+    def run(**extra_env):
+        return _run("scripts/daily_update.sh", **extra_env)
+
+    def run_backup(**extra_env):
+        return _run("scripts/backup_update.sh", **extra_env)
 
     def calls():
         log = tmp_path / "calls.log"
         lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         return [tuple(line.split(" ", 1)) for line in lines]
 
-    return SimpleNamespace(work=work, origin=origin, git=git, run=run, calls=calls, gh_log=tmp_path / "gh.log")
+    return SimpleNamespace(
+        work=work, origin=origin, git=git, run=run, run_backup=run_backup, calls=calls, gh_log=tmp_path / "gh.log"
+    )
 
 
 @pytest.mark.parametrize("extra_env", [{}, {"MODE": "full"}])
@@ -220,3 +231,54 @@ def test_unknown_mode_fails_without_running_steps(repo):
     assert result.returncode != 0
     assert repo.calls() == []
     _assert_nothing_committed(repo)
+
+
+def test_backup_skips_update_when_already_triggered_in_window(repo):
+    result = repo.run_backup()
+
+    assert result.returncode == 0, result.stderr
+    assert [module for _, module in repo.calls()] == ["src.utils.backup_schedule"]
+    _assert_nothing_committed(repo)
+
+
+def test_backup_backfills_commits_deploys_and_fails_when_db_changed(repo):
+    result = repo.run_backup(
+        FAKE_FAILS_ON="src.utils.backup_schedule",
+        FAKE_CHANGES_DB_ON="src.etl.match_crawler",
+        GH_TOKEN="token",
+    )
+
+    assert result.returncode == 1
+    assert BACKFILLED in result.stdout
+    assert [module for _, module in repo.calls()] == ["src.utils.backup_schedule", *FULL_UPDATE_STEPS]
+    assert repo.git("rev-list", "--count", "HEAD") == "2"
+    assert repo.git("show", "--name-only", "--format=", "HEAD") == DB
+    assert repo.git("rev-parse", "main", cwd=repo.origin) == repo.git("rev-parse", "HEAD")
+    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == ["workflow run pages.yml --ref main"]
+
+
+def test_backup_backfills_and_fails_without_commit_when_db_unchanged(repo):
+    result = repo.run_backup(FAKE_FAILS_ON="src.utils.backup_schedule", GH_TOKEN="token")
+
+    assert result.returncode == 1
+    assert BACKFILLED in result.stdout
+    _assert_nothing_committed(repo)
+
+
+def test_backup_update_failure_reports_missed_trigger_and_failed_backfill_without_commit(repo):
+    result = repo.run_backup(
+        FAKE_FAILS_ON="src.utils.backup_schedule src.etl.match_crawler",
+        FAKE_CHANGES_DB_ON="src.etl.schedule_crawler",
+    )
+
+    assert result.returncode == 1
+    assert "::error::過去 24 小時沒有被準時觸發，這次備援排程的補跑也失敗，資料沒有補上" in result.stdout
+    assert BACKFILLED not in result.stdout
+    _assert_nothing_committed(repo)
+
+
+def test_backup_runs_full_update_even_when_mode_is_slim(repo):
+    result = repo.run_backup(MODE="slim", FAKE_FAILS_ON="src.utils.backup_schedule")
+
+    assert result.returncode == 1
+    assert [module for _, module in repo.calls()] == ["src.utils.backup_schedule", *FULL_UPDATE_STEPS]

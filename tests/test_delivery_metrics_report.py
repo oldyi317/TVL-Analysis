@@ -1,64 +1,15 @@
 from datetime import datetime, timedelta, timezone
 import json
-import os
-import sys
 
 import pytest
 
 from src.utils.delivery_metrics import main
+from tests.conftest import setup_fake_gh
 
 TAIPEI = timezone(timedelta(hours=8))
 REPO = "oldyi317/TVL-Analysis"
 PULLS_URL = f"repos/{REPO}/pulls?state=closed&base=main"
 COMMITS_URL = f"repos/{REPO}/commits?sha=main&since=2026-09-30T16:00:00Z"
-
-FAKE_GH = f"""#!{sys.executable}
-import json
-import os
-import sys
-
-with open(os.environ["GH_LOG"], "a", encoding="utf-8") as log:
-    log.write(json.dumps(sys.argv[1:]) + "\\n")
-
-with open(os.environ["GH_ROUTES"], encoding="utf-8") as f:
-    routes = json.load(f)
-
-args = sys.argv[1:]
-if len(args) < 2 or args[0] != "api":
-    sys.stderr.write(f"unexpected gh command: {{args}}\\n")
-    sys.exit(1)
-
-route = routes.get(args[1])
-if route is None:
-    sys.stderr.write(f"unmocked endpoint: {{args[1]}}\\n")
-    sys.exit(1)
-
-if route.get("stderr"):
-    sys.stderr.write(route["stderr"])
-if "raw" in route:
-    sys.stdout.write(route["raw"])
-elif "body" in route:
-    sys.stdout.write(json.dumps(route["body"]))
-sys.exit(route.get("exit_code", 0))
-"""
-
-
-def _setup_fake_gh(tmp_path, monkeypatch, routes):
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    gh_path = bin_dir / "gh"
-    gh_path.write_text(FAKE_GH, encoding="utf-8")
-    gh_path.chmod(0o755)
-
-    log_path = tmp_path / "gh.log"
-    log_path.write_text("", encoding="utf-8")
-    routes_path = tmp_path / "routes.json"
-    routes_path.write_text(json.dumps(routes), encoding="utf-8")
-
-    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
-    monkeypatch.setenv("GH_LOG", str(log_path))
-    monkeypatch.setenv("GH_ROUTES", str(routes_path))
-    return log_path
 
 
 def _read_gh_calls(log_path):
@@ -194,7 +145,7 @@ def test_report_分頁_台北跨月_排除非main與未合併_每日更新分欄
             ]
         },
     }
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, routes)
+    log_path = setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -233,7 +184,7 @@ def test_report_沒有交付的中間月份照列且印破折號(tmp_path, monke
         },
         f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
     }
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, routes)
+    log_path = setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 12, 5, 10, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -259,7 +210,7 @@ def test_report_pr_commits_多頁分頁取最早_author_date(tmp_path, monkeypat
         },
         f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
     }
-    _setup_fake_gh(tmp_path, monkeypatch, routes)
+    setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 10, 20, 10, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -280,7 +231,7 @@ def test_report_PR_大小中位數是半數時印一位小數_大數也不四捨
         f"repos/{REPO}/pulls/302/commits?per_page=100&page=1": {"body": [_commit_item("2026-10-22T08:00:00Z")]},
         f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
     }
-    _setup_fake_gh(tmp_path, monkeypatch, routes)
+    setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 10, 25, 10, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -296,7 +247,7 @@ def test_report_now_傳入_utc_跨台北月底時納入下個月(tmp_path, monke
         f"{PULLS_URL}&per_page=100&page=1": {"body": []},
         f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
     }
-    _setup_fake_gh(tmp_path, monkeypatch, routes)
+    setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 11, 30, 16, 30, tzinfo=timezone.utc))
     captured = capsys.readouterr()
@@ -328,7 +279,7 @@ def test_report_gh_非零退出不印表格(tmp_path, monkeypatch, capsys, faili
         f"{COMMITS_URL}&per_page=100&page=1": {"body": []},
     }
     routes[failing_endpoint] = {"exit_code": 1, "stderr": "gh simulated error\n"}
-    _setup_fake_gh(tmp_path, monkeypatch, routes)
+    setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 10, 31, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -343,7 +294,7 @@ def test_report_gh_回傳非_json_不印表格(tmp_path, monkeypatch, capsys, ba
     routes = {
         f"{PULLS_URL}&per_page=100&page=1": {"raw": bad_raw},
     }
-    _setup_fake_gh(tmp_path, monkeypatch, routes)
+    setup_fake_gh(tmp_path, monkeypatch, routes)
 
     rc = main(["report"], now=datetime(2026, 10, 31, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -364,7 +315,7 @@ def test_report_穩定度切線_2026_11以前沒有資料_12_02起計分母(tmp_
             body="Fixes-deploy: #302\nDetected: 2026-12-03 08:30",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -392,7 +343,7 @@ def test_report_失敗交付算在它自己的月份_跨月救火算在救火合
             body="Fixes-deploy: #301\nDetected: 2027-01-02 10:00",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report"], now=datetime(2027, 1, 10, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -424,7 +375,7 @@ def test_report_同一交付被兩個救火_PR_指到_失敗一次重工兩次�
             body="Fixes-deploy: #301\nDetected: 2026-12-05 10:00",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -453,7 +404,7 @@ def test_report_單一救火_PR_多行_Fixes_deploy(tmp_path, monkeypatch, capsy
             body="Fixes-deploy: #301\nFixes-deploy: #302\nDetected: 2026-12-06 10:00",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -492,7 +443,7 @@ def test_report_三種標記異常各自列出且不算進對應數字(tmp_path,
             body="Fixes-deploy: #302\nDetected: 2026-12-08 13:00",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report"], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -519,7 +470,7 @@ def test_report_分母為零印破折號_有交付無救火印零百分比(tmp_p
         _pr_item(302, "2027-01-05T04:00:00Z"),
         _pr_item(303, "2027-01-06T04:00:00Z"),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report"], now=datetime(2027, 1, 10, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -543,7 +494,7 @@ def test_report_指定_since_與_until_只列該範圍且不撈範圍外PR詳細
         _pr_item(103, "2026-12-05T10:00:00Z"),
         _pr_item(104, "2027-01-05T10:00:00Z"),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(
         ["report", "--since", "2026-11", "--until", "2026-12"],
@@ -590,7 +541,7 @@ def test_report_只給單邊參數時另一端用預設值(
         _pr_item(103, "2026-12-05T10:00:00Z"),
         _pr_item(104, "2027-01-05T10:00:00Z"),
     ]
-    _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(["report", *extra_args], now=datetime(2027, 1, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -614,7 +565,7 @@ def test_report_只給單邊參數時另一端用預設值(
 def test_report_無效月份參數以非零退出且不呼叫_gh(
     tmp_path, monkeypatch, capsys, extra_args, expected_err_parts
 ):
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, {})
+    log_path = setup_fake_gh(tmp_path, monkeypatch, {})
 
     rc = main(["report", *extra_args], now=datetime(2026, 12, 15, 12, 0, tzinfo=TAIPEI))
     captured = capsys.readouterr()
@@ -637,7 +588,7 @@ def test_report_範圍內救火PR指到範圍外交付不算標記異常(tmp_pat
             body="Fixes-deploy: #101\nDetected: 2026-12-06 10:00",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(
         ["report", "--since", "2026-12", "--until", "2026-12"],
@@ -663,7 +614,7 @@ def test_report_範圍外救火PR指到範圍內交付仍計入變更失敗率(t
             body="Fixes-deploy: #301\nDetected: 2027-01-05 10:00",
         ),
     ]
-    log_path = _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    log_path = setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
     now = datetime(2027, 1, 15, 12, 0, tzinfo=TAIPEI)
 
     rc_full = main(["report"], now=now)
@@ -718,7 +669,7 @@ def test_report_恢復時間與標記異常只列範圍內的救火PR(tmp_path, 
             body="標記缺失",
         ),
     ]
-    _setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
+    setup_fake_gh(tmp_path, monkeypatch, _build_routes(prs))
 
     rc = main(
         ["report", "--since", "2026-12", "--until", "2026-12"],

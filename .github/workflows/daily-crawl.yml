@@ -3,7 +3,9 @@
 # 比賽日 15:30、18:30、21:15 帶 mode=slim 跑精簡版；不帶輸入時是整包、寫入。
 # 備援期間（#296 退役前）手動觸發可選 runner=laptop 改在筆電的 self-hosted runner 跑（laptop job），用法見 docs/ops/daily-crawl.md。
 # schedule 錯開整點——GitHub 高負載時整點 schedule 事件可能延遲甚至丟棄（2026-08-28 首次排程即未觸發），實際常晚 4–7 小時才觸發；
-# 它在雲端 runner 上跑整包、寫入，比分服務漏掉的那天由它補上。
+# 它是備援（#295）：改跑 scripts/backup_update.sh，過去 24 小時已有 workflow_dispatch 啟動且成功的 run 就略過；
+# 沒有就在雲端 runner 上跑整包、寫入，再讓這次 run 失敗，由 GitHub 寄失敗通知。判讀見 docs/ops/daily-crawl.md。
+# 照 GitHub 文件，別的帳號改了 cron 那一行，之後的通知會改寄給那個帳號；沒必要不要動它。
 name: daily-crawl
 on:
   schedule:
@@ -68,4 +70,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
-        run: bash scripts/daily_update.sh
+        run: bash "scripts/${{ github.event_name == 'schedule' && 'backup_update.sh' || 'daily_update.sh' }}"

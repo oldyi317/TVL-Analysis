@@ -6,7 +6,7 @@
 ## 觸發與手動執行
 
 - 觸發來源：(1) 比分服務（下一節）每天台北 09:23 啟動整包；當天有賽事時，另在 15:30、18:30、21:15 各啟動一次精簡版（只抓當天場次的比分與單場數據，再重算賽前勝率）。都跑在雲端、寫入，有實質變更才 commit 並部署網站，發送服務讀到新賽果就發賽果摘要，所以比賽日的賽果當天進站。
-  (2) workflow 自己的 schedule（cron 01:23 UTC）留作備援，實際常晚 4–7 小時，同樣在雲端整包、寫入。
+  (2) workflow 自己的 schedule（cron 01:23 UTC）是備援排程，實際常晚 4–7 小時。它先查過去 24 小時有沒有由 `workflow_dispatch` 啟動且成功的 run：有就略過、成功結束；沒有就在雲端整包、寫入，跑完再讓那次 run 失敗，由 GitHub 寄失敗通知（見「收到備援排程的失敗通知」）。
   一天跑多次無害，`.db` 沒有實質變更就不 commit；執行中的 run 不會被取消，後來的排隊等它跑完；排隊的位置只有一個，再來新的會取代還在排隊的那一個。
 - 筆電 timer `tvl-crawl-trigger` 已在 #294 停用，`setup_runner.sh` 不再安裝它。比分服務故障、一時修不好時，可以暫時跑 `bash scripts/setup_crawl_trigger.sh` 重裝當臨時觸發（筆電要開機），修好後 `systemctl --user disable --now tvl-crawl-trigger.timer` 停掉；這支腳本在 #296 與筆電 runner 一起退役。
 - 手動觸發的輸入：`mode`（`full`／`slim`，預設 `full`）、`runner`（`cloud`／`laptop`，預設 `cloud`）、`dry_run`（預設否；為真時不 commit、不 push、不啟動網站建置）。
@@ -81,6 +81,28 @@ node_modules/.bin/wrangler deploy --var SLIM_TIMES:HH:MM --var FEED_URL:https://
 - 改了 `runner_loop.sh` 要重跑 `setup_runner.sh`，service 跑的是 runner 目錄裡的副本；重跑會停掉 service，正在跑的 job 會被中斷，挑沒有 daily-crawl 在跑的時候做。
 - 查狀態：`systemctl status tvl-runner`、`journalctl -u tvl-runner -f`；GitHub 端
   `gh api repos/oldyi317/TVL-Analysis/actions/runners --jq '.runners[] | {id, name, status}'`，每跑完一個 job，`id` 會換成新的。
+
+## 收到備援排程的失敗通知
+
+GitHub 寄來 daily-crawl 失敗的信，那次 run 的事件是 `schedule`、錯誤訊息開頭是「過去 24 小時沒有被準時觸發」：比分服務沒有準時啟動每日更新。訊息有兩種：
+
+- 後面接「資料已由這次備援排程補上」：這次失敗是刻意的。資料已經由這次 run 照整包補上（有變更就 commit 並部署網站），失敗只是為了寄出這封信。
+- 後面接「這次備援排程的補跑也失敗，資料沒有補上」：更新的某一步失敗。先照下一節「失敗時怎麼看」處理並手動補跑，再回來查比分服務。
+
+依序查：
+
+1. **哪幾個時間點沒來**：`bash scripts/trigger-check.sh [日期]` 逐天看 09:23 有沒有 run。
+2. **比分服務的 token 是否到期**：到期日記在 #294，也可以到 GitHub 的 Fine-grained tokens 頁看。比分服務的日誌出現 `GitHub workflow dispatch 回應 401` 就是到期或被撤銷，重跑 `bash scripts/score_token_wizard.sh` 換一把（見「GitHub token」）。
+3. **比分服務是否還在跑**：在 `score/` 底下 `node_modules/.bin/wrangler tail`，每分鐘要有一筆定時呼叫、outcome 是 `ok`。完全沒有呼叫時，到 Cloudflare 後台看 `tvl-score` 還在不在、定時觸發有沒有被拿掉，照「部署」重新部署。有呼叫但 outcome 是 `exception` 時，看那一筆的錯誤訊息；401 以外的狀態碼先看 GitHub 狀態頁。
+4. **run 有來但失敗**：`workflow_dispatch` 的 run 在、結論是失敗，問題不在比分服務，照「失敗時怎麼看」看那一次 run。
+
+修好之前，每天的資料仍由備援排程補上（比平常晚 4–7 小時），每天收到一封失敗信；比賽日的精簡版不會有，要當天進站就手動 `gh workflow run daily-crawl.yml -f mode=slim`。修好後，下一次排程 run 會略過並成功。
+
+判斷規則與它的限制：
+
+- 規則在 `src/utils/backup_schedule.py`，排程事件跑的是 `scripts/backup_update.sh`。只看「過去 24 小時內建立、由 `workflow_dispatch` 啟動、結論是成功」的 run，有一筆就略過；查不到 run 清單、或查詢 60 秒沒回應時當作沒被觸發過，照樣補跑並失敗。略過或補跑的原因印在那次 run 的紀錄裡。
+- 不分整包或精簡、不分寫入或不寫入、不分誰啟動。所以前一晚 21:15 的精簡版成功時，隔天 09:23 沒來要再過一天才會收到通知；維護者手動啟動並成功的 run 也會讓備援排程略過。
+- 通知寄給誰由 GitHub 決定：照 GitHub 文件，排程 run 的通知寄給建立這個 workflow 的帳號；之後別的帳號改了 workflow 檔裡的 cron，或把 workflow 停用再啟用，就改寄給那個帳號。該帳號要在 GitHub 的通知設定開啟 Actions 的通知（可以選只在失敗時通知）。這個 repo 實際寄到哪個帳號待確認，以收到的第一封為準。
 
 ## 失敗時怎麼看
 

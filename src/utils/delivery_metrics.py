@@ -63,7 +63,7 @@ class GhError(RuntimeError):
     pass
 
 
-def _gh_api(endpoint: str):
+def gh_api(endpoint: str):
     try:
         proc = subprocess.run(["gh", "api", endpoint], capture_output=True, text=True)
     except OSError as e:
@@ -81,7 +81,7 @@ def _gh_api_paginated(endpoint: str) -> list:
     sep = "&" if "?" in endpoint else "?"
     page = 1
     while True:
-        batch = _gh_api(f"{endpoint}{sep}per_page={PER_PAGE}&page={page}")
+        batch = gh_api(f"{endpoint}{sep}per_page={PER_PAGE}&page={page}")
         if not isinstance(batch, list):
             raise GhError(f"gh api {endpoint} 回傳不是陣列")
         items.extend(batch)
@@ -221,7 +221,7 @@ def _collect_report(start: tuple[int, int], end: tuple[int, int]) -> ReportData:
         if month not in month_set:
             continue
         deliveries[month] += 1
-        detail = _gh_api(f"repos/{REPO}/pulls/{pr['number']}")
+        detail = gh_api(f"repos/{REPO}/pulls/{pr['number']}")
         sizes[month].append(detail["additions"] + detail["deletions"])
         lead_hours[month].append(_lead_hours(pr["number"], pr["merged_at"]))
         if merged_at >= STABILITY_SINCE:
