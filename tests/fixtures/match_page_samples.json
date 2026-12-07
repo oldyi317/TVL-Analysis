@@ -1,0 +1,14 @@
+[
+  {"file": "match_pages/game_343_finished.html", "source": "real", "note": "男子組客隊直落三局。", "expected": {"sets": [[18, 25], [15, 25], [19, 25]], "home_sets_won": 0, "away_sets_won": 3, "golden_set": false, "status": "finished"}},
+  {"file": "match_pages/wgame_280_golden_finished.html", "source": "real", "note": "女子組黃金決勝局。", "expected": {"sets": [[15, 8]], "home_sets_won": 1, "away_sets_won": 0, "golden_set": true, "status": "finished"}},
+  {"file": "match_game_sample.html", "source": "synthetic", "note": "主隊直落三局。", "expected": {"sets": [[25, 20], [25, 20], [25, 20]], "home_sets_won": 3, "away_sets_won": 0, "golden_set": false, "status": "finished"}},
+  {"file": "match_game_unplayed_sample.html", "source": "synthetic", "note": "各局皆空。", "expected": {"sets": [], "home_sets_won": 0, "away_sets_won": 0, "golden_set": false, "status": "unplayed"}},
+  {"file": "match_pages/derived_set1_5_5.html", "source": "derived", "note": "由男子組實頁改為首局平手。", "expected": {"sets": [[5, 5]], "home_sets_won": 0, "away_sets_won": 0, "golden_set": false, "status": "ongoing"}},
+  {"file": "match_pages/derived_set3_3_4.html", "source": "derived", "note": "兩局結束後第三局已有分數。", "expected": {"sets": [[25, 20], [20, 25], [3, 4]], "home_sets_won": 1, "away_sets_won": 1, "golden_set": false, "status": "ongoing"}},
+  {"file": "match_pages/derived_set1_25_24.html", "source": "derived", "note": "到二十五分只差一分。", "expected": {"sets": [[25, 24]], "home_sets_won": 0, "away_sets_won": 0, "golden_set": false, "status": "ongoing"}},
+  {"file": "match_pages/derived_set5_14_15.html", "source": "derived", "note": "第五局領先一分。", "expected": {"sets": [[25, 20], [20, 25], [25, 20], [20, 25], [14, 15]], "home_sets_won": 2, "away_sets_won": 2, "golden_set": false, "status": "ongoing"}},
+  {"file": "match_pages/derived_set5_15_13_finished.html", "source": "derived", "note": "第五局主隊領先兩分打完。", "expected": {"sets": [[25, 20], [20, 25], [25, 20], [20, 25], [15, 13]], "home_sets_won": 3, "away_sets_won": 2, "golden_set": false, "status": "finished"}},
+  {"file": "match_pages/derived_golden_15_14.html", "source": "derived", "note": "黃金決勝局到十五分只差一分。", "expected": {"sets": [[15, 14]], "home_sets_won": 0, "away_sets_won": 0, "golden_set": true, "status": "ongoing"}},
+  {"file": "match_pages/derived_set1_0_0.html", "source": "derived", "note": "首局雙方都是零分。", "expected": {"sets": [[0, 0]], "home_sets_won": 0, "away_sets_won": 0, "golden_set": false, "status": "unplayed"}},
+  {"file": "match_pages/derived_set3_nbsp.html", "source": "derived", "note": "第三局主隊比分末尾有不換行空白。", "expected": {"sets": [[25, 20], [25, 20], [25, 20]], "home_sets_won": 3, "away_sets_won": 0, "golden_set": false, "status": "finished"}}
+]
