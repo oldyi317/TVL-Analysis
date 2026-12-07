@@ -8,6 +8,7 @@ import addFormats from 'ajv-formats';
 import { compile } from 'json-schema-to-typescript';
 
 const DATASETS = ['seasons', 'teams', 'standings', 'matches', 'players', 'player_advanced', 'rosters', 'box_scores', 'leaders', 'records', 'team_advanced', 'site'];
+const TYPES_ONLY = ['current_scores'];
 const schemaDir = fileURLToPath(new URL('../schema/', import.meta.url));
 const dataDir = fileURLToPath(new URL('../src/lib/data/', import.meta.url));
 
@@ -32,6 +33,11 @@ for (const name of DATASETS) {
 			failed = true;
 		}
 	}
+	types += await compile(schema, schema.title, { bannerComment: '', additionalProperties: false });
+}
+
+for (const name of TYPES_ONLY) {
+	const schema = JSON.parse(await readFile(`${schemaDir}${name}.schema.json`, 'utf8'));
 	types += await compile(schema, schema.title, { bannerComment: '', additionalProperties: false });
 }
 

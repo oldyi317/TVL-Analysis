@@ -418,7 +418,7 @@ components:
 `position: fixed`、`--z-tabbar` 層級，水平置中。<64rem 貼在分頁列正上方（`--tabbar-h` + `--safe-bottom` + 4px）；≥64rem 離視窗底 24px，從 sidebar 右緣起算在內容欄置中。外層 `<div role="status">` 常駐在 DOM 裡讓輔助技術報讀，`pointer-events: none` 不攔截點擊；有新版時才出現一顆套用全域 `.chip` 的按鈕「有新資料，點此更新」，`pointer-events: auto`，`accent` 底、`on-accent` 字、Pop 陰影，hover 換 `accent-strong`。
 
 ### 標籤 Tag
-藥丸形、14px 700、`padding: 2px 10px`、`nowrap`。預設 `surface-2`／附註灰（階段、週次、黃金決勝局）；`tag-win` 警示黃（賽事卡「勝」）、`tag-glory` 同樣使用 `warn-tint`／`warn-ink`（排行榜四個王的稱號）；`tag-pending` 靛藍 tint／靛藍（「未開打」）；戰績表近五場 `.w`／`.l` 用 `win-tint`／`win`、`loss-tint`／`loss`，內距改 `0 8px`。
+藥丸形、14px 700、`padding: 2px 10px`、`nowrap`。預設 `surface-2`／附註灰（階段、週次、黃金決勝局）；`tag-win` 警示黃（賽事卡「勝」）、`tag-glory` 同樣使用 `warn-tint`／`warn-ink`（排行榜四個王的稱號）；`tag-pending` 靛藍 tint／靛藍（「未開打」「進行中」）；戰績表近五場 `.w`／`.l` 用 `win-tint`／`win`、`loss-tint`／`loss`，內距改 `0 8px`。
 
 ### 區塊連結 Section link
 h2 同列右側，`--text-sm` 700 靛藍；hover `accent-strong` + underline。返回連結（「賽事列表」「球隊列表」「球員列表」，只在 ≥64rem 顯示）同色、600、44px 高、chevron 圖示。
