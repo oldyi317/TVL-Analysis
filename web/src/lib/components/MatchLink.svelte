@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { CurrentScore } from '#lib/data/types.js';
 	import type { StyleMatch } from '#lib/match.js';
 	import MatchCard from './MatchCard.svelte';
 
@@ -6,12 +7,19 @@
 		href,
 		match,
 		stage,
-		size = 'md'
-	}: { href: string; match: StyleMatch; stage?: string | null; size?: 'md' | 'lg' } = $props();
+		size = 'md',
+		currentScore
+	}: {
+		href: string;
+		match: StyleMatch;
+		stage?: string | null;
+		size?: 'md' | 'lg';
+		currentScore?: CurrentScore;
+	} = $props();
 </script>
 
 <a class="card-link" {href}>
-	<MatchCard {match} {stage} {size} />
+	<MatchCard {match} {stage} {size} {currentScore} />
 </a>
 
 <style>

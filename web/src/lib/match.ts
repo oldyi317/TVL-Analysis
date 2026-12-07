@@ -49,6 +49,7 @@ export function headToHeadText([a, b]: [number, number], nameA: string, nameB: s
 }
 
 export type StyleMatch = {
+	game_id?: number;
 	date: string;
 	weekday: string;
 	venue: string;

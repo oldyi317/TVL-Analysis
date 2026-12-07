@@ -14,6 +14,8 @@
 	import { chartOption } from '#lib/chart/spec.js';
 	import Chart from '#lib/chart/Chart.svelte';
 	import { contrastRatio, SURFACE, teamPalette } from '#lib/color.js';
+	import type { CurrentScore } from '#lib/data/types.js';
+	import type { StyleMatch } from '#lib/match.js';
 	import { currentSeason, GROUP_LABEL, seasonTeam, teams, teamsIn } from '#lib/site.js';
 	import {
 		demoSeason,
@@ -80,6 +82,60 @@
 	];
 
 	const menTeams = teamsIn(demoSeason.cup_id, 'men');
+
+	const ongoingDemo: { match: StyleMatch; score: CurrentScore } = {
+		match: {
+			game_id: 9001,
+			date: '2026-12-12',
+			weekday: '六',
+			start_time: '15:00',
+			venue: '屏東縣立體育館',
+			home: menTeams[0],
+			away: menTeams[2],
+			sets: []
+		},
+		score: {
+			group: 'men',
+			game_id: 9001,
+			status: 'ongoing',
+			sets: [
+				[25, 21],
+				[20, 25],
+				[14, 12]
+			],
+			home_sets_won: 1,
+			away_sets_won: 1,
+			golden_set: false,
+			fetched_at: '2026-12-12T15:42:00+08:00'
+		}
+	};
+
+	const finishedDemo: { match: StyleMatch; score: CurrentScore } = {
+		match: {
+			game_id: 9002,
+			date: '2026-12-12',
+			weekday: '六',
+			start_time: '13:00',
+			venue: '屏東縣立體育館',
+			home: menTeams[1],
+			away: menTeams[3],
+			sets: []
+		},
+		score: {
+			group: 'men',
+			game_id: 9002,
+			status: 'finished',
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 22]
+			],
+			home_sets_won: 3,
+			away_sets_won: 0,
+			golden_set: false,
+			fetched_at: '2026-12-12T14:15:00+08:00'
+		}
+	};
 
 	let dark = $state(false);
 
@@ -228,6 +284,8 @@
 		{#each sampleMatches as match (match.date)}
 			<MatchCard {match} />
 		{/each}
+		<MatchCard match={ongoingDemo.match} currentScore={ongoingDemo.score} />
+		<MatchCard match={finishedDemo.match} currentScore={finishedDemo.score} />
 	</div>
 </section>
 

@@ -8,13 +8,24 @@ const taipeiParts = new Intl.DateTimeFormat('en-US', {
 	hourCycle: 'h23'
 });
 
-function taipeiPartsOf(iso: string): Record<string, string> {
-	return Object.fromEntries(taipeiParts.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+function taipeiPartsOf(value: string | Date): Record<string, string> {
+	const date = value instanceof Date ? value : new Date(value);
+	return Object.fromEntries(taipeiParts.formatToParts(date).map((p) => [p.type, p.value]));
 }
 
 export function formatTaipeiMonthDay(iso: string): string {
 	const parts = taipeiPartsOf(iso);
 	return `${Number(parts.month)}/${Number(parts.day)}`;
+}
+
+export function formatTaipeiDate(value: string | Date): string {
+	const parts = taipeiPartsOf(value);
+	return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+export function formatTaipeiHourMinute(value: string | Date): string {
+	const parts = taipeiPartsOf(value);
+	return `${parts.hour}:${parts.minute}`;
 }
 
 export function formatTaipeiMinute(iso: string): string {

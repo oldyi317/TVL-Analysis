@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "current_scores.schema.json",
+  "title": "CurrentScores",
+  "description": "即時比分：比分服務對外回應的當天賽事比分。比分服務在有人讀取時向官網取得，不寫資料庫、不進 git；網站的賽事列表與單場頁在執行時讀取（ADR 0020）",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generated_at", "next_read_seconds", "matches"],
+  "properties": {
+    "version": { "const": 1 },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "\\+08:00$"
+    },
+    "next_read_seconds": {
+      "type": ["integer", "null"],
+      "minimum": 15,
+      "description": "頁面隔幾秒再來讀；null 表示這次開啟頁面不用再讀（開關關著，或今天已經沒有賽事要抓）"
+    },
+    "matches": {
+      "type": "array",
+      "description": "當天有即時比分的賽事；表定時間到了但官網還沒有比分的賽事不在裡面",
+      "items": {
+        "title": "CurrentScore",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group", "game_id", "status", "sets", "home_sets_won", "away_sets_won", "golden_set", "fetched_at"
+        ],
+        "properties": {
+          "group": { "type": "string", "enum": ["men", "women"] },
+          "game_id": { "type": "integer", "description": "官網賽事編號，與推播賽事檔的 game_id 相同" },
+          "status": { "type": "string", "enum": ["ongoing", "finished"], "description": "ongoing 進行中、finished 打完" },
+          "sets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "integer", "minimum": 0 }
+            },
+            "description": "各局比分 [主, 客]，依局次；正在打的那一局是官網當下的數字"
+          },
+          "home_sets_won": { "type": "integer", "minimum": 0, "maximum": 3 },
+          "away_sets_won": { "type": "integer", "minimum": 0, "maximum": 3 },
+          "golden_set": { "type": "boolean", "description": "這一場是不是黃金決勝局（只打一局）" },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "\\+08:00$",
+            "description": "這筆比分從官網取得的時間"
+          }
+        }
+      }
+    }
+  }
+}

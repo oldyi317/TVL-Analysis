@@ -9,6 +9,8 @@
 	import PostgameComparison from '#lib/components/PostgameComparison.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import type { BoxRow } from '#lib/boxScore.js';
+	import { resolveMatchCard } from '#lib/currentScores.js';
+	import { createCurrentScores } from '#lib/currentScores.svelte.js';
 	import { headToHeadText, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { sectionLink } from '#lib/links.js';
 	import { GROUP_LABEL } from '#lib/site.js';
@@ -19,6 +21,9 @@
 
 	const match = $derived(data.match);
 	const played = $derived(isPlayed(match));
+	const currentScores = createCurrentScores(() => ({ group: data.group, matches: [data.match] }));
+	const currentScore = $derived(currentScores.of(match.game_id));
+	const showWinProbNote = $derived(resolveMatchCard(match, currentScore).showWinProb);
 	const PREGAME_TITLE = '兩隊球隊指標對照';
 	const homeTotal = $derived(match.sets.reduce((sum, [h]) => sum + h, 0));
 	const awayTotal = $derived(match.sets.reduce((sum, [, a]) => sum + a, 0));
@@ -46,10 +51,12 @@
 
 <h1>{match.home.short_name} 對 {match.away.short_name}</h1>
 
-<MatchCard {match} stage={stageLabel(match.stage, match.week)} showSets={false} />
+<MatchCard {match} stage={stageLabel(match.stage, match.week)} showSets={false} {currentScore} />
 
 {#if data.pregame}
-	<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
+	{#if showWinProbNote}
+		<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
+	{/if}
 
 	<h2>賽前對戰比較</h2>
 	<ChartFrame

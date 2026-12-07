@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatTaipeiMinute, formatTaipeiMonthDay } from './datetime.js';
+import {
+	formatTaipeiDate,
+	formatTaipeiHourMinute,
+	formatTaipeiMinute,
+	formatTaipeiMonthDay
+} from './datetime.js';
 
 describe('formatTaipeiMonthDay', () => {
 	it('月日不補零', () => {
@@ -29,5 +34,24 @@ describe('formatTaipeiMinute', () => {
 
 	it('個位數月日時分補零', () => {
 		expect(formatTaipeiMinute('2026-03-04T05:06:07+08:00')).toBe('2026-03-04 05:06');
+	});
+});
+
+describe('formatTaipeiDate', () => {
+	it('支援 Date 與 ISO 字串並正確處理 UTC 跨日', () => {
+		expect(formatTaipeiDate(new Date('2026-12-11T23:30:00Z'))).toBe('2026-12-12');
+		expect(formatTaipeiDate('2026-12-12T15:59:59Z')).toBe('2026-12-12');
+		expect(formatTaipeiDate('2026-12-12T16:00:00Z')).toBe('2026-12-13');
+	});
+
+	it('月日個位數補零', () => {
+		expect(formatTaipeiDate('2026-03-04T05:06:07+08:00')).toBe('2026-03-04');
+	});
+});
+
+describe('formatTaipeiHourMinute', () => {
+	it('以 24 小時制顯示台北 HH:MM', () => {
+		expect(formatTaipeiHourMinute('2026-12-12T07:05:00Z')).toBe('15:05');
+		expect(formatTaipeiHourMinute(new Date('2026-12-12T16:09:00Z'))).toBe('00:09');
 	});
 });

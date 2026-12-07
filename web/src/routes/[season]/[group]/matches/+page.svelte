@@ -3,8 +3,10 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
+	import { resolveMatchCard } from '#lib/currentScores.js';
+	import { createCurrentScores } from '#lib/currentScores.svelte.js';
 	import { detailLink } from '#lib/links.js';
-	import { dayAnchors, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
+	import { dayAnchors, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
@@ -44,9 +46,13 @@
 		return () => window.removeEventListener('scroll', onScroll);
 	});
 
-	const anchors = $derived(dayAnchors(data.months.flatMap((month) => month.matches)));
+	const allMatches = $derived(data.months.flatMap((month) => month.matches));
+	const currentScores = createCurrentScores(() => ({ group: data.group, matches: allMatches }));
+	const anchors = $derived(dayAnchors(allMatches));
 
-	const hasUnplayed = $derived(data.months.some((month) => month.matches.some((m) => !isPlayed(m))));
+	const hasWinProb = $derived(
+		allMatches.some((m) => resolveMatchCard(m, currentScores.of(m.game_id)).showWinProb)
+	);
 
 	const matchHref = (game: number) =>
 		detailLink({ season: data.season.name, group: data.group }, 'matches', game);
@@ -78,13 +84,18 @@
 			<ol class="cards">
 				{#each month.matches as match, j (match.game_id)}
 					<li id={anchors.get(match)} class:rise={i === 0 && j < 6} style:--i={j + 1}>
-						<MatchLink href={matchHref(match.game_id)} {match} stage={stageLabel(match.stage, match.week)} />
+						<MatchLink
+							href={matchHref(match.game_id)}
+							{match}
+							stage={stageLabel(match.stage, match.week)}
+							currentScore={currentScores.of(match.game_id)}
+						/>
 					</li>
 				{/each}
 			</ol>
 		</section>
 	{/each}
-	{#if hasUnplayed}
+	{#if hasWinProb}
 		<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
 	{/if}
 {/if}
