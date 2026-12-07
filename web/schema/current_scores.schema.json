@@ -36,7 +36,12 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 5,
-            "items": { "$ref": "#/$defs/SetScore" },
+            "items": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "type": "integer", "minimum": 0 }
+            },
             "description": "各局比分 [主, 客]，依局次；正在打的那一局是官網當下的數字"
           },
           "home_sets_won": { "type": "integer", "minimum": 0, "maximum": 3 },
@@ -50,18 +55,6 @@
           }
         }
       }
-    }
-  },
-  "$defs": {
-    "SetScore": {
-      "type": "array",
-      "prefixItems": [
-        { "type": "integer", "minimum": 0 },
-        { "type": "integer", "minimum": 0 }
-      ],
-      "items": false,
-      "minItems": 2,
-      "maxItems": 2
     }
   }
 }
