@@ -1,9 +1,16 @@
 # 比分服務
 
-Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間換算台北日期。整包每天啟動；精簡版只在當天有賽事或賽事檔無法讀取、解析時啟動。其他分鐘不發請求。服務不儲存狀態，HTTP 請求一律回 404。
+Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間換算台北日期。整包每天啟動；精簡版只在當天有賽事或賽事檔無法讀取、解析時啟動。其他分鐘不發請求。
+
+正式站與預覽站可用 `GET /scores` 讀台北今天的即時比分。允許的來源可跨網域讀取 JSON，其他來源、缺少來源、其他路徑或方法都回 404。關閉讀取時回空清單，`next_read_seconds` 為 null。啟用時，這個欄位表示隔幾秒再讀，當天已經沒有賽事要抓時也是 null。
 
 | 設定 | 預設值 | 用途 |
 | --- | --- | --- |
+| `SCORES_ENABLED` | `false` | 啟用有人讀取時向官網抓比分 |
+| `SCORES_ORIGINS` | `https://vstat.tw,https://tommyyi0317.github.io` | 可讀來源，以半形逗號分隔 |
+| `SCORES_FETCH_SECONDS` | `15` | 同一場兩次向官網抓取至少相隔的秒數，下限 15 秒 |
+| `SCORES_READ_SECONDS` | `15` | 告知頁面隔幾秒再讀，下限 15 秒 |
+| `SCORES_WINDOW_HOURS` | `5` | 從表定開賽起最多抓幾小時 |
 | `FULL_TIME` | `09:23` | 每日整包的台北時間 |
 | `SLIM_TIMES` | `15:30,18:30,21:15` | 精簡版的台北時間，以半形逗號分隔，每項使用 HH:MM |
 | `FEED_URL` | `https://vstat.tw/push/matches.json` | 網站已發佈的推播賽事檔 |
@@ -13,5 +20,9 @@ Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間
 | `GITHUB_TOKEN` | secret（不放設定檔） | 呼叫 GitHub workflow dispatch 的 fine-grained token，限目標 repo，Actions 權限為 write |
 
 設定值放在 `wrangler.json` 的 `vars`；部署步驟、secret 怎麼產生與更換見 `docs/ops/daily-crawl.md`「比分服務」。GitHub 回非成功狀態時，每次排程最多嘗試三次，最後一次仍失敗就回報錯誤。
+
+有人讀取時才抓比分。每次向官網發出的請求在 10 秒後逾時。Cache API 將推播賽事檔保留 60 秒，每場的上次嘗試時間與比分則保留到台北午夜。官網暫時讀不到或還沒有分數時，回傳上一次讀到的比分與它原本的時間。快取每個機房各一份，可能提早消失，沒有資料庫。同一執行個體內同時讀同一場會共用一次官網請求。自訂網域支援快取，`*.workers.dev` 與本機的快取行為尚待確認。
+
+每次對官網的請求印一行 JSON。`match` 是官網路徑（如 `game/351`），`status` 是 HTTP 狀態碼（未收到回應為 null），`duration_ms` 是讀取和解析耗時，`parsed` 表示讀到可解析的比分表（含空表），`colo` 是執行機房代號（未提供為 null）。
 
 在本目錄用 Node.js 24 執行 `npm ci`、`npm run check`、`npm test`。

@@ -2,9 +2,14 @@ import { Validator, type Schema } from '@cfworker/json-schema';
 import schema from '../../web/schema/push_matches.schema.json' with { type: 'json' };
 import { taipeiTime } from '../../push/src/time.ts';
 
-const feedSchema = new Validator(schema as Schema, '2020-12');
+export const feedSchema = new Validator(schema as Schema, '2020-12');
 
 export interface Env {
+	SCORES_ENABLED: boolean;
+	SCORES_ORIGINS: string;
+	SCORES_FETCH_SECONDS: number;
+	SCORES_READ_SECONDS: number;
+	SCORES_WINDOW_HOURS: number;
 	FULL_TIME: string;
 	SLIM_TIMES: string;
 	FEED_URL: string;

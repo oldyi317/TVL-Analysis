@@ -42,6 +42,8 @@
 | 推播賽事檔 | `web/schema/push_matches.schema.json` | 發送服務的假資料由 `push/test/feed-fixture.ts` 產生，每次都對 schema 驗；`push/test/feed.test.ts` 確認同一批邊界值在 schema 與 `parseFeed` 的判定一致 |
 | 推播訂閱的登記內容 | 發送服務的登記入口（`push/src/validate.ts`） | `push/test/subscriptions.test.ts` 匯入網站的 `registerBody`（`web/src/lib/pushPrefs.ts`），送進真正的登記入口 |
 | 通知內容 | 發送服務的 `payloadOf`（`push/src/text.ts`） | `web/src/lib/pushFallback.test.ts` 用發送服務組出來的內容測後備顯示 |
+| 即時比分回應格式 | `web/schema/current_scores.schema.json` | `score/test/scores.test.mjs` 驗證讀取入口實際回傳的 JSON |
+| 官網賽事頁解析與勝局判定 | `tests/fixtures/match_page_samples.json` | `tests/test_match_page_samples.py` 與 `score/test/matchPage.test.mjs` 對同一批頁面比較各局比分、勝局數、黃金決勝局與狀態 |
 
 - 改其中一邊時，另一邊的測試會失敗，這是刻意的；三個套件的測試 `bash scripts/verify.sh` 都會跑。
 - 推播賽事檔的三個連結另由 `web/e2e/matches.e2e.ts` 確認在建好的站上打得開。

@@ -76,9 +76,9 @@ for (const [name, read] of [
 	});
 }
 
-test('所有 HTTP 路徑都回 404', async () => {
+test('未提供的 HTTP 路徑回 404', async () => {
 	for (const method of ['GET', 'POST']) {
-		assert.equal((await worker.fetch(new Request('https://test.invalid/score', { method }))).status, 404);
+		assert.equal((await worker.fetch(new Request('https://test.invalid/score', { method }), env)).status, 404);
 	}
 });
 

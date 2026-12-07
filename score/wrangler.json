@@ -8,6 +8,11 @@
 	"observability": { "enabled": true },
 	"triggers": { "crons": ["* * * * *"] },
 	"vars": {
+		"SCORES_ENABLED": false,
+		"SCORES_ORIGINS": "https://vstat.tw,https://tommyyi0317.github.io",
+		"SCORES_FETCH_SECONDS": 15,
+		"SCORES_READ_SECONDS": 15,
+		"SCORES_WINDOW_HOURS": 5,
 		"FULL_TIME": "09:23",
 		"SLIM_TIMES": "15:30,18:30,21:15",
 		"FEED_URL": "https://vstat.tw/push/matches.json",

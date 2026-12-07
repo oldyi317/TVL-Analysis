@@ -10,6 +10,7 @@ from datetime import date
 import re
 import time
 import sqlite3
+from typing import NamedTuple
 
 import requests
 from bs4 import BeautifulSoup
@@ -100,11 +101,17 @@ def scrape_match_page(prefix: str, game_id: int) -> dict | None:
     return parse_match_page(html, prefix, game_id)
 
 
-def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
-    gender = "M" if prefix == GAME_PAGE_PREFIXES["M"] else "F"
-    soup = BeautifulSoup(html, "html.parser")
+class ScoreTable(NamedTuple):
+    home_team: str
+    away_team: str
+    home_sets: list[int | None]
+    away_sets: list[int | None]
+    home_total: int | None
+    away_total: int | None
+    header_text: str
 
-    # ── 比分表 ──────────────────────────────────────────────
+
+def read_score_table(soup: BeautifulSoup) -> ScoreTable | None:
     score_table = soup.find("table", class_="match_table")
     if not score_table:
         return None
@@ -129,9 +136,22 @@ def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
     home_total = _safe_int(home_cells[6]) if len(home_cells) > 6 else None
     away_total = _safe_int(away_cells[6]) if len(away_cells) > 6 else None
 
-    # ── Game header ─────────────────────────────────────────
     gh = soup.find("div", class_="game_header")
     gh_text = gh.get_text(" | ", strip=True) if gh else ""
+
+    return ScoreTable(home_team, away_team, home_sets, away_sets, home_total, away_total, gh_text)
+
+
+def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
+    gender = "M" if prefix == GAME_PAGE_PREFIXES["M"] else "F"
+    soup = BeautifulSoup(html, "html.parser")
+
+    table = read_score_table(soup)
+    if table is None:
+        return None
+    home_sets, away_sets = table.home_sets, table.away_sets
+    home_total, away_total = table.home_total, table.away_total
+    gh_text = table.header_text
 
     # 日期: 2026-03-22 16:30:00
     date_m = re.search(r"(\d{4}-\d{2}-\d{2})", gh_text)
@@ -182,8 +202,8 @@ def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
         "round_name": round_name,
         "game_label": game_label,
         "is_golden_set": is_golden,
-        "home_team": home_team,
-        "away_team": away_team,
+        "home_team": table.home_team,
+        "away_team": table.away_team,
         "home_set1": home_sets[0],
         "home_set2": home_sets[1],
         "home_set3": home_sets[2],
