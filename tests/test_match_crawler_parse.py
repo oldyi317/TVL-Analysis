@@ -1,6 +1,9 @@
 from pathlib import Path
 
+import pytest
+
 from src.etl.match_crawler import parse_match_page
+from tests.conftest import match_page_with_sets
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -23,6 +26,46 @@ def test_unplayed_match_keeps_empty_scores():
         assert [match[f"{side}_set{i}"] for i in range(1, 6)] == [None] * 5
         assert match[f"{side}_total"] is None
         assert match[f"{side}_sets_won"] is None
+
+
+def _score_fields(match) -> list:
+    return [match[f"{side}_{col}"] for side in ("home", "away") for col in ("set1", "set2", "set3", "set4", "set5", "total", "sets_won")]
+
+
+@pytest.mark.parametrize(
+    "home_sets, away_sets, golden",
+    [
+        ([5], [5], False),
+        ([15], [14], False),
+        ([16], [18], False),
+        ([25], [20], False),
+        ([25, 25, 10], [20, 20, 5], False),
+        ([25, 20, 25, 20, 14], [20, 25, 20, 25, 13], False),
+        ([14], [14], True),
+    ],
+)
+def test_unfinished_match_writes_no_scores(home_sets, away_sets, golden):
+    match = parse_match_page(match_page_with_sets(home_sets, away_sets, golden), "game", 301)
+    assert (match["match_date"], match["home_team"], match["away_team"]) == ("2025-12-01", "屏東台電男排", "雲林美津濃")
+    assert _score_fields(match) == [None] * 14
+
+
+@pytest.mark.parametrize(
+    "home_sets, away_sets, golden, sets_won",
+    [
+        ([25, 25, 25], [20, 20, 20], False, (3, 0)),
+        ([25, 20, 25, 25], [20, 25, 20, 20], False, (3, 1)),
+        ([25, 20, 25, 20, 13], [20, 25, 20, 25, 15], False, (2, 3)),
+        ([15], [8], True, (1, 0)),
+    ],
+)
+def test_finished_match_scores_written_as_is(home_sets, away_sets, golden, sets_won):
+    match = parse_match_page(match_page_with_sets(home_sets, away_sets, golden), "game", 301)
+    pad = [None] * (5 - len(home_sets))
+    assert _score_fields(match) == [
+        *home_sets, *pad, sum(home_sets), sets_won[0],
+        *away_sets, *pad, sum(away_sets), sets_won[1],
+    ]
 
 
 def test_missing_score_table():

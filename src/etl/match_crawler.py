@@ -18,6 +18,7 @@ from pathlib import Path
 from src.etl import official_site
 from src.utils.db_config import get_connection
 from src.utils.logger import get_logger
+from src.utils.match_status import is_finished, sets_won
 from src.utils.constants import (
     GAME_PAGE_PREFIXES,
     ROUND_STAGE_ALIAS,
@@ -128,19 +129,6 @@ def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
     home_total = _safe_int(home_cells[6]) if len(home_cells) > 6 else None
     away_total = _safe_int(away_cells[6]) if len(away_cells) > 6 else None
 
-    # 計算勝局數；各局全空（未開打）寫 None 而非 0
-    if all(s is None for s in home_sets + away_sets):
-        home_sets_won = away_sets_won = None
-    else:
-        home_sets_won = sum(
-            1 for h, a in zip(home_sets, away_sets)
-            if h is not None and a is not None and h > a
-        )
-        away_sets_won = sum(
-            1 for h, a in zip(home_sets, away_sets)
-            if h is not None and a is not None and a > h
-        )
-
     # ── Game header ─────────────────────────────────────────
     gh = soup.find("div", class_="game_header")
     gh_text = gh.get_text(" | ", strip=True) if gh else ""
@@ -173,6 +161,17 @@ def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
     if not match_date:
         logger.warning("[%s/%d] 無法解析日期，跳過", prefix, game_id)
         return None
+
+    # 還沒打完的賽事不寫任何比分，在資料庫裡和未開打賽事一樣：下游一律把勝局數有值當成已有賽果（#392）
+    set_scores = list(zip(home_sets, away_sets))
+    if is_finished(set_scores, is_golden):
+        home_sets_won, away_sets_won = sets_won(set_scores, is_golden)
+    else:
+        shown = [pair for pair in set_scores if pair != (None, None)]
+        if shown:
+            logger.info("[%s/%d] 還沒打完，不寫比分（官網目前 %s）", prefix, game_id, shown)
+        home_sets = away_sets = [None] * 5
+        home_total = away_total = home_sets_won = away_sets_won = None
 
     return {
         "game_id": game_id,

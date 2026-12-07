@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -32,6 +33,23 @@ def connect_seeded(db_path):
     conn.executescript(SCHEMA_SQL.read_text(encoding="utf-8"))
     apply_team_seed(conn)
     return conn
+
+
+def match_page_with_sets(home_sets, away_sets, golden=False) -> str:
+    """把打完的 match_game_sample.html 換成指定的各局比分。
+
+    不是實際抓到的頁面：官網比賽中的賽事頁還沒存過，這裡假設它和打完的頁面同一個版面，
+    只是還沒打的局留空（#392，12/12 比賽日存一份實際頁面對照）。
+    """
+    html = (ROOT / "tests" / "fixtures" / "match_game_sample.html").read_text(encoding="utf-8")
+    for team, scores in (("屏東台電男排", home_sets), ("雲林美津濃", away_sets)):
+        cells = [str(s) for s in scores] + [""] * (5 - len(scores)) + [str(sum(scores))]
+        row = f"<tr><td>{team}</td>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+        html, replaced = re.subn(rf"<tr><td>{team}</td>.*?</tr>", row, html)
+        assert replaced == 1
+    if golden:
+        html = html.replace("Game 301", "Game 301-1 (黃金決勝局)")
+    return html
 
 
 def seed_player(conn, player_id, name, gender="M", height=None, weight=None):

@@ -56,14 +56,6 @@ def test_update_overwrites_zero_sets_won_with_null(conn):
     assert _db(conn)[2:] == (None, None)
 
 
-def test_partial_sets_still_counted(conn):
-    html = (FIXTURES / "match_game_sample.html").read_text(encoding="utf-8")
-    html = html.replace("<td>25</td><td>25</td><td>25</td>", "<td>25</td><td></td><td></td>")
-    html = html.replace("<td>20</td><td>20</td><td>20</td>", "<td>20</td><td></td><td></td>")
-    partial = parse_match_page(html, "game", 301)
-    assert (partial["home_sets_won"], partial["away_sets_won"]) == (1, 0)
-
-
 def test_update_keeps_existing_start_time_and_venue(conn):
     match = _parse("match_game_sample.html")
     upsert_match(conn, match)
