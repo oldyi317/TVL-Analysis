@@ -1,0 +1,64 @@
+# #395 量測官網賽事頁在賽事進行中的更新頻率與版面（2026-12-12、12-13 專用，由維護者手動啟動，不寫回資料庫或 git）。
+name: match-page-sampling
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 目標日期（YYYY-MM-DD，例 2026-12-12；留空則用台北今天）
+        type: string
+        required: false
+        default: ""
+      fast:
+        description: 每 10 秒取樣的那一場（例 game/351；留空則用當天最早開賽那一場）
+        type: string
+        required: false
+        default: ""
+      only:
+        description: 只量哪幾場，逗號分隔（例 wgame/293,game/351；留空則量當天全部賽事）
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+      - name: 安裝 Python 依賴
+        run: pip install -r requirements.txt
+      - name: 取樣官網賽事頁
+        env:
+          SAMPLE_DATE: ${{ inputs.date }}
+          SAMPLE_FAST: ${{ inputs.fast }}
+          SAMPLE_ONLY: ${{ inputs.only }}
+        run: |
+          args=(--out "$RUNNER_TEMP/sampling" --max-minutes 330)
+          if [ -n "$SAMPLE_DATE" ]; then
+            args+=(--date "$SAMPLE_DATE")
+          fi
+          if [ -n "$SAMPLE_FAST" ]; then
+            args+=(--fast "$SAMPLE_FAST")
+          fi
+          if [ -n "$SAMPLE_ONLY" ]; then
+            args+=(--only "$SAMPLE_ONLY")
+          fi
+          python -m src.etl.match_page_sampler run "${args[@]}"
+      - name: 產生執行摘要
+        if: always()
+        run: python -m src.etl.match_page_sampler summary --out "$RUNNER_TEMP/sampling" >> "$GITHUB_STEP_SUMMARY"
+      - name: 上傳取樣紀錄與頁面
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: match-page-sampling-${{ github.run_id }}
+          path: ${{ runner.temp }}/sampling
+          if-no-files-found: warn
