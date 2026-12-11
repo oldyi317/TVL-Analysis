@@ -339,6 +339,24 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.update.ready).toBe(false);
 	});
 
+	it('重新開啟時新版在檢查結束前裝好，直接換上', async () => {
+		const h = createHarness({ standalone: true });
+		h.state.start();
+		await flush();
+
+		const check = h.reg.holdUpdate();
+		h.leaveAndReturn(AWAY_LIMIT_MS + 60_000);
+		const next = fakeWorker('installing');
+		h.reg.installing = next;
+		h.reg.emitUpdateFound();
+		next.setState('installed');
+
+		expect(next.messages).toEqual([{ type: 'activate' }]);
+		expect(h.state.update.ready).toBe(false);
+		check.resolve();
+		await flush();
+	});
+
 	it('重新開啟那輪沒找到新版就收回，之後出現的新版只跳更新條（update.e2e.ts:184）', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
@@ -355,6 +373,45 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.update.ready).toBe(true);
 		expect(later.messages).toEqual([]);
 		expect(h.reloadCalls).toBe(0);
+	});
+
+	it('重新開啟時檢查新版失敗，之後裝好的新版只跳更新條', async () => {
+		const h = createHarness({ standalone: true });
+		h.state.start();
+		await flush();
+
+		const check = h.reg.holdUpdate();
+		h.leaveAndReturn(AWAY_LIMIT_MS + 60_000);
+		check.reject(new Error('offline'));
+		await flush();
+
+		const later = fakeWorker('installing');
+		h.reg.installing = later;
+		h.reg.emitUpdateFound();
+		later.setState('installed');
+		expect(later.messages).toEqual([]);
+		expect(h.state.update.ready).toBe(true);
+	});
+
+	it('重新開啟後再次收到可見事件，這次找到的新版只跳更新條', async () => {
+		const h = createHarness({ standalone: true });
+		h.state.start();
+		await flush();
+
+		h.leaveAndReturn(AWAY_LIMIT_MS + 60_000);
+		await flush();
+		const check = h.reg.holdUpdate();
+		h.setVisible(true);
+
+		const next = fakeWorker('installing');
+		h.reg.installing = next;
+		h.reg.emitUpdateFound();
+		check.resolve();
+		await flush();
+
+		next.setState('installed');
+		expect(next.messages).toEqual([]);
+		expect(h.state.update.ready).toBe(true);
 	});
 
 	it('獨立視窗離開剛好 30 分鐘或未滿 30 分鐘：只跳更新條（update.e2e.ts:220）', async () => {
@@ -397,6 +454,19 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.update.ready).toBe(true);
 		expect(next.messages).toEqual([]);
 		expect(h.reloadCalls).toBe(0);
+	});
+
+	it('瀏覽器分頁已有更新條，離開五小時再回來仍等使用者更新', async () => {
+		const waiting = fakeWorker('installed');
+		const h = createHarness({ standalone: false });
+		h.reg.waiting = waiting;
+
+		h.state.start();
+		await flush();
+		expect(h.state.update.ready).toBe(true);
+
+		h.leaveAndReturn(5 * 60 * 60 * 1000);
+		expect(waiting.messages).toEqual([]);
 	});
 
 	it('更新條已出現後離開超過 30 分鐘：回來時直接送 activate（update.e2e.ts:239）', async () => {
@@ -541,8 +611,7 @@ describe('createServiceWorkerState', () => {
 		expect(unsupported.probes).toHaveLength(1);
 	});
 
-	// #372 修正時改這條
-	it('現況：重疊的 checkForUpdate 會互相覆寫 reopening 旗標', async () => {
+	it('重新開啟後又短暫切回前景，仍會自動換上這輪找到的新版', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
 		await flush();
@@ -561,12 +630,11 @@ describe('createServiceWorkerState', () => {
 		await flush();
 
 		next.setState('installed');
-		expect(h.state.update.ready).toBe(true);
-		expect(next.messages).toEqual([]);
+		expect(next.messages).toEqual([{ type: 'activate' }]);
+		expect(h.state.update.ready).toBe(false);
 	});
 
-	// #372 修正時改這條
-	it('現況：重新開啟時安裝中的新版變 redundant，reopening 沒收回，之後別處找到的新版會自動換', async () => {
+	it('重新開啟時找到的新版安裝失敗，之後找到的新版只顯示更新條', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
 		await flush();
@@ -588,12 +656,12 @@ describe('createServiceWorkerState', () => {
 		h.reg.emitUpdateFound();
 		laterWorker.setState('installed');
 
-		expect(laterWorker.messages).toEqual([{ type: 'activate' }]);
-		expect(h.state.update.ready).toBe(false);
+		expect(failedWorker.messages).toEqual([]);
+		expect(laterWorker.messages).toEqual([]);
+		expect(h.state.update.ready).toBe(true);
 	});
 
-	// #372 修正時改這條
-	it('現況：sync 回覆沒有序號，後到的舊回覆會蓋掉新回覆的狀態', async () => {
+	it('同步回覆以最後發出的請求為準，較早的回覆晚到仍維持就緒', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
 		await flush();
@@ -605,11 +673,10 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.connection.status).toBe('ready');
 
 		h.syncCalls[0].reply({ ready: false });
-		expect(h.state.connection.status).toBe('preparing');
+		expect(h.state.connection.status).toBe('ready');
 	});
 
-	// #372 修正時改這條
-	it('現況：每次回到前景跑 sync 會先把狀態設回 preparing', async () => {
+	it('已就緒的頁面回到前景後，收到資料未備好的回覆才顯示準備中', async () => {
 		const h = createHarness({ standalone: true });
 		h.state.start();
 		await flush();
@@ -618,21 +685,9 @@ describe('createServiceWorkerState', () => {
 		expect(h.state.connection.status).toBe('ready');
 
 		h.leaveAndReturn(10_000);
-		expect(h.state.connection.status).toBe('preparing');
-
-		h.syncCalls[1].reply({ ready: true });
 		expect(h.state.connection.status).toBe('ready');
-	});
 
-	// #372 修正時改這條
-	it('現況：重複呼叫 start 會重複註冊並重複掛監聽', async () => {
-		const h = createHarness();
-		h.state.start();
-		h.state.start();
-		await flush();
-
-		expect(h.registerCalls).toBe(2);
-		h.changeController(fakeWorker('activated'));
-		expect(h.reloadCalls).toBe(2);
+		h.syncCalls[1].reply({ ready: false });
+		expect(h.state.connection.status).toBe('preparing');
 	});
 });

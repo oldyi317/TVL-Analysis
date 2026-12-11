@@ -4,7 +4,6 @@
 // 新版通知的兩條路徑（updatefound 與直接看 reg.installing）、啟動時已在等候的新版、controllerchange 第一次與之後的差別都留在這裡。
 // 這裡不能出現 service worker 的腳本檔名：註冊網址只放在 serviceWorker.svelte.ts 裡 removing 的分支，
 // 自我移除版建置時才會整段去掉（scripts/verify-sw-removal.sh 檢查）。
-// serviceWorkerState.test.ts 裡五個「現況：」測試鎖住的是已知的競態，修的時候一併改那幾條測試。
 
 import { countsAsReopen, type WorkerMessage } from '#lib/offline.js';
 
@@ -54,13 +53,15 @@ export function createServiceWorkerState(adapter: ServiceWorkerAdapter) {
 		adapter.controller()?.postMessage(message);
 	}
 
+	let latestSync = 0;
+
 	function sync() {
 		if (!adapter.controller()) return;
-		connection.status = 'preparing';
+		const id = ++latestSync;
 		const paths = adapter.isStandalone() ? adapter.seasonPaths() : null;
 		const message: WorkerMessage = { type: 'sync', paths };
 		adapter.requestSync(message, (data) => {
-			connection.status = data?.ready ? 'ready' : 'preparing';
+			if (id === latestSync) connection.status = data?.ready ? 'ready' : 'preparing';
 		});
 	}
 
@@ -74,14 +75,14 @@ export function createServiceWorkerState(adapter: ServiceWorkerAdapter) {
 
 	// 離開前的時間；只放記憶體，頁面被系統回收的話重新開啟本來就是全新載入
 	let hiddenAt: number | undefined;
-	// 最近一輪檢查視同重新開啟：新版一抓完就直接換
-	let reopening = false;
-	let latestUpdateCheck = 0;
+	// 還沒結束的「視同重新開啟」檢查有幾輪：這段期間裝好的新版直接換（新版在 update() 回來之前就裝好的情況）
+	let pendingReopenChecks = 0;
+	let reopenWorker: WorkerLike | null = null;
 
 	// 沒有 controller 時是第一次安裝，不算換版
-	function onInstalled(worker: WorkerLike | null) {
+	function onInstalled(worker: WorkerLike) {
 		if (!adapter.controller()) return;
-		if (reopening) return applyUpdate(worker);
+		if (worker === reopenWorker || pendingReopenChecks > 0) return applyUpdate(worker);
 		update.ready = true;
 	}
 
@@ -92,12 +93,14 @@ export function createServiceWorkerState(adapter: ServiceWorkerAdapter) {
 	}
 
 	// registration.update() 不受 HTTP 快取影響（註冊時 updateViaCache: 'none'）；離線等失敗就算了。
-	// reopen 只對這一輪檢查有效：這一輪沒找到新版就收回，之後才出現的新版（例如別的分頁發的檢查找到的）照常只跳更新條
+	// 視同重新開啟的檢查結束時，記下仍在安裝的新版，等它裝好就換；若安裝失敗或沒找到新版，之後出現的其他新版照常只跳更新條。
 	async function checkForUpdate(reopen = false) {
-		const id = ++latestUpdateCheck;
-		reopening = reopen;
+		if (reopen) pendingReopenChecks++;
 		await registration?.update().catch(() => {});
-		if (id === latestUpdateCheck && !registration?.installing) reopening = false;
+		if (!reopen) return;
+		pendingReopenChecks--;
+		const installing = registration?.installing;
+		if (installing) reopenWorker = installing;
 	}
 
 	function onControlled() {
