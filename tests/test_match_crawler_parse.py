@@ -18,6 +18,16 @@ def test_played_match_scores():
     assert (match["home_sets_won"], match["away_sets_won"]) == (3, 0)
 
 
+# 官網 Total 欄只加打完的局，最後一分剛出現時還沒加進最後一局；每日更新照官網那一格寫，下一次執行重抓時改正（#395、#398）。
+def test_last_point_keeps_official_totals():
+    html = (FIXTURES / "match_pages/wgame_294_last_point.html").read_text(encoding="utf-8")
+    match = parse_match_page(html, "wgame", 294)
+    assert [match[f"home_set{i}"] for i in range(1, 6)] == [25, 27, 25, None, None]
+    assert [match[f"away_set{i}"] for i in range(1, 6)] == [19, 25, 17, None, None]
+    assert (match["home_sets_won"], match["away_sets_won"]) == (3, 0)
+    assert (match["home_total"], match["away_total"]) == (52, 44)
+
+
 def test_unplayed_match_keeps_empty_scores():
     html = (FIXTURES / "match_game_unplayed_sample.html").read_text(encoding="utf-8")
     match = parse_match_page(html, "game", 301)

@@ -36,11 +36,9 @@ def connect_seeded(db_path):
 
 
 def match_page_with_sets(home_sets, away_sets, golden=False) -> str:
-    """把打完的 match_game_sample.html 換成指定的各局比分。
-
-    不是實際抓到的頁面：官網比賽中的賽事頁還沒存過，這裡假設它和打完的頁面同一個版面，
-    只是還沒打的局留空（#392，12/12 比賽日存一份實際頁面對照）。
-    """
+    """把打完的頁面換成指定比分，還沒打的局留空。
+    #395 在 2026-12-12、12-13 存下的進行中頁面與打完的頁面版面相同，還沒打的局也留空。
+    官網剛開的局先顯示 0、0，Total 欄只加打完的局。"""
     html = (ROOT / "tests" / "fixtures" / "match_game_sample.html").read_text(encoding="utf-8")
     for team, scores in (("屏東台電男排", home_sets), ("雲林美津濃", away_sets)):
         cells = [str(s) for s in scores] + [""] * (5 - len(scores)) + [str(sum(scores))]

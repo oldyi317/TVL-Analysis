@@ -1,6 +1,6 @@
 # 發送服務維運：部署、驗證與日常查詢
 
-發送服務替本站把推播（賽果摘要、今日賽事）送到球迷裝置。程式在 repo 的 `push/`，跑在 Cloudflare 的免費方案，狀態存在 D1。網站本身是 GitHub Pages 上的靜態站（`https://vstat.tw`），發送服務是本站唯一在執行期運作的部分。介面、入口、通知內容與資料表的細節在 [`push/README.md`](../../push/README.md)；為什麼狀態存 D1、不重發怎麼做，見 `docs/adr/0014-push-service-state-in-d1-claim-by-conditional-write.md`；網域為什麼是 `vstat.tw`，見 `docs/adr/0013-site-moves-to-own-domain.md`。
+發送服務替本站把推播（賽果摘要、今日賽事）送到球迷裝置。程式在 repo 的 `push/`，跑在 Cloudflare 的免費方案，狀態存在 D1。網站本身是 GitHub Pages 上的靜態站（`https://vstat.tw`），本站在執行期運作的部分有發送服務與比分服務。介面、入口、通知內容與資料表的細節在 [`push/README.md`](../../push/README.md)；為什麼狀態存 D1、不重發怎麼做，見 `docs/adr/0014-push-service-state-in-d1-claim-by-conditional-write.md`；網域為什麼是 `vstat.tw`，見 `docs/adr/0013-site-moves-to-own-domain.md`。
 
 這份文件寫流程：做什麼、什麼時候做、預期看到什麼。指令以 `push/README.md` 為準，這裡只指到它的章節，不重抄；README 沒有的步驟才在這裡寫出完整命令。
 

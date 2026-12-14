@@ -56,6 +56,6 @@ export function parseMatchPage(html: string) {
 
 	const wins = Math.max(home_sets_won, away_sets_won);
 	const status = wins >= (golden_set ? 1 : 3) ? 'finished' :
-		sets.some(([h, a]) => h || a) ? 'ongoing' : 'unplayed';
+		sets.length ? 'ongoing' : 'unplayed';
 	return { sets, home_sets_won, away_sets_won, golden_set, status } as const;
 }

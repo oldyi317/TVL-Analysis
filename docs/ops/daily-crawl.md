@@ -7,6 +7,7 @@
 
 - 觸發來源：(1) 比分服務（下一節）每天台北 09:23 啟動整包；當天有賽事時，另在 15:30、18:30、21:15 各啟動一次精簡版（只抓當天場次的比分與單場數據，再重算賽前勝率）。都跑在雲端、寫入，有實質變更才 commit 並部署網站，發送服務讀到新賽果就發賽果摘要，所以比賽日的賽果當天進站。
   執行當下還沒打完的賽事不進資料庫：比分爬蟲把它的各局比分、總分、勝局數都留 NULL（和未開打賽事一樣），打完之後的那次執行才整場寫入，賽果摘要也到那時才發。
+  已知現象（#395）：官網比分表的 `Total` 欄只加打完的局，且在一局打完後 0–70 秒才加進去，若每日更新剛好在最後一分出現後那幾十秒抓到，各局比分與勝局數都對、資料庫的總分會少最後一局，單場數據寫入時也會多一則總分不符的警告。下一次執行會重抓並覆寫，總分會自動改正。
   (2) workflow 自己的 schedule（cron 01:23 UTC）是備援排程，實際常晚 4–7 小時。它先查過去 24 小時有沒有由 `workflow_dispatch` 啟動且成功的 run：有就略過、成功結束；沒有就在雲端整包、寫入，跑完再讓那次 run 失敗，由 GitHub 寄失敗通知（見「收到備援排程的失敗通知」）。
   一天跑多次無害，`.db` 沒有實質變更就不 commit；執行中的 run 不會被取消，後來的排隊等它跑完；排隊的位置只有一個，再來新的會取代還在排隊的那一個。
 - 筆電 timer `tvl-crawl-trigger` 已在 #294 停用，`setup_runner.sh` 不再安裝它。比分服務故障、一時修不好時，可以暫時跑 `bash scripts/setup_crawl_trigger.sh` 重裝當臨時觸發（筆電要開機），修好後 `systemctl --user disable --now tvl-crawl-trigger.timer` 停掉；這支腳本在 #296 與筆電 runner 一起退役。
@@ -16,7 +17,7 @@
 
 ## 比分服務（`tvl-score`）
 
-程式、判斷規則與設定值在 `score/`，設定值的表見 `score/README.md`。服務不存狀態、沒有網址（`workers_dev: false`），cron 每分鐘呼叫一次，由程式依台北時間決定要不要呼叫 GitHub 啟動這個 workflow（帶 `mode`；`DRY_RUN` 為真時另帶 `dry_run: true`）。
+程式、判斷規則與設定值在 `score/`，設定值的表見 `score/README.md`。服務不存狀態，有對外網址 `score.vstat.tw`（`workers_dev: false`），只提供 `GET /scores`（見下方「即時比分」）；cron 每分鐘呼叫一次，由程式依台北時間決定要不要呼叫 GitHub 啟動這個 workflow（帶 `mode`；`DRY_RUN` 為真時另帶 `dry_run: true`）。
 
 ### 部署
 
@@ -24,7 +25,7 @@
 
 1. 在 `score/` 底下 `npm ci`（Node 24，`score/` 有自己的 `package.json`）。之後的 wrangler 都用 `node_modules/.bin/wrangler`，版本由 `package.json` 鎖。
 2. wrangler 登入 Cloudflare：`node_modules/.bin/wrangler login`；`node_modules/.bin/wrangler whoami` 印得出帳號就是登入有效。與發送服務同一個帳號。
-3. `node_modules/.bin/wrangler deploy`。輸出要看到 `schedule: * * * * *` 與 `wrangler.json` 裡的各項設定值。
+3. `node_modules/.bin/wrangler deploy`。輸出要看到 `schedule: * * * * *` 與 `wrangler.json` 裡的各項設定值。`wrangler.json` 的 `routes` 會在部署時把 `score.vstat.tw` 綁上，Cloudflare 自己建 DNS 紀錄與憑證，條件是 `score.vstat.tw` 不能已經有 CNAME 紀錄。
 4. 第一次部署、或 token 要換時：維護者自己在另一個終端機跑 `bash scripts/score_token_wizard.sh`（見下一節）。secret 要排在第一次部署之後存，服務還沒部署時 wrangler 會問要不要先建同名服務。
 
 `DRY_RUN` 要改，改 `score/wrangler.json` 開 PR，合併後重新部署；不要在 Cloudflare 後台改，下一次部署會被設定檔蓋回去。
@@ -55,6 +56,51 @@ node_modules/.bin/wrangler deploy --var SLIM_TIMES:HH:MM --var FEED_URL:https://
 ```
 
 `HH:MM` 填幾分鐘後的台北時間；賽事檔指到不存在的網址時讀檔失敗，照規則當作有賽事。看到那一分鐘的 run 之後，立刻不帶 `--var` 再 `node_modules/.bin/wrangler deploy` 一次，設定就回到 `wrangler.json`（沒加 `--keep-vars` 時，部署會以設定檔的值為準）。
+
+### 即時比分
+
+**資料從哪裡來**
+
+比賽日，賽事列表與單場頁的賽事卡片會在執行時向 `https://score.vstat.tw/scores` 讀進行中賽事的即時比分，其他頁面不讀（決定與來歷見 `docs/adr/0020-live-score-fetched-on-demand-by-score-service.md`）。對外只有 `GET /scores`，只回應來源為 `https://vstat.tw` 或 `https://tommyyi0317.github.io` 的讀取，其他來源、缺少來源、其他路徑或方法都回 404。
+
+有人讀的時候，比分服務才向官網 `tvl.ctvba.org.tw` 抓賽事頁（男子組 `game/<編號>`、女子組 `wgame/<編號>`）。只抓推播賽事檔（`FEED_URL`，預設 `https://vstat.tw/push/matches.json`）裡符合這些條件的賽事：日期是台北今天、已到表定開賽時間、距表定開賽不超過 `SCORES_WINDOW_HOURS`（5）小時、推播賽事檔裡還沒有勝局數。同一場在 `SCORES_FETCH_SECONDS`（15）秒內只抓一次；官網顯示打完之後不再抓。官網比分表有任何一局有數字（包含剛開局的 0–0）就算進行中；比分表全空白時回應裡沒有這一場，賽事卡片維持未開打的樣子。比分只放在 Cloudflare 的短暫快取（每個機房各一份，留到台北午夜），不進資料庫、不進 git。
+
+**開關與間隔在哪裡改**
+
+開關與間隔都在 `score/wrangler.json` 的 `vars`：`SCORES_ENABLED`（布林值，預設 `false`）、`SCORES_FETCH_SECONDS`（`15`）、`SCORES_READ_SECONDS`（`15`，回應裡的 `next_read_seconds`，告訴頁面隔幾秒再讀）。兩個間隔的下限都是 15 秒，程式會擋住更小的值。要改就改設定檔、開 PR，合併後由維護者重新部署，不要在 Cloudflare 後台改（同 `DRY_RUN` 的規矩）。
+
+`SCORES_ENABLED` 程式只認布林值的 `true`（`score/src/scores.ts` 的 `env.SCORES_ENABLED === true`）。`wrangler deploy --var` 帶進去的值是字串，所以 `--var SCORES_ENABLED:true` 打不開，要打開只能改設定檔再部署。
+
+兩個 15 秒的依據來自 #395 的量測（2026-12-12、12-13）：官網每得一分更新一次；10 秒取樣下相鄰兩次比分變動的中位數是 30 秒、最短 10 秒；每 20 秒抓一次有 1–2% 的變動會一次差兩分以上，30 秒是 7–8%。兩個間隔都是 15 秒時，賽事卡片最慢落後官網約 30 秒。
+
+**怎麼看對官網的請求紀錄**
+
+在 `score/` 底下跑 `node_modules/.bin/wrangler tail`。每次對官網的請求印一行 JSON：`match`（官網路徑，如 `game/351`）、`status`（HTTP 狀態碼，沒收到回應是 `null`）、`duration_ms`、`parsed`（有沒有讀到可解析的比分表，含空表）、`colo`（執行的機房代號）。過去的紀錄到 Cloudflare 後台 `tvl-score` 的 Logs 找。
+
+自己讀一次回應：
+
+```bash
+curl -s -H 'Origin: https://vstat.tw' https://score.vstat.tw/scores
+```
+
+**訪客看不到比分時依序查什麼**
+
+1. 這一場是不是台北今天、表定開賽時間到了沒、站上是不是已經有賽果（有賽果就用站上的資料，不顯示即時比分）。
+2. 用上面的 `curl` 讀一次：連不上是網域沒綁好或服務沒部署；回 404 是來源標頭不對；清單是空的而且 `next_read_seconds` 是 `null`，是開關關著，或今天已經沒有要抓的賽事；清單是空的但 `next_read_seconds` 是數字，是推播賽事檔讀不到或格式不對，或賽事的表定開賽時間還沒到。
+3. 回應裡沒有那一場：看 `wrangler tail`。那一場的紀錄 `status` 不是 200 是官網擋下或官網出錯；`parsed` 是 `false` 是官網版面變了（兩邊的解析要一起改，見 `score/src/matchPage.ts` 檔頭）；完全沒有那一場的紀錄，是推播賽事檔裡沒有這一場、那一場沒有表定開賽時間、已經有勝局數、或超過表定開賽後五小時。
+4. 官網那一場的比分表是不是還全空白（表定開賽時間到了不等於開打，2026-12-12 量到晚 36 與 71 分鐘才開始）。官網沒有比分，本站就不顯示。
+5. 黃金決勝局在官網是另一個賽事編號，不在推播賽事檔裡，第一版抓不到。
+6. 訪客那一邊：頁面要在前景、裝置要有網路才會讀；還沒換到新版網站的訪客看不到（見 `docs/ops/service-worker.md`）。
+
+**怎麼關掉**
+
+一般關閉是把 `score/wrangler.json` 的 `SCORES_ENABLED` 改回 `false`，開 PR 合併後重新部署。緊急要關時，可在 `score/` 底下跑：
+
+```bash
+node_modules/.bin/wrangler deploy --var SCORES_ENABLED:false
+```
+
+`--var` 帶入的是字串，不等於布林值 `true`，會立刻關掉；事後再補改設定檔的 PR，下一次不帶 `--var` 的部署會回到設定檔的值。開關關著時，回應是空清單、`next_read_seconds` 是 `null`，比分服務不對官網也不對站上發任何請求，頁面讀一次就不再讀，賽事卡片和沒有即時比分時一樣。
 
 ## 備援期間改用筆電 runner
 
