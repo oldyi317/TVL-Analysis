@@ -47,4 +47,5 @@
 
 - 改其中一邊時，另一邊的測試會失敗，這是刻意的；三個套件的測試 `bash scripts/verify.sh` 都會跑。
 - 推播賽事檔的三個連結另由 `web/e2e/matches.e2e.ts` 確認在建好的站上打得開。
-- 比分服務在執行期直接用 schema 驗（`score/src/schedule.ts`），不在這張表裡。
+- 比分服務的定時觸發在執行期直接用 schema 驗（`score/src/schedule.ts`），不在這張表裡。即時比分的讀取（`score/src/scores.ts`）用發送服務的 `parseFeed`，不用 schema：用 schema 驗整份賽事檔在 Cloudflare 上一次要 10–24 毫秒，超過免費方案每次 10 毫秒的 CPU 時間（#398）。
+- `push/`、`score/` 的單元測試跑在 Node，測不到 Cloudflare 執行環境才有的限制。把全域的 `fetch` 放進物件屬性時包一層 `(input, init) => fetch(input, init)`，直接放會在呼叫時丟 `Illegal invocation`。改到 `score/` 的入口或讀取路徑時，照 `docs/ops/daily-crawl.md`「改了讀取的程式之後怎麼實測」用暫時部署實際讀一次。

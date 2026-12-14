@@ -1,7 +1,8 @@
+import { parseFeed } from '../../push/src/feed.ts';
 import type { Feed, FeedMatch } from '../../push/src/types.ts';
 import { taipeiTime } from '../../push/src/time.ts';
-import { parseMatchPage } from './matchPage.ts';
-import { feedSchema, type Env } from './schedule.ts';
+import { matchPageText, parseMatchPage } from './matchPage.ts';
+import type { Env } from './schedule.ts';
 
 interface Deps {
 	now: Date;
@@ -46,9 +47,9 @@ async function readFeed(env: Env, deps: Deps, key: string) {
 	try {
 		const res = await deps.request(env.FEED_URL, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 		if (res.status !== 200) return null;
-		const feed = await res.json<Feed>();
-		if (!feedSchema.validate(feed).valid) return null;
-		await store(deps, key, feed, 60);
+		// 用 schema 驗整份賽事檔在 Cloudflare 上一次要 10–24 毫秒，超過每次 10 毫秒的 CPU 時間（#398），改用發送服務手寫的檢查。
+		const feed = parseFeed(await res.json());
+		if (feed) await store(deps, key, feed, 60);
 		return feed;
 	} catch {
 		return null;
@@ -85,7 +86,7 @@ async function refresh(match: FeedMatch, deps: Deps, previous: Score | null, cac
 			headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 		});
 		status = response.status;
-		if (status === 200) parsed = parseMatchPage(await response.text());
+		if (status === 200) parsed = parseMatchPage(matchPageText(new Uint8Array(await response.arrayBuffer())));
 		if (parsed && parsed.status !== 'unplayed') {
 			score = { ...parsed, group: match.group, game_id: match.game_id, fetched_at: timestamp(deps.now) };
 		}
