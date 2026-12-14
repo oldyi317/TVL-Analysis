@@ -102,6 +102,18 @@ node_modules/.bin/wrangler deploy --var SCORES_ENABLED:false
 
 `--var` 帶入的是字串，不等於布林值 `true`，會立刻關掉；事後再補改設定檔的 PR，下一次不帶 `--var` 的部署會回到設定檔的值。開關關著時，回應是空清單、`next_read_seconds` 是 `null`，比分服務不對官網也不對站上發任何請求，頁面讀一次就不再讀，賽事卡片和沒有即時比分時一樣。
 
+**改了讀取的程式之後怎麼實測**
+
+單元測試跑在 Node，測不到 Cloudflare 執行環境才有的錯誤，也量不到 CPU 時間（#398：單元測試全過，放上去卻每個請求都讀不到賽事檔）。改到 `score/src/index.ts`、`scores.ts`、`matchPage.ts` 時，用另一個名稱暫時部署一份、實際讀一次，量完刪掉。部署與刪除要維護者當場同意。
+
+1. 複製 `score/wrangler.json` 到 repo 以外的地方，改這幾處：`name` 換成暫時的名稱（例如 `tvl-score-tmp-<票號>`）；`workers_dev` 改成 `true`；刪掉 `routes` 與 `triggers`（不刪會把 `score.vstat.tw` 綁到暫時的服務上，還會每分鐘跑定時觸發）；`SCORES_ENABLED` 改成布林 `true`。`main` 與 `$schema` 改成絕對路徑。
+2. `FEED_URL` 換成假的推播賽事檔：從真的賽事檔挑一場已打完的賽事，日期改成台北今天、開賽時間改成幾分鐘前、兩個勝局數改成 `null`，整份編成 `data:application/json;base64,…` 網址直接放進去。同一個帳號底下另一個 `workers.dev` 服務的網址讀不到，不要另外部署一個服務來放假檔。要量「每次都重抓」的情況，改挑一場還沒打的賽事。
+3. `node_modules/.bin/wrangler deploy -c <暫時的設定檔>`，另一個終端機 `node_modules/.bin/wrangler tail <暫時的名稱> --format json`（連上要等半分鐘左右），再用上面的 `curl` 讀暫時的網址。每個請求的 `cpuTime`（毫秒）與 `logs` 都在 `tail` 的輸出裡。
+4. 回應是空清單、`next_read_seconds` 是數字、`cpuTime` 只有 0–1 毫秒而且沒有 log，表示賽事檔沒讀到；先查程式裡把例外吞掉的 `catch`。
+5. 量完 `node_modules/.bin/wrangler delete --name <暫時的名稱>`，確認暫時的網址回 404。
+
+免費方案每個請求的 CPU 時間是 10 毫秒，偶爾超過不會被中斷，持續超過會（訪客端收到錯誤 1102）。2026-12-14 量到的數字：走快取的讀取 1–2 毫秒，重新讀取並檢查推播賽事檔 6–7 毫秒，抓官網並解析一場 4–10 毫秒、兩場 7–16 毫秒、三場 9–16 毫秒。
+
 ## 備援期間改用筆電 runner
 
 筆電 runner 在 #296 退役前保留作備援。命令：`gh workflow run daily-crawl.yml -f runner=laptop`（可加 `-f mode=slim`、`-f dry_run=true`），job 跑在筆電的 `[self-hosted, tvl]` runner，筆電要開機、runner 要在線。

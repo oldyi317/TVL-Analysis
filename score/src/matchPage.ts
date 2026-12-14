@@ -29,6 +29,16 @@ function goldenHeader(html: string, tableStart: number): boolean {
 	return false;
 }
 
+// 官網頁面約 690 KB，區塊標題與比分表都在 64 萬位元組之後（2026-10 到 12 月的七份真實頁面）。
+// 免費方案每次只有 10 毫秒的 CPU 時間（#398），所以先只解碼尾段；尾段沒有這兩樣就讀整份，結果不靠這個位置。
+const TAIL_START = 600_000;
+const decoder = new TextDecoder();
+
+export function matchPageText(bytes: Uint8Array): string {
+	const tail = decoder.decode(bytes.subarray(TAIL_START));
+	return tail.includes('game_header') && tail.includes('match_table') ? tail : decoder.decode(bytes);
+}
+
 export function parseMatchPage(html: string) {
 	const start = elementStart(html, 'table', 'match_table');
 	if (start === -1) return null;
