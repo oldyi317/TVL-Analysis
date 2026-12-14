@@ -20,7 +20,7 @@ def test_match_page_sample(sample):
     pairs = list(zip(home, away))
     sets = set_pairs(home + away)
     finished = is_finished(pairs, golden)
-    status = "finished" if finished else "ongoing" if any(any(pair) for pair in sets) else "unplayed"
+    status = "finished" if finished else "ongoing" if sets else "unplayed"
     home_won, away_won = sets_won(pairs, golden)
     assert dict(sets=sets, home_sets_won=home_won, away_sets_won=away_won,
                 golden_set=golden, status=status) == sample["expected"]

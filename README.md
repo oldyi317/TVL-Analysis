@@ -31,7 +31,7 @@ TVL 官網 tvl.ctvba.org.tw ──┐  schedule_crawler / crawler + db_loader / 
 
 1. **ETL 爬蟲與資料庫（SQLite）**：爬蟲從官網抓取賽事列表、賽季報名名單、各局比分、週登錄與單場數據，經清洗規則（只標記與警告異常，不插補、不竄改原始數據）後寫入 `data/db/tvl_database.db`。
 2. **賽前勝率推論**：爬蟲完成後，以 `src/models/match_predictor_v2.pkl` 計算所有未開打賽事的主隊賽前勝率，寫入 `match_predictions` 表（ADR 0003）。
-3. **JSON 匯出與靜態站建置**：`src/export/site_data.py` 僅使用 Python 標準庫讀取 SQLite，匯出結構化 JSON 至 `web/src/lib/data/`；SvelteKit 前端在建置時驗證 JSON Schema、產生 TypeScript 型別並輸出純靜態網站（ADR 0001）。
+3. **JSON 匯出與靜態站建置**：`src/export/site_data.py` 僅使用 Python 標準庫讀取 SQLite，匯出結構化 JSON 至 `web/src/lib/data/`；SvelteKit 前端在建置時驗證 JSON Schema、產生 TypeScript 型別並輸出靜態網站（ADR 0001），比賽日賽事卡片另會在執行時向比分服務讀即時比分（ADR 0020）。
 4. **檔案入庫策略**：`data/db/tvl_database.db` 與 `src/models/match_predictor_v2.pkl` 刻意 commit 進 git，使雲端建置環境無須安裝爬蟲或機器學習套件即可直接匯出 JSON 並建置靜態站。
 
 ### 主要資料表

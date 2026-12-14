@@ -187,6 +187,22 @@ test('官網打完後保留最後比分，推播賽事檔已有賽果或超過�
 	assert.deepEqual(s.calls, [feedUrl, official + '/game/351', feedUrl, feedUrl]);
 });
 
+test('首局零比零時回傳進行中的賽事', async () => {
+	const s = setup();
+	s.page = () => new Response(page('match_pages/game_351_set1_0_0.html'));
+	const { matches } = await s.read();
+	assert.deepEqual(matches.map(m => [m.game_id, m.status, m.sets, m.home_sets_won, m.away_sets_won]),
+		[[351, 'ongoing', [[0, 0]], 0, 0]]);
+});
+
+test('官網向下更正比分後回傳更正的局分', async () => {
+	const s = setup();
+	s.page = () => new Response(ongoing.replace('<td>3</td>', '<td>8</td>'));
+	assert.deepEqual((await s.read()).matches[0].sets, [[25, 20], [20, 25], [8, 4]]);
+	s.page = () => new Response(ongoing.replace('<td>3</td>', '<td>7</td>'));
+	assert.deepEqual((await s.read(16)).matches[0].sets, [[25, 20], [20, 25], [7, 4]]);
+});
+
 for (const [label, reply, status, parsed] of [
 	['403', () => new Response(null, { status: 403 }), 403, false],
 	['500', () => new Response(null, { status: 500 }), 500, false],
@@ -194,8 +210,7 @@ for (const [label, reply, status, parsed] of [
 	['封鎖頁', () => new Response('<title>Access denied</title>'), 200, false],
 	['無比分表', () => new Response('<div class="game_header">Game 351</div>'), 200, false],
 	['逾時', () => { throw new DOMException('逾時', 'TimeoutError'); }, null, false],
-	['比分空白', () => new Response(empty), 200, true],
-	['首局零比零', () => new Response(page('match_pages/derived_set1_0_0.html')), 200, true]
+	['比分空白', () => new Response(empty), 200, true]
 ]) {
 	test('官網' + label + '保留舊比分與時間，間隔內不重抓並記錄結果', async () => {
 		const s = setup();

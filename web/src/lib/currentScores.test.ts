@@ -192,6 +192,18 @@ describe('resolveMatchCard', () => {
 		});
 	});
 
+	it('首局剛開、還沒得分時顯示進行中的第 1 局 0–0', () => {
+		const now = new Date('2026-12-12T15:43:00+08:00');
+		const score = sampleScore({ sets: [[0, 0]], home_sets_won: 0, away_sets_won: 0 });
+		expect(resolveMatchCard(sampleMatch(), score, now)).toMatchObject({
+			kind: 'ongoing',
+			homeSets: 0,
+			awaySets: 0,
+			sets: [[0, 0]],
+			currentSetLabel: '第 1 局'
+		});
+	});
+
 	it('即時比分說打完而站上還沒有賽果時顯示賽果樣式、勝方與更新時間，不顯示賽前勝率', () => {
 		const now = new Date('2026-12-12T16:50:00+08:00');
 		const score = sampleScore({

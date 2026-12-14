@@ -2,7 +2,7 @@
 
 Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間換算台北日期。整包每天啟動；精簡版只在當天有賽事或賽事檔無法讀取、解析時啟動。其他分鐘不發請求。
 
-正式站與預覽站可用 `GET /scores` 讀台北今天的即時比分。允許的來源可跨網域讀取 JSON，其他來源、缺少來源、其他路徑或方法都回 404。關閉讀取時回空清單，`next_read_seconds` 為 null。啟用時，這個欄位表示隔幾秒再讀，當天已經沒有賽事要抓時也是 null。
+正式站與預覽站可用 `GET /scores` 讀台北今天的即時比分。對外網址是 `score.vstat.tw`，由 `wrangler.json` 的 `routes` 綁定。允許的來源可跨網域讀取 JSON，其他來源、缺少來源、其他路徑或方法都回 404。關閉讀取時回空清單，`next_read_seconds` 為 null。啟用時，這個欄位表示隔幾秒再讀，當天已經沒有賽事要抓時也是 null。
 
 | 設定 | 預設值 | 用途 |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間
 | `DRY_RUN` | `false` | 布林值。啟用時送出 `dry_run: true`；關閉時沿用 workflow 的寫入設定 |
 | `GITHUB_TOKEN` | secret（不放設定檔） | 呼叫 GitHub workflow dispatch 的 fine-grained token，限目標 repo，Actions 權限為 write |
 
-設定值放在 `wrangler.json` 的 `vars`；部署步驟、secret 怎麼產生與更換見 `docs/ops/daily-crawl.md`「比分服務」。GitHub 回非成功狀態時，每次排程最多嘗試三次，最後一次仍失敗就回報錯誤。
+設定值放在 `wrangler.json` 的 `vars`；部署步驟、secret 怎麼產生與更換見 `docs/ops/daily-crawl.md`「比分服務」。即時比分的開關、間隔怎麼改與怎麼排查見 `docs/ops/daily-crawl.md`「即時比分」。GitHub 回非成功狀態時，每次排程最多嘗試三次，最後一次仍失敗就回報錯誤。
 
 有人讀取時才抓比分。每次向官網發出的請求在 10 秒後逾時。Cache API 將推播賽事檔保留 60 秒，每場的上次嘗試時間與比分則保留到台北午夜。官網暫時讀不到或還沒有分數時，回傳上一次讀到的比分與它原本的時間。快取每個機房各一份，可能提早消失，沒有資料庫。同一執行個體內同時讀同一場會共用一次官網請求。自訂網域支援快取，`*.workers.dev` 與本機的快取行為尚待確認。
 
