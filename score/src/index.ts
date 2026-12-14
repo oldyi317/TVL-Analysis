@@ -7,7 +7,7 @@ export default {
 	},
 	fetch(request, env, ctx) {
 		return handleRead(request, env, {
-			now: new Date(), request: fetch, get cache() { return caches.default; }, log: console.log,
+			now: new Date(), request: (input, init) => fetch(input, init), get cache() { return caches.default; }, log: console.log,
 			waitUntil: promise => ctx.waitUntil(promise)
 		});
 	}
