@@ -11,7 +11,7 @@ import joblib
 import numpy as np
 import optuna
 import xgboost as xgb
-from sklearn.metrics import f1_score
+from sklearn.metrics import accuracy_score, log_loss
 from sklearn.model_selection import TimeSeriesSplit
 
 from src.models.features import GAME_STAT_COLS, ROLLING_FEATURES, build_training_frame
@@ -28,6 +28,18 @@ ROLLING_LABELS = {
     "ACE_pct_roll3": "近3場 發球率", "ACE_pct_roll5": "近5場 發球率",
     "win_streak": "連勝/連敗",
 }
+
+
+def _cv_metrics(params, X, y, tscv) -> tuple[float, float]:
+    model = xgb.XGBClassifier(**params)
+    losses, accuracies = [], []
+    for train_idx, test_idx in tscv.split(X):
+        model.fit(X[train_idx], y[train_idx])
+        # 某一折的測試列可能只有單一類別，不給 labels 時 log_loss 會丟 ValueError
+        losses.append(log_loss(y[test_idx], model.predict_proba(X[test_idx])[:, 1],
+                               labels=[0, 1]))
+        accuracies.append(accuracy_score(y[test_idx], model.predict(X[test_idx])))
+    return float(np.mean(losses)), float(np.mean(accuracies))
 
 
 def tune_and_train(frame, n_trials, seed=SEED) -> dict:
@@ -47,26 +59,16 @@ def tune_and_train(frame, n_trials, seed=SEED) -> dict:
             "random_state": seed,
             "eval_metric": "logloss",
         }
-        model = xgb.XGBClassifier(**params)
-        scores = []
-        for train_idx, test_idx in tscv.split(X_all):
-            model.fit(X_all[train_idx], y_all[train_idx])
-            scores.append(f1_score(y_all[test_idx], model.predict(X_all[test_idx]),
-                                   zero_division=0))
-        return float(np.mean(scores))
+        logloss, _ = _cv_metrics(params, X_all, y_all, tscv)
+        return logloss
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     study = optuna.create_study(
-        direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed))
+        direction="minimize", sampler=optuna.samplers.TPESampler(seed=seed))
     study.optimize(objective, n_trials=n_trials)
 
     best_params = {**study.best_params, "random_state": seed, "eval_metric": "logloss"}
-    cv_scores = []
-    model = xgb.XGBClassifier(**best_params)
-    for train_idx, test_idx in tscv.split(X_all):
-        model.fit(X_all[train_idx], y_all[train_idx])
-        cv_scores.append(f1_score(y_all[test_idx], model.predict(X_all[test_idx]),
-                                  zero_division=0))
+    cv_logloss, cv_accuracy = _cv_metrics(best_params, X_all, y_all, tscv)
     final_model = xgb.XGBClassifier(**best_params)
     final_model.fit(X_all, y_all)
 
@@ -78,8 +80,9 @@ def tune_and_train(frame, n_trials, seed=SEED) -> dict:
         "feature_labels": [ROLLING_LABELS[c] for c in ROLLING_FEATURES],
         "label_source": "matches.sets_won",
         "best_params": best_params,
-        "optuna_best_f1": float(study.best_value),
-        "cv_f1_mean": float(np.mean(cv_scores)),
+        "optuna_best_logloss": float(study.best_value),
+        "cv_logloss_mean": cv_logloss,
+        "cv_accuracy_mean": cv_accuracy,
         "training_samples": len(df_ts),
         "trained_at": datetime.now().isoformat(timespec="seconds"),
         "xgboost_version": xgb.__version__,
@@ -104,8 +107,9 @@ def main(argv=None):
     artifact = tune_and_train(frame, n_trials=args.trials)
     joblib.dump(artifact, args.output)
     print(f"樣本數：{artifact['training_samples']}｜"
-          f"Optuna 最佳 F1：{artifact['optuna_best_f1']:.3f}｜"
-          f"最佳參數重驗 cv F1：{artifact['cv_f1_mean']:.3f}")
+          f"Optuna 最佳 log loss：{artifact['optuna_best_logloss']:.3f}｜"
+          f"最佳參數重驗 cv log loss：{artifact['cv_logloss_mean']:.3f}｜"
+          f"cv 準確率：{artifact['cv_accuracy_mean']:.3f}")
     print(f"已輸出：{args.output}")
 
 
