@@ -1,9 +1,11 @@
 import { browserStorage } from '#lib/groupMemory.js';
 import {
 	DEFAULT_PREFS,
+	LIMIT_REACHED_TEXT,
 	checksOf,
 	groupOf,
 	isDue,
+	isLimitReached,
 	readPrefs,
 	readRegisteredAt,
 	registerBody,
@@ -20,6 +22,8 @@ export const FAILED_TEXT = '目前無法開啟通知，請稍後再試';
 export const DENIED_TEXT = '你先前選了不允許通知。請到系統設定允許『VStat 企排』的通知，再回來開啟。';
 
 const TIMEOUT_MS = 10_000;
+
+class LimitReachedError extends Error {}
 
 type Kind = 'results' | 'today';
 
@@ -71,6 +75,7 @@ async function post(path: string, body: object) {
 		if ((error as Error).name !== 'TimeoutError') await checkConnection();
 		throw error;
 	}
+	if (await isLimitReached(response)) throw new LimitReachedError();
 	if (!response.ok) throw new Error(`status ${response.status}`);
 }
 
@@ -138,7 +143,7 @@ async function apply(next: Prefs, asking: Promise<NotificationPermission> | null
 		writePrefs(browserStorage(), next);
 		if (announce) push.message = '已開啟';
 	} catch (error) {
-		push.message = FAILED_TEXT;
+		push.message = error instanceof LimitReachedError ? LIMIT_REACHED_TEXT : FAILED_TEXT;
 	} finally {
 		push.busy = false;
 	}

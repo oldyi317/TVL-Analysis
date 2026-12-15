@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 import { UA } from '../src/lib/installGuide.fixtures.js';
+import { LIMIT_REACHED_TEXT } from '../src/lib/pushPrefs.js';
 import { BASE, asStandalone, currentSeason as current, expect, openMoreSheet, test, topBar } from './helpers.js';
 
 const URL_PATH = `${BASE}/notifications/`;
@@ -37,15 +38,14 @@ const browserLog = (page: Page): Promise<string[]> =>
 
 // e2e 預設封鎖 service worker，所以 page.route 攔得到；service worker 的 ready 與 getRegistration 也一併換成假的
 async function setup(page: Page, fake: Fake = {}) {
-	const server = { status: 200, abort: false, calls: [] as Call[] };
+	const server = { status: 200, json: { ok: true } as Record<string, unknown>, abort: false, calls: [] as Call[] };
 	await page.route(PUSH, async (route) => {
 		const request = route.request();
 		const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
 		if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
 		if (server.abort) return route.abort('connectionfailed');
 		server.calls.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
-		const json = server.status === 200 ? { ok: true } : { error: 'subscription_limit_reached' };
-		await route.fulfill({ status: server.status, headers, json });
+		await route.fulfill({ status: server.status, headers, json: server.json });
 	});
 	await page.addInitScript((o) => {
 		/* eslint-disable @typescript-eslint/no-explicit-any */
@@ -368,12 +368,13 @@ test.describe('不允許、離線、登記失敗', () => {
 		await expect(womenBox(page)).toBeDisabled();
 	});
 
-	test('登記失敗（筆數已滿 503）：開關彈回、寫「目前無法開啟通知」、新建的訂閱被取消、偏好不存', async ({ page }) => {
+	test('登記失敗（筆數已滿 503）：開關彈回、寫「通知名額已滿」、新建的訂閱被取消、偏好不存', async ({ page }) => {
 		const server = await setup(page, { permission: 'granted' });
 		server.status = 503;
+		server.json = { error: 'subscription_limit_reached' };
 		await page.goto(URL_PATH);
 		await resultsSwitch(page).click();
-		await expect(status(page)).toHaveText(FAILED_TEXT);
+		await expect(status(page)).toHaveText(LIMIT_REACHED_TEXT);
 		await expect(resultsSwitch(page)).not.toBeChecked();
 		await expect(resultsSwitch(page)).toBeEnabled();
 		await expect(menBox(page)).toHaveCount(0);
@@ -381,6 +382,21 @@ test.describe('不允許、離線、登記失敗', () => {
 		expect(await browserLog(page)).toEqual(['subscribe:true:65', 'sub.unsubscribe']);
 		expect(await page.evaluate((key) => localStorage.getItem(key), PREFS_KEY)).toBeNull();
 	});
+
+	for (const [name, code, error] of [
+		['503 但不是名額已滿的代碼', 503, 'internal_error'],
+		['400 即使帶名額已滿的代碼', 400, 'subscription_limit_reached']
+	] as const) {
+		test(`登記失敗（${name}）：照舊寫「目前無法開啟通知」、開關彈回`, async ({ page }) => {
+			const server = await setup(page, { permission: 'granted' });
+			server.status = code;
+			server.json = { error };
+			await page.goto(URL_PATH);
+			await resultsSwitch(page).click();
+			await expect(status(page)).toHaveText(FAILED_TEXT);
+			await expect(resultsSwitch(page)).not.toBeChecked();
+		});
+	}
 
 	test('連不上發送服務但網站本身連得上：寫「目前無法開啟通知」', async ({ page }) => {
 		const server = await setup(page, { permission: 'granted' });
@@ -432,10 +448,12 @@ test.describe('每日重新登記', () => {
 	test('重新登記失敗不更新時間，下次開站再試', async ({ page }) => {
 		const server = await setup(page, granted);
 		server.status = 503;
+		server.json = { error: 'subscription_limit_reached' };
 		await page.goto(`${BASE}/${current}/men/`);
 		await expect.poll(() => server.calls.length).toBe(1);
 		expect(await page.evaluate((key) => localStorage.getItem(key), REGISTERED_KEY)).toBeNull();
 		server.status = 200;
+		server.json = { ok: true };
 		await page.reload();
 		await expect.poll(() => server.calls.length).toBe(2);
 	});

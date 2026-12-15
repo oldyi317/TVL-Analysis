@@ -90,7 +90,7 @@ curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=*+*+*+*+*&time=17952264
 | 404 | `{"error": "not_found"}` | 路徑不是上面兩個 |
 | 405 | `{"error": "method_not_allowed"}` | 不是 `POST` 或 `OPTIONS`（帶 `Allow: POST, OPTIONS`） |
 | 413 | `{"error": "body_too_large"}` | 本文超過 4,096 bytes |
-| 503 | `{"error": "subscription_limit_reached"}` | 推播訂閱已滿 500 筆，這是新的推播位址；已登記過的位址不受影響 |
+| 503 | `{"error": "subscription_limit_reached"}` | 推播訂閱已滿 500 筆，這是新的推播位址；已登記過的位址不受影響；網站收到狀態碼 503 且 `error` 是這個字串時，通知頁顯示「通知名額已滿，目前無法開啟」 |
 
 被拒絕的請求一律不寫入。
 
