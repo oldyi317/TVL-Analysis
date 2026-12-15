@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import worker from '../src/index';
-import { registerBody, type Prefs } from '../../web/src/lib/pushPrefs';
+import { isLimitReached, registerBody, type Prefs } from '../../web/src/lib/pushPrefs';
 
 const ORIGIN = 'https://vstat.tw';
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/abc123';
@@ -150,6 +150,7 @@ describe('推播訂閱上限 500 筆', () => {
 		const res = await post('/subscribe', subscription());
 
 		expect(res.status).toBe(503);
+		expect(await isLimitReached(res.clone())).toBe(true);
 		expect(await res.json()).toEqual({ error: 'subscription_limit_reached' });
 		expect(await rows()).toHaveLength(500);
 		expect((await rows()).some((r) => r.endpoint === ENDPOINT)).toBe(false);

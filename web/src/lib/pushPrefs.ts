@@ -93,3 +93,12 @@ export function urlBase64ToBytes(value: string): Uint8Array<ArrayBuffer> {
 	const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
 	return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
+
+export const LIMIT_REACHED_TEXT = '通知名額已滿，目前無法開啟';
+
+// 503 也可能是平台本身出狀況，狀態碼與代碼兩個條件都符合才算名額已滿
+export async function isLimitReached(response: Response): Promise<boolean> {
+	if (response.status !== 503) return false;
+	const body: unknown = await response.json().catch(() => null);
+	return (body as { error?: unknown } | null)?.error === 'subscription_limit_reached';
+}

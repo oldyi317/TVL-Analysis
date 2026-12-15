@@ -7,6 +7,7 @@ import {
 	checksOf,
 	groupOf,
 	isDue,
+	isLimitReached,
 	readPrefs,
 	readPromptHidden,
 	readRegisteredAt,
@@ -153,5 +154,21 @@ describe('urlBase64ToBytes', () => {
 		const bytes = urlBase64ToBytes(key);
 		expect(bytes.length).toBe(65);
 		expect(bytes[0]).toBe(4);
+	});
+});
+
+describe('isLimitReached', () => {
+	const limit = JSON.stringify({ error: 'subscription_limit_reached' });
+
+	it.each([
+		['503 且代碼是名額已滿', 503, limit, true],
+		['503 但是別的代碼', 503, JSON.stringify({ error: 'internal_error' }), false],
+		['503 但不是 JSON', 503, 'Service Unavailable', false],
+		['503 但內容是空的', 503, '', false],
+		['503 但 JSON 是 null', 503, 'null', false],
+		['400 帶名額已滿的代碼', 400, limit, false],
+		['200 成功', 200, JSON.stringify({ ok: true }), false]
+	])('%s', async (_name, status, body, expected) => {
+		expect(await isLimitReached(new Response(body, { status }))).toBe(expected);
 	});
 });
