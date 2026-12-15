@@ -1,7 +1,6 @@
 import {
-	nextStartDelayMs,
 	parseCurrentScores,
-	resolveMatchCard,
+	readPlan,
 	scoreKey,
 	type CardMatchInput
 } from '#lib/currentScores.js';
@@ -86,13 +85,12 @@ export function createCurrentScores(
 				return;
 			}
 			cancelPending();
-			const now = new Date();
-			if (matches.some((m) => resolveMatchCard(m, undefined, now).shouldRead)) {
+			const plan = readPlan(matches, new Date());
+			if (plan.kind === 'read') {
 				void readOnce();
 				return;
 			}
-			const delay = nextStartDelayMs(matches, now);
-			if (delay !== null) schedule(delay);
+			if (plan.kind === 'wait') schedule(plan.delayMs);
 		}
 
 		document.addEventListener('visibilitychange', sync);

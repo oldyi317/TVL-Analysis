@@ -3,7 +3,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import type { CurrentScore } from '#lib/data/types.js';
-import { nextStartDelayMs, parseCurrentScores, resolveMatchCard, scoreKey, type CardMatchInput } from './currentScores.js';
+import { parseCurrentScores, readPlan, resolveMatchCard, scoreKey, type CardMatchInput } from './currentScores.js';
 
 const schema = JSON.parse(
 	readFileSync(new URL('../../schema/current_scores.schema.json', import.meta.url), 'utf8')
@@ -147,9 +147,8 @@ function sampleScore(overrides: Partial<CurrentScore> = {}): CurrentScore {
 }
 
 describe('resolveMatchCard', () => {
-	it('未開打（還沒到表定時間）維持未開打且不該讀取', () => {
-		const now = new Date('2026-12-12T14:59:59+08:00');
-		expect(resolveMatchCard(sampleMatch(), undefined, now)).toEqual({
+	it('未開打且沒有即時比分時維持未開打並顯示賽前勝率', () => {
+		expect(resolveMatchCard(sampleMatch(), undefined)).toEqual({
 			kind: 'pending',
 			homeSets: 0,
 			awaySets: 0,
@@ -158,23 +157,13 @@ describe('resolveMatchCard', () => {
 			goldenScore: null,
 			currentSetLabel: null,
 			updatedAt: null,
-			showWinProb: true,
-			shouldRead: false
+			showWinProb: true
 		});
 	});
 
-	it('表定時間已到但沒有即時比分時維持未開打，但標為該讀取', () => {
-		const now = new Date('2026-12-12T15:00:00+08:00');
-		const state = resolveMatchCard(sampleMatch(), undefined, now);
-		expect(state.kind).toBe('pending');
-		expect(state.showWinProb).toBe(true);
-		expect(state.shouldRead).toBe(true);
-	});
-
 	it('進行中顯示局數、勝局數、各局比分與台北 HH:MM，不顯示賽前勝率', () => {
-		const now = new Date('2026-12-12T15:43:00+08:00');
 		const score = sampleScore();
-		expect(resolveMatchCard(sampleMatch(), score, now)).toEqual({
+		expect(resolveMatchCard(sampleMatch(), score)).toEqual({
 			kind: 'ongoing',
 			homeSets: 1,
 			awaySets: 1,
@@ -187,15 +176,13 @@ describe('resolveMatchCard', () => {
 			goldenScore: null,
 			currentSetLabel: '第 3 局',
 			updatedAt: '15:42',
-			showWinProb: false,
-			shouldRead: true
+			showWinProb: false
 		});
 	});
 
 	it('首局剛開、還沒得分時顯示進行中的第 1 局 0–0', () => {
-		const now = new Date('2026-12-12T15:43:00+08:00');
 		const score = sampleScore({ sets: [[0, 0]], home_sets_won: 0, away_sets_won: 0 });
-		expect(resolveMatchCard(sampleMatch(), score, now)).toMatchObject({
+		expect(resolveMatchCard(sampleMatch(), score)).toMatchObject({
 			kind: 'ongoing',
 			homeSets: 0,
 			awaySets: 0,
@@ -205,7 +192,6 @@ describe('resolveMatchCard', () => {
 	});
 
 	it('即時比分說打完而站上還沒有賽果時顯示賽果樣式、勝方與更新時間，不顯示賽前勝率', () => {
-		const now = new Date('2026-12-12T16:50:00+08:00');
 		const score = sampleScore({
 			status: 'finished',
 			sets: [
@@ -217,7 +203,7 @@ describe('resolveMatchCard', () => {
 			away_sets_won: 0,
 			fetched_at: '2026-12-12T16:45:00+08:00'
 		});
-		expect(resolveMatchCard(sampleMatch(), score, now)).toEqual({
+		expect(resolveMatchCard(sampleMatch(), score)).toEqual({
 			kind: 'finished',
 			homeSets: 3,
 			awaySets: 0,
@@ -230,15 +216,13 @@ describe('resolveMatchCard', () => {
 			goldenScore: null,
 			currentSetLabel: null,
 			updatedAt: '16:45',
-			showWinProb: false,
-			shouldRead: true
+			showWinProb: false
 		});
 		const tied = sampleScore({ status: 'finished', home_sets_won: 2, away_sets_won: 2 });
-		expect(resolveMatchCard(sampleMatch(), tied, now).winner).toBeNull();
+		expect(resolveMatchCard(sampleMatch(), tied).winner).toBeNull();
 	});
 
 	it('站上已有賽果時一律用站上資料，忽略即時比分', () => {
-		const now = new Date('2026-12-12T18:00:00+08:00');
 		const match = sampleMatch({
 			sets: [
 				[20, 25],
@@ -248,7 +232,7 @@ describe('resolveMatchCard', () => {
 			golden_set: [15, 12]
 		});
 		const score = sampleScore({ status: 'ongoing', sets: [[10, 10]], home_sets_won: 0, away_sets_won: 0 });
-		expect(resolveMatchCard(match, score, now)).toEqual({
+		expect(resolveMatchCard(match, score)).toEqual({
 			kind: 'played',
 			homeSets: 0,
 			awaySets: 3,
@@ -261,17 +245,14 @@ describe('resolveMatchCard', () => {
 			goldenScore: [15, 12],
 			currentSetLabel: null,
 			updatedAt: null,
-			showWinProb: false,
-			shouldRead: false
+			showWinProb: false
 		});
 	});
 
 	it('黃金決勝局進行中標為「黃金決勝局」，打完時將比分放到 goldenScore 並判勝方', () => {
-		const now = new Date('2026-12-12T17:10:00+08:00');
 		const ongoing = resolveMatchCard(
 			sampleMatch(),
-			sampleScore({ status: 'ongoing', sets: [[9, 7]], home_sets_won: 0, away_sets_won: 0, golden_set: true }),
-			now
+			sampleScore({ status: 'ongoing', sets: [[9, 7]], home_sets_won: 0, away_sets_won: 0, golden_set: true })
 		);
 		expect(ongoing.kind).toBe('ongoing');
 		expect(ongoing.currentSetLabel).toBe('黃金決勝局');
@@ -280,8 +261,7 @@ describe('resolveMatchCard', () => {
 
 		const finished = resolveMatchCard(
 			sampleMatch(),
-			sampleScore({ status: 'finished', sets: [[13, 15]], home_sets_won: 0, away_sets_won: 1, golden_set: true }),
-			now
+			sampleScore({ status: 'finished', sets: [[13, 15]], home_sets_won: 0, away_sets_won: 1, golden_set: true })
 		);
 		expect(finished.kind).toBe('finished');
 		expect(finished.winner).toBe('away');
@@ -290,63 +270,114 @@ describe('resolveMatchCard', () => {
 	});
 
 	it('即時比分的賽事編號或組別對不上時忽略', () => {
-		const now = new Date('2026-12-12T15:30:00+08:00');
-		const wrongGame = resolveMatchCard(sampleMatch(), sampleScore({ game_id: 999 }), now);
-		const wrongGroup = resolveMatchCard(sampleMatch(), sampleScore({ group: 'women' }), now);
+		const wrongGame = resolveMatchCard(sampleMatch(), sampleScore({ game_id: 999 }));
+		const wrongGroup = resolveMatchCard(sampleMatch(), sampleScore({ group: 'women' }));
 		expect(wrongGame.kind).toBe('pending');
 		expect(wrongGroup.kind).toBe('pending');
+	});
+});
+
+describe('readPlan', () => {
+	it('還沒到表定開賽時間時預約到開賽那一刻', () => {
+		const now = new Date('2026-12-12T14:59:59+08:00');
+		expect(readPlan([sampleMatch()], now)).toEqual({ kind: 'wait', delayMs: 1000 });
+	});
+
+	it('表定時間已到時回報立即讀取', () => {
+		const now = new Date('2026-12-12T15:00:00+08:00');
+		expect(readPlan([sampleMatch()], now)).toEqual({ kind: 'read' });
+	});
+
+	it('站上已有賽果時不讀也不預約', () => {
+		const now = new Date('2026-12-12T18:00:00+08:00');
+		const match = sampleMatch({
+			sets: [
+				[20, 25],
+				[21, 25],
+				[19, 25]
+			],
+			golden_set: [15, 12]
+		});
+		expect(readPlan([match], now)).toEqual({ kind: 'none' });
 	});
 
 	it('台北日期在 UTC 換日前後判斷正確', () => {
 		// 2026-12-11T23:30:00Z = 台北 2026-12-12 07:30（同日但未到 15:00）
-		expect(resolveMatchCard(sampleMatch(), undefined, new Date('2026-12-11T23:30:00Z')).shouldRead).toBe(false);
+		expect(readPlan([sampleMatch()], new Date('2026-12-11T23:30:00Z'))).toEqual({
+			kind: 'wait',
+			delayMs: 7.5 * 60 * 60 * 1000
+		});
 		// 2026-12-12T16:00:00Z = 台北 2026-12-13 00:00（隔天，即使距 22:00 開賽未滿 5 小時也不屬於當天）
 		const lateMatch = sampleMatch({ date: '2026-12-12', start_time: '22:00' });
-		expect(resolveMatchCard(lateMatch, undefined, new Date('2026-12-12T15:59:59Z')).shouldRead).toBe(true);
-		expect(resolveMatchCard(lateMatch, undefined, new Date('2026-12-12T16:00:00Z')).shouldRead).toBe(false);
+		expect(readPlan([lateMatch], new Date('2026-12-12T15:59:59Z'))).toEqual({ kind: 'read' });
+		expect(readPlan([lateMatch], new Date('2026-12-12T16:00:00Z'))).toEqual({ kind: 'none' });
 	});
 
 	it('距表定開賽剛好五小時可讀、超過五小時不可讀', () => {
-		expect(resolveMatchCard(sampleMatch(), undefined, new Date('2026-12-12T20:00:00+08:00')).shouldRead).toBe(true);
-		expect(resolveMatchCard(sampleMatch(), undefined, new Date('2026-12-12T20:00:00.001+08:00')).shouldRead).toBe(false);
+		expect(readPlan([sampleMatch()], new Date('2026-12-12T20:00:00+08:00'))).toEqual({ kind: 'read' });
+		expect(readPlan([sampleMatch()], new Date('2026-12-12T20:00:00.001+08:00'))).toEqual({ kind: 'none' });
 	});
 
-	it('start_time 是 null 時不可讀', () => {
+	it('start_time 是 null 時不讀也不預約', () => {
 		const match = sampleMatch({ start_time: null });
-		expect(resolveMatchCard(match, undefined, new Date('2026-12-12T15:30:00+08:00')).shouldRead).toBe(false);
-	});
-});
-
-describe('scoreKey 與 nextStartDelayMs', () => {
-	it('scoreKey 組合組別與賽事編號', () => {
-		expect(scoreKey('men', 351)).toBe('men:351');
-		expect(scoreKey('women', 293)).toBe('women:293');
+		expect(readPlan([match], new Date('2026-12-12T15:30:00+08:00'))).toEqual({ kind: 'none' });
 	});
 
-	it('找出今天尚未開賽的最近一場毫秒數，略過已開賽、已完賽與其他日子', () => {
-		const now = new Date('2026-12-12T13:30:00+08:00');
+	it('找出今天尚未開賽的最近一場毫秒數，略過已過讀取時窗、已完賽、其他日子與沒有開賽時間', () => {
+		const now = new Date('2026-12-12T16:30:00+08:00');
 		const matches = [
-			sampleMatch({ game_id: 1, date: '2026-12-12', start_time: '13:00' }),
-			sampleMatch({ game_id: 2, date: '2026-12-12', start_time: '13:45', sets: [[25, 20]] }),
-			sampleMatch({ game_id: 3, date: '2026-12-12', start_time: '17:00' }),
-			sampleMatch({ game_id: 4, date: '2026-12-12', start_time: '14:00' }),
-			sampleMatch({ game_id: 5, date: '2026-12-13', start_time: '13:40' }),
+			sampleMatch({ game_id: 1, date: '2026-12-12', start_time: '11:00' }),
+			sampleMatch({ game_id: 2, date: '2026-12-12', start_time: '16:45', sets: [[25, 20]] }),
+			sampleMatch({ game_id: 3, date: '2026-12-12', start_time: '20:00' }),
+			sampleMatch({ game_id: 4, date: '2026-12-12', start_time: '17:00' }),
+			sampleMatch({ game_id: 5, date: '2026-12-13', start_time: '16:40' }),
 			sampleMatch({ game_id: 6, date: '2026-12-12', start_time: null })
 		];
-		expect(nextStartDelayMs(matches, now)).toBe(30 * 60 * 1000);
+		expect(readPlan(matches, now)).toEqual({ kind: 'wait', delayMs: 30 * 60 * 1000 });
 	});
 
-	it('今天沒有待開賽場次時回 null，略過別天尚未開賽的場次', () => {
+	it('今天沒有可讀或待開賽場次時回 none，略過別天尚未開賽的場次', () => {
 		const now = new Date('2026-12-12T18:00:00+08:00');
 		expect(
-			nextStartDelayMs(
+			readPlan(
 				[
-					sampleMatch({ start_time: '15:00' }),
+					sampleMatch({ start_time: '12:00' }),
 					sampleMatch({ game_id: 2, date: '2026-12-13', start_time: '15:00' })
 				],
 				now
 			)
-		).toBeNull();
+		).toEqual({ kind: 'none' });
+	});
+
+	it('同一天一場已到時間、一場還沒到時優先立即讀取', () => {
+		const now = new Date('2026-12-12T13:30:00+08:00');
+		const matches = [
+			sampleMatch({ game_id: 1, start_time: '14:00' }),
+			sampleMatch({ game_id: 2, start_time: '13:00' })
+		];
+		expect(readPlan(matches, now)).toEqual({ kind: 'read' });
+	});
+
+	it('讀取時窗與比分服務設定檔的 SCORES_WINDOW_HOURS 一致', () => {
+		const config = JSON.parse(
+			readFileSync(new URL('../../../score/wrangler.json', import.meta.url), 'utf8')
+		) as { vars?: { SCORES_WINDOW_HOURS?: unknown } };
+		const hours = config.vars?.SCORES_WINDOW_HOURS;
+		expect(typeof hours).toBe('number');
+		expect(hours).toBeGreaterThan(0);
+
+		const match = sampleMatch({ date: '2026-12-12', start_time: '12:00' });
+		const startMs = Date.parse('2026-12-12T12:00:00+08:00');
+		const windowMs = (hours as number) * 60 * 60 * 1000;
+		expect(readPlan([match], new Date(startMs + windowMs))).toEqual({ kind: 'read' });
+		expect(readPlan([match], new Date(startMs + windowMs + 1))).toEqual({ kind: 'none' });
+	});
+});
+
+describe('scoreKey', () => {
+	it('scoreKey 組合組別與賽事編號', () => {
+		expect(scoreKey('men', 351)).toBe('men:351');
+		expect(scoreKey('women', 293)).toBe('women:293');
 	});
 });
 
