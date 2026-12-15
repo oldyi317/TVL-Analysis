@@ -160,9 +160,10 @@ def test_each_group_has_four_volume_rates_without_golden_set_rows(export_json):
         "attack_success_rate", "receive_excellent_rate", "dig_excellent_rate", "set_excellent_rate"]
     assert men["volume_rates"][0] == {
         "key": "attack_success_rate", "median_count": 20, "median_rate": 50.0,
-        "points": [{"player_id": 1, "name": "王小明", "team_id": 1, "team_short": "屏東台電", "count": 20, "rate": 50.0}],
+        "points": [{"player_id": 1, "name": "王小明", "team_id": 1, "team_short": "屏東台電", "position": "S",
+                    "count": 20, "rate": 50.0}],
     }
-    assert [p["player_id"] for p in women["volume_rates"][0]["points"]] == [2]
+    assert [(p["player_id"], p["position"]) for p in women["volume_rates"][0]["points"]] == [(2, "OH")]
     assert women["volume_rates"][3]["points"] == []
 
 

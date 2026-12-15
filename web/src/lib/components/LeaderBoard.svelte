@@ -8,7 +8,7 @@
 	import RankDot from './RankDot.svelte';
 	import TeamBadge from './TeamBadge.svelte';
 
-	let { board, season, group }: { board: LeaderBoardView; season: string; group: Group } = $props();
+	let { board, season, group, empty = '尚無球員達門檻' }: { board: LeaderBoardView; season: string; group: Group; empty?: string } = $props();
 
 	// 分項在列裡只放一個字，完整項目名留給讀屏軟體
 	const BREAKDOWN = [['attack_points', '攻'], ['block_points', '攔'], ['serve_points', '發']] as const;
@@ -37,7 +37,7 @@
 	{#if board.threshold}<p class="threshold">{board.threshold}</p>{/if}
 	<div class="card" class:scoring>
 		{#if board.rows.length === 0}
-			<EmptyState title="尚無球員達門檻" />
+			<EmptyState title={empty} />
 		{:else}
 			<table class="rank-table" id="{uid}-t">
 				<thead>

@@ -93,12 +93,13 @@
                     "title": "VolumeRatePoint",
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["player_id", "name", "team_id", "team_short", "count", "rate"],
+                    "required": ["player_id", "name", "team_id", "team_short", "position", "count", "rate"],
                     "properties": {
                       "player_id": { "type": "integer" },
                       "name": { "type": "string" },
                       "team_id": { "type": "integer" },
                       "team_short": { "type": "string" },
+                      "position": { "type": ["string", "null"], "description": "該季匯出決定的位置代碼，與排行榜每列相同；補登錄可能為 null" },
                       "count": { "type": "integer", "description": "該技術總次數（比率榜分母）" },
                       "rate": { "type": "number", "description": "百分比，四捨五入到小數 2 位" }
                     }

@@ -4,12 +4,19 @@ import type { VolumeRate } from '#lib/data/types.js';
 import { teamPalette } from '#lib/color.js';
 import { seasons, seasonTeam, teams, teamsIn } from '#lib/site.js';
 import {
+	emptyText,
+	filterBoard,
+	filterVolumeRate,
 	formatThroughDate,
+	parsePositionParam,
+	POSITION_FILTERS,
 	toVolumeRateView,
 	visibleRows,
 	VOLUME_RATE_TECHNIQUES,
 	volumeRateNote,
-	volumeRateOption
+	volumeRateOption,
+	type LeaderBoardView,
+	type LeaderRowView
 } from './leaders.js';
 
 vi.mock('#lib/chart/spec.js', async (importOriginal) => {
@@ -45,8 +52,8 @@ describe('統計至日期', () => {
 
 describe('量率散點', () => {
 	const men = teams.find((t) => t.group === 'men')!;
-	const point = (player_id: number, count: number, rate: number) => ({
-		player_id, name: `球員${player_id}`, team_id: men.team_id, team_short: men.short_name, count, rate
+	const point = (player_id: number, count: number, rate: number, position: string | null = 'OH') => ({
+		player_id, name: `球員${player_id}`, team_id: men.team_id, team_short: men.short_name, position, count, rate
 	});
 	const attack: VolumeRate = {
 		key: 'attack_success_rate', median_count: 30, median_rate: 50,
@@ -141,5 +148,152 @@ describe('量率散點', () => {
 		expect(volumeRateNote(view, '門檻：舉球次數達所屬球隊已打局數 × 5（目前 50 次），只計舉球（S）')).toContain(
 			'只列達比率榜門檻的球員，舉球次數達所屬球隊已打局數 × 5（目前 50 次），只計舉球（S）；虛線是'
 		);
+	});
+});
+
+describe('位置篩選', () => {
+	const men = teams.find((t) => t.group === 'men')!;
+	const team = seasonTeam(men, seasons[0].cup_id);
+	const makeRow = (
+		rank: number,
+		player_id: number,
+		position: string | null,
+		value: number,
+		title: string | null = null,
+		makeup = false
+	): LeaderRowView => ({
+		rank,
+		player_id,
+		name: `球員${player_id}`,
+		team_id: team.team_id,
+		team_short: team.short_name,
+		position,
+		value,
+		numerator: null,
+		denominator: null,
+		title,
+		makeup,
+		team
+	});
+
+	it('位置選項順序與中文標籤正確', () => {
+		expect(POSITION_FILTERS).toEqual([
+			{ code: null, label: '全部' },
+			{ code: 'OH', label: '主攻' },
+			{ code: 'MB', label: '攔中' },
+			{ code: 'OP', label: '副攻' },
+			{ code: 'S', label: '舉球' },
+			{ code: 'L', label: '自由' }
+		]);
+	});
+
+	it('parsePositionParam 只認五個代碼，其餘或大小寫不符回 null', () => {
+		expect(parsePositionParam('OH')).toBe('OH');
+		expect(parsePositionParam('MB')).toBe('MB');
+		expect(parsePositionParam('OP')).toBe('OP');
+		expect(parsePositionParam('S')).toBe('S');
+		expect(parsePositionParam('L')).toBe('L');
+		expect(parsePositionParam('xyz')).toBeNull();
+		expect(parsePositionParam('')).toBeNull();
+		expect(parsePositionParam(null)).toBeNull();
+		expect(parsePositionParam('mb')).toBeNull();
+		expect(parsePositionParam('MB ')).toBeNull();
+	});
+
+	it('filterBoard 在 position 為 null 時原樣回傳', () => {
+		const board: LeaderBoardView = {
+			key: 'total_points',
+			label: '總得分',
+			kind: 'count',
+			threshold: null,
+			rows: [makeRow(1, 1, 'OH', 100, '得分王'), makeRow(2, 2, null, 80)]
+		};
+		expect(filterBoard(board, null)).toBe(board);
+	});
+
+	it('filterBoard 篩選後名次從 1 連續並保留並列與跳號，列為原榜子集合且保留稱號與門檻', () => {
+		const board: LeaderBoardView = {
+			key: 'total_points',
+			label: '總得分',
+			kind: 'count',
+			threshold: '門檻：測試門檻',
+			rows: [
+				makeRow(1, 1, 'OH', 100, '得分王'),
+				makeRow(2, 2, 'MB', 90),
+				makeRow(2, 3, 'MB', 90),
+				makeRow(4, 4, 'OH', 80),
+				makeRow(5, 5, 'MB', 70, null, true),
+				makeRow(6, 6, null, 60)
+			]
+		};
+		const mb = filterBoard(board, 'MB');
+		expect(mb.threshold).toBe('門檻：測試門檻');
+		expect(mb.rows.map((r) => ({ player_id: r.player_id, rank: r.rank, value: r.value, title: r.title, makeup: r.makeup }))).toEqual([
+			{ player_id: 2, rank: 1, value: 90, title: null, makeup: false },
+			{ player_id: 3, rank: 1, value: 90, title: null, makeup: false },
+			{ player_id: 5, rank: 3, value: 70, title: null, makeup: true }
+		]);
+
+		const oh = filterBoard(board, 'OH');
+		expect(oh.rows.map((r) => ({ player_id: r.player_id, rank: r.rank, value: r.value, title: r.title }))).toEqual([
+			{ player_id: 1, rank: 1, value: 100, title: '得分王' },
+			{ player_id: 4, rank: 2, value: 80, title: null }
+		]);
+
+		const blockBoard: LeaderBoardView = {
+			key: 'block_points',
+			label: '攔網得分',
+			kind: 'count',
+			threshold: null,
+			rows: [makeRow(1, 10, 'MB', 30, '攔網王'), makeRow(2, 11, 'OH', 25)]
+		};
+		expect(filterBoard(blockBoard, 'MB').rows.map((r) => ({ player_id: r.player_id, rank: r.rank, title: r.title }))).toEqual([
+			{ player_id: 10, rank: 1, title: '攔網王' }
+		]);
+	});
+
+	it('沒有位置的球員選任何位置都不出現，選全部時在', () => {
+		const board: LeaderBoardView = {
+			key: 'total_points',
+			label: '總得分',
+			kind: 'count',
+			threshold: null,
+			rows: [makeRow(1, 1, 'OH', 100), makeRow(2, 99, null, 80)]
+		};
+		expect(filterBoard(board, null).rows.map((r) => r.player_id)).toEqual([1, 99]);
+		for (const code of ['OH', 'MB', 'OP', 'S', 'L'] as const) {
+			expect(filterBoard(board, code).rows.some((r) => r.player_id === 99)).toBe(false);
+		}
+	});
+
+	it('filterVolumeRate 篩選點與 teams，中位數不重算', () => {
+		const [a, b] = teamsIn(seasons[0].cup_id, 'men');
+		const raw: VolumeRate = {
+			key: 'attack_success_rate',
+			median_count: 30,
+			median_rate: 50,
+			points: [
+				{ player_id: 1, name: '球員1', team_id: a.team_id, team_short: a.short_name, position: 'OH', count: 40, rate: 60 },
+				{ player_id: 2, name: '球員2', team_id: b.team_id, team_short: b.short_name, position: 'MB', count: 35, rate: 55 },
+				{ player_id: 3, name: '球員3', team_id: a.team_id, team_short: a.short_name, position: null, count: 25, rate: 45 }
+			]
+		};
+		const full = toVolumeRateView(raw, 'men', seasons[0].cup_id);
+		expect(filterVolumeRate(full, null)).toBe(full);
+		const filtered = filterVolumeRate(full, 'MB');
+		expect(filtered.points.map((p) => p.player_id)).toEqual([2]);
+		expect(filtered.teams.map((t) => t.team_id)).toEqual([b.team_id]);
+		expect(filtered.median_count).toBe(30);
+		expect(filtered.median_rate).toBe(50);
+	});
+
+	it('emptyText 依榜單與位置回傳對應文案', () => {
+		expect(emptyText('receive_excellent_rate', null)).toBe('尚無球員達門檻');
+		expect(emptyText('set_excellent', null)).toBe('尚無球員達門檻');
+		expect(emptyText('set_excellent', 'MB')).toBe('這張榜只計舉球（S）');
+		expect(emptyText('set_excellent_rate', 'MB')).toBe('這張榜只計舉球（S）');
+		expect(emptyText('set_excellent', 'S')).toBe('這個位置沒有球員達到門檻');
+		expect(emptyText('set_excellent_rate', 'S')).toBe('這個位置沒有球員達到門檻');
+		expect(emptyText('receive_excellent_rate', 'MB')).toBe('這個位置沒有球員達到門檻');
 	});
 });
