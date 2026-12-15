@@ -147,8 +147,8 @@ describe('winProbPercent', () => {
 });
 
 describe('WIN_PROB_NOTE', () => {
-	it('註明交叉驗證 F1 與僅供參考', () => {
-		expect(WIN_PROB_NOTE).toContain('F1 約 0.61');
+	it('註明交叉驗證準確率與僅供參考', () => {
+		expect(WIN_PROB_NOTE).toContain('交叉驗證準確率約 0.64');
 		expect(WIN_PROB_NOTE).toContain('僅供參考');
 	});
 });
