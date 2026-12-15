@@ -128,6 +128,28 @@ it('預設計數榜並提供兩個可操作的分段', () => {
 	expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>比率榜<\/button>/);
 });
 
+it('位置單選列放在榜單類型與項目列之間，預設選中全部', () => {
+	const html = renderPage([row(1, 1)]);
+	const segmentsIdx = html.indexOf('aria-label="榜單類型"');
+	const positionsIdx = html.indexOf('role="group" aria-label="位置"');
+	const itemsIdx = html.indexOf('aria-label="計數榜項目"');
+	expect(segmentsIdx).toBeGreaterThan(-1);
+	expect(positionsIdx).toBeGreaterThan(segmentsIdx);
+	expect(itemsIdx).toBeGreaterThan(positionsIdx);
+
+	const groupHtml = html.slice(positionsIdx, itemsIdx);
+	const buttons = [...groupHtml.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>\s*([^<\s]+)\s*<\/button>/g)]
+		.map((m) => ({ pressed: m[1], label: m[2] }));
+	expect(buttons).toEqual([
+		{ pressed: 'true', label: '全部' },
+		{ pressed: 'false', label: '主攻' },
+		{ pressed: 'false', label: '攔中' },
+		{ pressed: 'false', label: '副攻' },
+		{ pressed: 'false', label: '舉球' },
+		{ pressed: 'false', label: '自由' }
+	]);
+});
+
 it('比率卡顯示標題、門檻、比率與分子分母，無人達門檻時顯示空狀態', () => {
 	const board: LeaderBoardView = {
 		key: 'attack_success_rate', label: '攻擊成功率', kind: 'rate', threshold: '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 20 次）',
@@ -140,6 +162,8 @@ it('比率卡顯示標題、門檻、比率與分子分母，無人達門檻時�
 	expect(html).toContain('45／120');
 	const empty = render(LeaderBoard, { props: { board: { ...board, rows: [] }, season: season.name, group: 'men' }, context }).body;
 	expect(empty).toContain('尚無球員達門檻');
+	const customEmpty = render(LeaderBoard, { props: { board: { ...board, rows: [] }, season: season.name, group: 'men', empty: '這張榜只計舉球（S）' }, context }).body;
+	expect(customEmpty).toContain('這張榜只計舉球（S）');
 });
 
 it('計數榜 threshold 有字串時顯示只計舉球（S）', () => {
@@ -218,7 +242,7 @@ it('只傳入計數榜與六個比率榜時，不產生每局攔網卡與 chip',
 });
 
 describe('量率散點', () => {
-	const point = { player_id: 1, name: '球員1號', team_id: team.team_id, team_short: team.short_name, count: 40, rate: 60 };
+	const point = { player_id: 1, name: '球員1號', team_id: team.team_id, team_short: team.short_name, position: 'OH', count: 40, rate: 60 };
 	const volumeRates = (['attack_success_rate', 'receive_excellent_rate', 'dig_excellent_rate', 'set_excellent_rate'] as const)
 		.map((key) => toVolumeRateView({ key, median_count: 40, median_rate: 60, points: [point] }, 'men', season.cup_id));
 

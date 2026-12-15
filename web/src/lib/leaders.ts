@@ -113,3 +113,48 @@ export function volumeRateNote(v: VolumeRateView, threshold: string | null): str
 	const scope = threshold ? `只列達比率榜門檻的球員，${threshold.replace(/^門檻：/, '')}；` : '';
 	return `${scope}虛線是兩軸中位數（${v.countLabel} ${v.median_count}、${v.rateLabel} ${v.median_rate}%），右上是量大又準、左下是量少又不準。`;
 }
+
+export type PositionCode = 'OH' | 'MB' | 'OP' | 'S' | 'L';
+
+export const POSITION_FILTERS: readonly { code: PositionCode | null; label: string }[] = [
+	{ code: null, label: '全部' },
+	{ code: 'OH', label: '主攻' },
+	{ code: 'MB', label: '攔中' },
+	{ code: 'OP', label: '副攻' },
+	{ code: 'S', label: '舉球' },
+	{ code: 'L', label: '自由' }
+];
+
+const SETTER_ONLY_BOARDS = new Set(['set_excellent', 'set_excellent_rate']);
+
+export function parsePositionParam(raw: string | null): PositionCode | null {
+	return POSITION_FILTERS.find((f) => f.code === raw)?.code ?? null;
+}
+
+export function filterBoard(board: LeaderBoardView, position: PositionCode | null): LeaderBoardView {
+	if (position === null) return board;
+	const kept = board.rows.filter((row) => row.position === position);
+	let prevOrigRank = -1;
+	let prevRank = 0;
+	const rows = kept.map((row, i) => {
+		const rank = i > 0 && row.rank === prevOrigRank ? prevRank : i + 1;
+		prevOrigRank = row.rank;
+		prevRank = rank;
+		return { ...row, rank };
+	});
+	return { ...board, rows };
+}
+
+export function filterVolumeRate(v: VolumeRateView, position: PositionCode | null): VolumeRateView {
+	if (position === null) return v;
+	const points = v.points.filter((p) => p.position === position);
+	const teamIds = new Set(points.map((p) => p.team_id));
+	const teams = v.teams.filter((t) => teamIds.has(t.team_id));
+	return { ...v, points, teams };
+}
+
+export function emptyText(key: string, position: PositionCode | null): string {
+	if (position === null) return '尚無球員達門檻';
+	if (SETTER_ONLY_BOARDS.has(key) && position !== 'S') return '這張榜只計舉球（S）';
+	return '這個位置沒有球員達到門檻';
+}

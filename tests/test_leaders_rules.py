@@ -306,7 +306,8 @@ def test_volume_rates_use_the_same_threshold_as_rate_boards():
     assert {p["player_id"] for p in volume_rates[0]["points"]} == {1}
     assert {p["player_id"] for p in volume_rates[2]["points"]} == {1, 4}
     assert next(p for p in volume_rates[0]["points"] if p["player_id"] == 1) == {
-        "player_id": 1, "name": "球員1", "team_id": 1, "team_short": "甲隊", "count": 40, "rate": 75.0}
+        "player_id": 1, "name": "球員1", "team_id": 1, "team_short": "甲隊", "position": "S", "count": 40,
+        "rate": 75.0}
 
 
 def test_volume_rates_for_setting_only_list_setters():

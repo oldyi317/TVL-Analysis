@@ -1,25 +1,55 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import ChartFrame from '#lib/components/ChartFrame.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import LeaderBoard from '#lib/components/LeaderBoard.svelte';
 	import SeasonChampions from '#lib/components/SeasonChampions.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
-	import { formatThroughDate, VOLUME_RATE_TECHNIQUES, volumeRateNote, volumeRateOption, type VolumeRateKey } from '#lib/leaders.js';
+	import {
+		emptyText,
+		filterBoard,
+		filterVolumeRate,
+		formatThroughDate,
+		parsePositionParam,
+		POSITION_FILTERS,
+		VOLUME_RATE_TECHNIQUES,
+		volumeRateNote,
+		volumeRateOption,
+		type PositionCode,
+		type VolumeRateKey
+	} from '#lib/leaders.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	let kind = $state<'count' | 'rate'>('count');
-	const visibleBoards = $derived(data.boards.filter((board) => board.kind === kind));
+	let position = $state<PositionCode | null>(null);
+	const visibleBoards = $derived(
+		data.boards.filter((board) => board.kind === kind).map((board) => filterBoard(board, position))
+	);
 	const segmentLabel = $derived(kind === 'count' ? '計數榜' : '比率榜');
 	let technique = $state<VolumeRateKey>('attack_success_rate');
-	const volumeRate = $derived(data.volumeRates.find((v) => v.key === technique));
+	const rawVolumeRate = $derived(data.volumeRates.find((v) => v.key === technique));
+	const volumeRate = $derived(rawVolumeRate ? filterVolumeRate(rawVolumeRate, position) : undefined);
 	const volumeThreshold = $derived(data.boards.find((board) => board.key === technique)?.threshold ?? null);
+
+	afterNavigate(() => {
+		position = parsePositionParam(new URL(location.href).searchParams.get('pos'));
+	});
 
 	function select(next: 'count' | 'rate') {
 		kind = next;
 		current = data.boards.find((board) => board.kind === next)?.key;
+	}
+
+	function selectPosition(next: PositionCode | null) {
+		position = next;
+		const url = new URL(location.href);
+		if (next === null) url.searchParams.delete('pos');
+		else url.searchParams.set('pos', next);
+		void goto(url, { state: page.state, shallow: true, replace: true });
 	}
 
 	onMount(() => {
@@ -109,6 +139,13 @@
 		<button type="button" aria-pressed={kind === 'count'} onclick={() => select('count')}>計數榜</button>
 		<button type="button" aria-pressed={kind === 'rate'} onclick={() => select('rate')}>比率榜</button>
 	</div>
+	<div class="positions" role="group" aria-label="位置">
+		{#each POSITION_FILTERS as pos (pos.code ?? 'all')}
+			<button type="button" class="chip" aria-pressed={position === pos.code ? 'true' : 'false'} onclick={() => selectPosition(pos.code)}>
+				{pos.label}
+			</button>
+		{/each}
+	</div>
 	<nav class="items" aria-label="{segmentLabel}項目" bind:this={itemNav}>
 		{#each visibleBoards as board (board.key)}
 			<a class="chip" href="#b-{board.key}" aria-current={(current ?? visibleBoards[0]?.key) === board.key ? 'location' : undefined} onclick={() => (current = board.key)}>{board.label}</a>
@@ -117,7 +154,7 @@
 	<div class="boards">
 		{#each visibleBoards as board, i (board.key)}
 			<div class="board-anchor" class:wide={board.key === 'total_points'} bind:this={sections[i]}>
-				<LeaderBoard {board} season={data.season.name} group={data.group} />
+				<LeaderBoard {board} season={data.season.name} group={data.group} empty={emptyText(board.key, position)} />
 			</div>
 		{/each}
 	</div>
@@ -129,7 +166,7 @@
 			games={data.summary?.games ?? 0}
 			conclusion={null}
 			option={volumeRateOption(volumeRate)}
-			emptyTitle="尚無球員達門檻"
+			emptyTitle={emptyText(technique, position)}
 			note={volumeRateNote(volumeRate, volumeThreshold)}
 			height="22rem"
 		>
@@ -240,6 +277,7 @@
 		margin-block-end: var(--space-6);
 	}
 
+	.positions,
 	.techniques {
 		display: flex;
 		flex-wrap: wrap;
