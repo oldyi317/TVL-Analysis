@@ -1,4 +1,9 @@
-// 即時比分的輪詢與合併規則，透過 CurrentScoresAdapter 讀取比分與取得瀏覽器狀態。
+// 頁面端即時比分的讀取：何時讀、多久再讀、失敗重試、何時停，以及把新比分併進舊的。
+// 時鐘、計時器、分頁可見性、連線狀態與讀取本身都經由 CurrentScoresAdapter 傳進來，
+// 規則與交錯可以用 currentScoresState.test.ts 的假時鐘與假回應測；改讀取規則先改那個測試。
+// adapter 一個方法只包一個瀏覽器原語，刻意不在裡面放判斷：adapter 與兩個 $effect 的接線在
+// currentScores.svelte.ts，那裡的程式只有 web/e2e/current-scores.e2e.ts 測得到。
+// 「現在該不該讀」是 currentScores.ts 的 readPlan；這裡不用 $effect，也不直接碰 document、fetch 與計時器。
 import { parseCurrentScores, readPlan, scoreKey, type CardMatchInput } from '#lib/currentScores.js';
 import type { CurrentScore, CurrentScores } from '#lib/data/types.js';
 import type { Group } from '#lib/site.js';
@@ -56,8 +61,8 @@ export function createCurrentScoresState(adapter: CurrentScoresAdapter) {
 			}
 		}
 
+		// 只由 sync 呼叫，進來之前掛著的計時與讀取都已取消
 		async function readOnce() {
-			controller?.abort();
 			const ctrl = new AbortController();
 			controller = ctrl;
 			const parsed = await readScores(ctrl.signal);

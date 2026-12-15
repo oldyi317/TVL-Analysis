@@ -268,6 +268,18 @@ describe('讀取、計時與事件交錯', () => {
 		expect(h.delays()).toEqual([]);
 	});
 
+	it('讀取途中過了讀取時窗，重新評估會取消讀取，之後不再讀也不計時', async () => {
+		const h = createHarness();
+		h.advance(5 * 3600_000);
+		h.state.reevaluate();
+		expect(h.reads).toHaveLength(1);
+		expect(h.reads[0].signal.aborted).toBe(true);
+		h.reads[0].resolve(response([score(8)]));
+		await flush();
+		expect(h.state.of('men', 351)).toBeUndefined();
+		expect(h.delays()).toEqual([]);
+	});
+
 	it('讀取途中換來源，舊回應晚到不併入，也不動新一批的計時', async () => {
 		const h = createHarness();
 		h.stop();
