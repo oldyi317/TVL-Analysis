@@ -3,7 +3,8 @@ import { formatTaipeiDate, formatTaipeiHourMinute } from '#lib/datetime.js';
 import { isPlayed, setsWon, winnerSide, type Side } from '#lib/match.js';
 import type { Group } from '#lib/site.js';
 
-const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+// 與 score/wrangler.json 的 SCORES_WINDOW_HOURS 一致，currentScores.test.ts 會對照
+const READ_WINDOW_MS = 5 * 60 * 60 * 1000;
 
 function scheduledStartMs(date: string, startTime: string | null | undefined): number | null {
 	if (!startTime || !/^\d{2}:\d{2}$/.test(startTime)) return null;
@@ -31,7 +32,6 @@ export type MatchCardState = {
 	currentSetLabel: string | null;
 	updatedAt: string | null;
 	showWinProb: boolean;
-	shouldRead: boolean;
 };
 
 const BASE_STATE: MatchCardState = {
@@ -43,8 +43,7 @@ const BASE_STATE: MatchCardState = {
 	goldenScore: null,
 	currentSetLabel: null,
 	updatedAt: null,
-	showWinProb: false,
-	shouldRead: false
+	showWinProb: false
 };
 
 export function scoreKey(group: Group, gameId: number): string {
@@ -57,19 +56,9 @@ function matchesCard(match: CardMatchInput, score: CurrentScore | undefined): sc
 	return group !== undefined && score.group === group && score.game_id === match.game_id;
 }
 
-function shouldReadMatch(match: CardMatchInput, now: Date): boolean {
-	if (isPlayed(match)) return false;
-	const startMs = scheduledStartMs(match.date, match.start_time);
-	if (startMs === null) return false;
-	if (formatTaipeiDate(now) !== match.date) return false;
-	const elapsed = now.getTime() - startMs;
-	return elapsed >= 0 && elapsed <= FIVE_HOURS_MS;
-}
-
 export function resolveMatchCard(
 	match: CardMatchInput,
-	score: CurrentScore | undefined,
-	now: Date = new Date()
+	score: CurrentScore | undefined
 ): MatchCardState {
 	if (isPlayed(match)) {
 		const [homeSets, awaySets] = setsWon(match.sets);
@@ -84,9 +73,8 @@ export function resolveMatchCard(
 		};
 	}
 
-	const shouldRead = shouldReadMatch(match, now);
 	if (!matchesCard(match, score)) {
-		return { ...BASE_STATE, showWinProb: true, shouldRead };
+		return { ...BASE_STATE, showWinProb: true };
 	}
 
 	const updatedAt = formatTaipeiHourMinute(score.fetched_at);
@@ -98,8 +86,7 @@ export function resolveMatchCard(
 			awaySets: score.away_sets_won,
 			sets: score.sets,
 			currentSetLabel: score.golden_set ? '黃金決勝局' : `第 ${score.sets.length} 局`,
-			updatedAt,
-			shouldRead
+			updatedAt
 		};
 	}
 
@@ -118,13 +105,13 @@ export function resolveMatchCard(
 		winner,
 		sets: score.golden_set ? [] : score.sets,
 		goldenScore: score.golden_set ? score.sets[0] : null,
-		updatedAt,
-		shouldRead
+		updatedAt
 	};
 }
 
-// 頁面在表定開賽前就開著時，用來預約到今天下一場開賽時間的計時
-export function nextStartDelayMs(matches: readonly CardMatchInput[], now: Date = new Date()): number | null {
+export type ReadPlan = { kind: 'read' } | { kind: 'wait'; delayMs: number } | { kind: 'none' };
+
+export function readPlan(matches: readonly CardMatchInput[], now: Date): ReadPlan {
 	const today = formatTaipeiDate(now);
 	const nowMs = now.getTime();
 	let minDelay: number | null = null;
@@ -132,10 +119,11 @@ export function nextStartDelayMs(matches: readonly CardMatchInput[], now: Date =
 		if (isPlayed(match) || match.date !== today) continue;
 		const startMs = scheduledStartMs(match.date, match.start_time);
 		if (startMs === null) continue;
-		const delay = startMs - nowMs;
-		if (delay > 0 && (minDelay === null || delay < minDelay)) minDelay = delay;
+		const elapsed = nowMs - startMs;
+		if (elapsed >= 0 && elapsed <= READ_WINDOW_MS) return { kind: 'read' };
+		if (elapsed < 0 && (minDelay === null || -elapsed < minDelay)) minDelay = -elapsed;
 	}
-	return minDelay;
+	return minDelay === null ? { kind: 'none' } : { kind: 'wait', delayMs: minDelay };
 }
 
 const TAIPEI_DATE_TIME = /^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}:\d{2}(?:\.\d+)?\+08:00$/;

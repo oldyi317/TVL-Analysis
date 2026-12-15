@@ -46,6 +46,7 @@
 | 即時比分回應格式 | `web/schema/current_scores.schema.json` | `score/test/scores.test.mjs` 驗證讀取入口實際回傳的 JSON |
 | 官網賽事頁解析與勝局判定 | `tests/fixtures/match_page_samples.json` | `tests/test_match_page_samples.py` 與 `score/test/matchPage.test.mjs` 對同一批頁面比較各局比分、勝局數、黃金決勝局與狀態 |
 | 站上賽前勝率說明裡的交叉驗證準確率 | 出貨的 pkl（`cv_accuracy_mean`） | `tests/test_prediction_artifact.py` 讀 `web/src/lib/match.ts`，說明文字裡的數字要等於 `cv_accuracy_mean` 四捨五入到小數兩位；重訓後兩邊一起改 |
+| 即時比分的讀取時窗 | `score/wrangler.json` 的 `SCORES_WINDOW_HOURS` | `web/src/lib/currentScores.test.ts` 讀設定檔的值，頁面的讀取計畫在距表定開賽剛好那麼多小時仍讀、再晚就不讀；改設定值時頁面的 `READ_WINDOW_MS` 一起改 |
 
 - 改其中一邊時，另一邊的測試會失敗，這是刻意的；三個套件的測試 `bash scripts/verify.sh` 都會跑。
 - 推播賽事檔的三個連結另由 `web/e2e/matches.e2e.ts` 確認在建好的站上打得開。
