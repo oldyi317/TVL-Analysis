@@ -275,8 +275,12 @@ test('同時兩次讀取只向官網要一次，結束後可以再抓', async ()
 	assert.equal(s.logs.length, 2);
 });
 
-test('正式入口使用預設關閉設定', async () => {
-	const value = await body(await entry.fetch(req(), config.vars));
+test('設定檔的開關是布林值，寫成字串會打不開', () => {
+	assert.equal(typeof config.vars.SCORES_ENABLED, 'boolean');
+});
+
+test('開關關著時正式入口回空清單', async () => {
+	const value = await body(await entry.fetch(req(), { ...config.vars, SCORES_ENABLED: false }));
 	assert.deepEqual(value.matches, []);
 	assert.equal(value.next_read_seconds, null);
 });

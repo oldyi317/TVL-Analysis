@@ -67,7 +67,7 @@ node_modules/.bin/wrangler deploy --var SLIM_TIMES:HH:MM --var FEED_URL:https://
 
 **開關與間隔在哪裡改**
 
-開關與間隔都在 `score/wrangler.json` 的 `vars`：`SCORES_ENABLED`（布林值，預設 `false`）、`SCORES_FETCH_SECONDS`（`15`）、`SCORES_READ_SECONDS`（`15`，回應裡的 `next_read_seconds`，告訴頁面隔幾秒再讀）。兩個間隔的下限都是 15 秒，程式會擋住更小的值。要改就改設定檔、開 PR，合併後由維護者重新部署，不要在 Cloudflare 後台改（同 `DRY_RUN` 的規矩）。
+開關與間隔都在 `score/wrangler.json` 的 `vars`：`SCORES_ENABLED`（布林值，#399 起是 `true`）、`SCORES_FETCH_SECONDS`（`15`）、`SCORES_READ_SECONDS`（`15`，回應裡的 `next_read_seconds`，告訴頁面隔幾秒再讀）。兩個間隔的下限都是 15 秒，程式會擋住更小的值。要改就改設定檔、開 PR，合併後由維護者重新部署，不要在 Cloudflare 後台改（同 `DRY_RUN` 的規矩）。
 
 `SCORES_ENABLED` 程式只認布林值的 `true`（`score/src/scores.ts` 的 `env.SCORES_ENABLED === true`）。`wrangler deploy --var` 帶進去的值是字串，所以 `--var SCORES_ENABLED:true` 打不開，要打開只能改設定檔再部署。
 
