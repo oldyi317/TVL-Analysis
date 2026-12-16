@@ -26,14 +26,16 @@
               "title": "LeaderBoard",
               "type": "object",
               "additionalProperties": false,
-              "required": ["key", "label", "kind", "threshold", "rows"],
+              "required": ["key", "label", "kind", "threshold", "position", "rows"],
               "properties": {
                 "key": { "type": "string" },
                 "label": { "type": "string" },
                 "kind": { "type": "string", "enum": ["count", "rate"], "description": "count 計數榜；rate 比率榜" },
-                "threshold": { "type": ["string", "null"], "description": "比率榜的門檻描述；計數榜為 null" },
+                "threshold": { "type": ["string", "null"], "description": "標題下的說明：比率榜是門檻，限位置的計數榜寫只計哪個位置，其餘計數榜為 null" },
+                "position": { "type": ["string", "null"], "description": "這張榜只計哪個位置（代碼）；不限位置為 null" },
                 "rows": {
                   "type": "array",
+                  "description": "上榜的球員；計數榜不列數值為 0 的球員",
                   "items": {
                     "title": "LeaderRow",
                     "type": "object",

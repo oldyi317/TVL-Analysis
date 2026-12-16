@@ -33,7 +33,7 @@
 	let technique = $state<VolumeRateKey>('attack_success_rate');
 	const rawVolumeRate = $derived(data.volumeRates.find((v) => v.key === technique));
 	const volumeRate = $derived(rawVolumeRate ? filterVolumeRate(rawVolumeRate, position) : undefined);
-	const volumeThreshold = $derived(data.boards.find((board) => board.key === technique)?.threshold ?? null);
+	const volumeBoard = $derived(data.boards.find((board) => board.key === technique));
 
 	afterNavigate(() => {
 		position = parsePositionParam(new URL(location.href).searchParams.get('pos'));
@@ -154,7 +154,7 @@
 	<div class="boards">
 		{#each visibleBoards as board, i (board.key)}
 			<div class="board-anchor" class:wide={board.key === 'total_points'} bind:this={sections[i]}>
-				<LeaderBoard {board} season={data.season.name} group={data.group} empty={emptyText(board.key, position)} />
+				<LeaderBoard {board} season={data.season.name} group={data.group} empty={emptyText(board, position)} />
 			</div>
 		{/each}
 	</div>
@@ -166,8 +166,8 @@
 			games={data.summary?.games ?? 0}
 			conclusion={null}
 			option={volumeRateOption(volumeRate)}
-			emptyTitle={emptyText(technique, position)}
-			note={volumeRateNote(volumeRate, volumeThreshold)}
+			emptyTitle={emptyText(volumeBoard ?? { kind: 'rate', position: null }, position)}
+			note={volumeRateNote(volumeRate, volumeBoard?.threshold ?? null, position)}
 			height="22rem"
 		>
 			{#snippet controls()}

@@ -1,4 +1,4 @@
-import { BASE, readJson, seasonsData, switchGroup, expect, test } from './helpers.js';
+import { BASE, readJson, seasonsData, skipIf, switchGroup, expect, test } from './helpers.js';
 
 const entries = readJson('leaders').leaders;
 const seasonName = (cup: number) => seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
@@ -82,6 +82,28 @@ test('量率散點依所選位置篩選', async ({ page }) => {
 	await frame.getByRole('button', { name: '以表格檢視' }).click();
 	const table = frame.getByRole('table', { name: '量率散點：攻擊' });
 	await expect(table.locator('tbody tr')).toHaveCount(mbAttackCount);
+});
+
+test('整張都是 0 的計數榜不列人，篩位置時寫明原因', async ({ page }) => {
+	const position = { OH: '主攻', MB: '攔中', OP: '副攻', S: '舉球', L: '自由' } as const;
+	const counts = latestMen.boards.filter((b: { kind: string }) => b.kind === 'count');
+	const empty = (Object.keys(position) as (keyof typeof position)[]).flatMap((code) => counts
+		.filter((b: { key: string; rows: { position: string | null; value: number }[] }) => b.key !== 'set_excellent' && !b.rows.some((r) => r.position === code && r.value > 0))
+		.map((b: { key: string }) => ({ code, key: b.key })));
+	skipIf(!empty.length, '稀有樣本', '最新一季男子組每個位置在每張計數榜都有大於 0 的球員');
+	const { code, key } = empty.find((e) => e.key === 'total_points') ?? empty[0];
+	await page.goto(`${leadersUrl}?pos=${code}`);
+	const card = page.locator(`#b-${key}`);
+	await expect(card).toContainText('這個位置的球員這項都是 0');
+	await expect(card.locator('tbody tr')).toHaveCount(0);
+});
+
+test('量率散點的說明只在篩位置時寫全部位置的中位數', async ({ page }) => {
+	await page.goto(leadersUrl);
+	const frame = page.getByRole('region', { name: '量率散點' });
+	await expect(frame).toContainText('虛線是兩軸中位數');
+	await page.getByRole('group', { name: '位置' }).getByRole('button', { name: '主攻', exact: true }).click();
+	await expect(frame).toContainText('虛線是全部位置的兩軸中位數');
 });
 
 test('切換組別後位置回到全部', async ({ page }) => {

@@ -105,6 +105,18 @@ def makeup_candidate(spec: BoardSpec, rows: list[dict], team_sets: Mapping[int, 
     return min(candidates, key=lambda c: c[0])[1] if candidates else None
 
 
+def _breakdown(row: Mapping) -> dict:
+    return {key: row[key] for key in ("attack_points", "block_points", "serve_points")}
+
+
+def _warn_scoring_mismatch(rows: Iterable[Mapping]) -> None:
+    for r in rows:
+        breakdown = _breakdown(r)
+        if sum(breakdown.values()) != r["total_points"]:
+            logger.warning("總得分與分項合計不符：player_id=%s 總得分=%s 分項=%s",
+                           r["player_id"], r["total_points"], breakdown)
+
+
 def _board(spec: BoardSpec, rows: list[dict], team_sets: Mapping[int, int], apply_makeup: bool = False) -> dict:
     if spec.kind == "rate":
         threshold = threshold_text(spec, team_sets)
@@ -112,6 +124,11 @@ def _board(spec: BoardSpec, rows: list[dict], team_sets: Mapping[int, int], appl
         threshold = "只計舉球（S）" if spec.position == "S" else None
     if spec.position is not None:
         rows = [r for r in rows if r["position"] == spec.position]
+    if spec.key == "total_points":
+        # 先警告再濾 0：總得分 0、分項卻不是 0 的球員不上榜，但資料異常要留下紀錄
+        _warn_scoring_mismatch(rows)
+    if spec.kind == "count":
+        rows = [r for r in rows if r[spec.key] > 0]
     tiebreak = {}
     makeup_ids: set[int] = set()
     candidate = None
@@ -157,13 +174,10 @@ def _board(spec: BoardSpec, rows: list[dict], team_sets: Mapping[int, int], appl
             "makeup": r["player_id"] in makeup_ids,
         }
         if spec.key == "total_points":
-            breakdown = {key: r[key] for key in ("attack_points", "block_points", "serve_points")}
-            leader["breakdown"] = breakdown
-            if sum(breakdown.values()) != leader["value"]:
-                logger.warning("總得分與分項合計不符：player_id=%s 總得分=%s 分項=%s",
-                               r["player_id"], leader["value"], breakdown)
+            leader["breakdown"] = _breakdown(r)
         leaders.append(leader)
-    return {"key": spec.key, "label": spec.label, "kind": spec.kind, "threshold": threshold, "rows": leaders}
+    return {"key": spec.key, "label": spec.label, "kind": spec.kind, "threshold": threshold,
+            "position": spec.position, "rows": leaders}
 
 
 def compute_leaders(rows: list[dict], team_sets: Mapping[int, int],

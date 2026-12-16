@@ -37,9 +37,28 @@ def test_only_rank_one_gets_title_and_rate_fields_are_null():
     assert board["rows"][0]["value"] == 10
 
 
-def test_zero_point_players_are_included():
-    board = compute_leaders([row(1, "甲", 0)], {1: 10})[0]
-    assert [(r["rank"], r["value"]) for r in board["rows"]] == [(1, 0)]
+def test_count_boards_leave_out_players_with_zero():
+    boards = compute_leaders([row(1, "甲", 5), row(2, "乙", 0), row(3, "丙", 0)], {1: 10})
+    for board in boards:
+        if board["kind"] == "count":
+            assert [(r["rank"], r["player_id"]) for r in board["rows"]] == [(1, 1)], board["key"]
+
+
+def test_count_boards_are_empty_when_everyone_is_at_zero():
+    boards = compute_leaders([row(1, "甲", 0), row(2, "乙", 0)], {1: 10})
+    assert [b["rows"] for b in boards if b["kind"] == "count"] == [[]] * 7
+
+
+def test_scoring_mismatch_still_warns_when_total_is_zero(caplog):
+    board = compute_leaders([loaded(1, total_points=0, attack_points=2, block_points=0, serve_points=0)], {1: 4})[0]
+    assert board["rows"] == []
+    assert "player_id=1 總得分=0" in caplog.text
+
+
+def test_boards_state_which_position_they_are_limited_to():
+    boards = compute_leaders([row(1, "甲", 10)], {1: 10})
+    assert {b["key"]: b["position"] for b in boards if b["position"] is not None} == {
+        "set_excellent": "S", "set_excellent_rate": "S"}
 
 
 def test_seven_count_boards_and_only_four_champion_titles():
@@ -60,12 +79,12 @@ def loaded(player_id=1, **changes):
 
 
 def test_only_total_points_rows_include_the_scoring_breakdown():
-    player = loaded(total_points=20, attack_points=17, block_points=3, serve_points=0)
+    player = loaded(total_points=20, attack_points=16, block_points=3, serve_points=1)
     boards = compute_leaders([player], {1: 4})
     for board in boards:
         leader, = board["rows"]
         if board["key"] == "total_points":
-            assert leader["breakdown"] == {"attack_points": 17, "block_points": 3, "serve_points": 0}
+            assert leader["breakdown"] == {"attack_points": 16, "block_points": 3, "serve_points": 1}
         else:
             assert "breakdown" not in leader
 
@@ -274,9 +293,7 @@ def test_setting_boards_only_include_setters_while_other_boards_include_all_posi
         loaded(7, name="無位置", position=None, set_excellent=10),
     ]
     boards = {b["key"]: b for b in compute_leaders(players, {1: 10})}
-    assert [(r["player_id"], r["rank"], r["value"]) for r in boards["set_excellent"]["rows"]] == [
-        (1, 1, 40), (2, 2, 0),
-    ]
+    assert [(r["player_id"], r["rank"], r["value"]) for r in boards["set_excellent"]["rows"]] == [(1, 1, 40)]
     assert [(r["player_id"], r["rank"], r["value"], r["numerator"], r["denominator"])
             for r in boards["set_excellent_rate"]["rows"]] == [
         (1, 1, 50.0, 40, 80), (2, 2, 0.0, 0, 80),

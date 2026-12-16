@@ -2,7 +2,7 @@ import leadersJson from '#lib/data/leaders.json';
 import type { GroupLeaders, LeaderBoard, LeaderRow, LeadersData, VolumeRate, VolumeRatePoint } from '#lib/data/types.js';
 import { chartOption, type ChartOption } from '#lib/chart/spec.js';
 import { teamPalette } from '#lib/color.js';
-import { teamOf, teams as allTeams, type Group, type SeasonTeam } from '#lib/site.js';
+import { positionLabel, teamOf, teams as allTeams, type Group, type SeasonTeam } from '#lib/site.js';
 import { STAT_LABELS } from '#lib/statLabels.js';
 
 export const TOP_N = 10;
@@ -109,9 +109,10 @@ export function volumeRateOption(v: VolumeRateView): ChartOption | null {
 	});
 }
 
-export function volumeRateNote(v: VolumeRateView, threshold: string | null): string {
+export function volumeRateNote(v: VolumeRateView, threshold: string | null, position: PositionCode | null): string {
 	const scope = threshold ? `只列達比率榜門檻的球員，${threshold.replace(/^門檻：/, '')}；` : '';
-	return `${scope}虛線是兩軸中位數（${v.countLabel} ${v.median_count}、${v.rateLabel} ${v.median_rate}%），右上是量大又準、左下是量少又不準。`;
+	const whose = position === null ? '' : '全部位置的';
+	return `${scope}虛線是${whose}兩軸中位數（${v.countLabel} ${v.median_count}、${v.rateLabel} ${v.median_rate}%），右上是量大又準、左下是量少又不準。`;
 }
 
 export type PositionCode = 'OH' | 'MB' | 'OP' | 'S' | 'L';
@@ -124,8 +125,6 @@ export const POSITION_FILTERS: readonly { code: PositionCode | null; label: stri
 	{ code: 'S', label: '舉球' },
 	{ code: 'L', label: '自由' }
 ];
-
-const SETTER_ONLY_BOARDS = new Set(['set_excellent', 'set_excellent_rate']);
 
 export function parsePositionParam(raw: string | null): PositionCode | null {
 	return POSITION_FILTERS.find((f) => f.code === raw)?.code ?? null;
@@ -153,8 +152,10 @@ export function filterVolumeRate(v: VolumeRateView, position: PositionCode | nul
 	return { ...v, points, teams };
 }
 
-export function emptyText(key: string, position: PositionCode | null): string {
-	if (position === null) return '尚無球員達門檻';
-	if (SETTER_ONLY_BOARDS.has(key) && position !== 'S') return '這張榜只計舉球（S）';
-	return '這個位置沒有球員達到門檻';
+export function emptyText(board: Pick<LeaderBoard, 'kind' | 'position'>, position: PositionCode | null): string {
+	if (position !== null && board.position !== null && board.position !== position) {
+		return `這張榜只計${positionLabel(board.position, true)}`;
+	}
+	if (board.kind === 'count') return position === null ? '目前所有球員這項都是 0' : '這個位置的球員這項都是 0';
+	return position === null ? '尚無球員達門檻' : '這個位置沒有球員達到門檻';
 }
