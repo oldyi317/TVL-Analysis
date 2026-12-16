@@ -111,7 +111,7 @@ describe('球員頁不顯示出賽局數', () => {
 		expect(html).toContain('球隊 36 局');
 	});
 
-	it('球隊已打局數為 0 時沒有每局攔網', () => {
+	it('每局攔網沒有值時大標不列它', () => {
 		expect(page(2, advancedEntry({ team_sets: 0, blocks_per_set: null }))).not.toContain('每局攔網');
 	});
 

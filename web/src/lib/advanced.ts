@@ -42,17 +42,6 @@ export const PR_METRICS: readonly PrKey[] = [
 
 export const METRIC_KEYS = Object.keys(METRIC_LABELS) as MetricKey[];
 
-const BLOCK_METRICS: ReadonlySet<string> = new Set(['blocks_per_set', 'blocks_per_game', 'block_points']);
-
-export const availableMetrics = <T extends string>(
-	keys: readonly T[],
-	teamSets: number,
-	position: string | null = null
-): T[] =>
-	keys.filter(
-		(key) => (teamSets > 0 || key !== 'blocks_per_set') && (position !== 'L' || !BLOCK_METRICS.has(key))
-	);
-
 const RATE_METRICS: ReadonlySet<string> = new Set([
 	'attack_success_rate',
 	'receive_excellent_rate',
@@ -73,7 +62,7 @@ export type HeadlineStat = {
 	detail: string | null;
 };
 
-type HeadlineAdvanced = Pick<PlayerAdvancedEntry, 'below_threshold' | 'team_sets' | 'ratios'>;
+type HeadlineAdvanced = Pick<PlayerAdvancedEntry, 'below_threshold' | 'ratios'>;
 
 const SCORING_RATES: ReadonlySet<string> = new Set(['attack_success_rate', 'serve_point_rate']);
 
@@ -117,7 +106,7 @@ const HEADLINES: Record<string, (s: PlayerSeason, a?: HeadlineAdvanced) => Headl
 		blockPoints(s)
 	],
 	MB: (s, a) => [
-		...(a && a.team_sets > 0 ? [metricHeadline('blocks_per_set', a)] : []),
+		...(a && a.ratios.blocks_per_set.value !== null ? [metricHeadline('blocks_per_set', a)] : []),
 		metricHeadline('attack_success_rate', a),
 		blockPoints(s)
 	],
@@ -161,18 +150,8 @@ export function findDistribution(
 	);
 }
 
-export function distributionMetricKeys(
-	advanced: PlayerAdvancedEntry,
-	distribution: PositionDistribution,
-	position: string | null
-): MetricKey[] {
-	return availableMetrics(METRIC_KEYS, advanced.team_sets, position).filter(
-		(key) => advanced.eligible.includes(key) && advanced.ratios[key].value !== null && distribution.metrics[key].values.length > 0
-	);
-}
-
-export const distributionNote = (positionText: string, count: number) =>
-	`與本季同組別 ${positionText} ${count} 位球員比較`;
+export const prPoolNote = (positionText: string) =>
+	`與本季同組別${positionText}中，該項次數達浮動門檻的球員比較`;
 
 export function distributionSummary(dist: MetricDistribution, playerValue: number | null, metric: MetricKey): string {
 	const first = playerValue === null ? -1 : dist.values.indexOf(playerValue);
@@ -293,17 +272,6 @@ export type TrendMetric = keyof typeof TREND_DEFS;
 export const TREND_METRICS = Object.keys(TREND_DEFS) as TrendMetric[];
 
 export const trendLabel = (metric: TrendMetric) => TREND_DEFS[metric].label;
-
-const DEFAULT_TREND: Record<string, TrendMetric> = {
-	S: 'set_excellent_rate',
-	L: 'receive_excellent_rate',
-	OH: 'attack_success_rate',
-	MB: 'blocks_per_set',
-	OP: 'attack_success_rate'
-};
-
-export const defaultTrendMetric = (position: string | null, teamSets: number): TrendMetric =>
-	teamSets === 0 && position === 'MB' ? 'block_points' : DEFAULT_TREND[position ?? ''] ?? 'points';
 
 const goldenPoint = (value: number) => ({ value, symbol: 'diamond', symbolSize: 14, golden: true });
 
