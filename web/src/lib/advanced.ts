@@ -354,6 +354,9 @@ export function playerGameLog(
 		const homeRow = game.home.find((r) => r.player_id === playerId);
 		const row = homeRow ?? game.away.find((r) => r.player_id === playerId);
 		if (!row) continue;
+		const stats = toGameStats(row);
+		// 出賽口徑與匯出器的 has_played 相同：正賽技術統計全為 0 不算一場
+		if (!hasTechnicalStats(stats)) continue;
 		const side = homeRow ? 'home' : 'away';
 		const winner = winnerSide(match.sets);
 		const [homeSets, awaySets] = setsWon(match.sets);
@@ -371,14 +374,12 @@ export function playerGameLog(
 			golden: goldenRow !== undefined,
 			playedGoldenSet: goldenRow !== undefined && hasTechnicalStats(toGameStats(goldenRow)),
 			metrics: row.metrics,
-			stats: toGameStats(row)
+			stats
 		});
 	}
 	return log.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function playerGameLogRows(log: readonly PlayerGame[]): PlayerGame[] {
-	return log
-		.filter((game) => hasTechnicalStats(game.stats))
-		.sort((a, b) => b.date.localeCompare(a.date) || b.gameId - a.gameId);
+	return [...log].sort((a, b) => b.date.localeCompare(a.date) || b.gameId - a.gameId);
 }
