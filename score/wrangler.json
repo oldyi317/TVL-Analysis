@@ -9,7 +9,7 @@
 	"observability": { "enabled": true },
 	"triggers": { "crons": ["* * * * *"] },
 	"vars": {
-		"SCORES_ENABLED": false,
+		"SCORES_ENABLED": true,
 		"SCORES_ORIGINS": "https://vstat.tw,https://tommyyi0317.github.io",
 		"SCORES_FETCH_SECONDS": 15,
 		"SCORES_READ_SECONDS": 15,

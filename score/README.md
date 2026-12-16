@@ -6,7 +6,7 @@ Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間
 
 | 設定 | 預設值 | 用途 |
 | --- | --- | --- |
-| `SCORES_ENABLED` | `false` | 啟用有人讀取時向官網抓比分 |
+| `SCORES_ENABLED` | `true` | 啟用有人讀取時向官網抓比分 |
 | `SCORES_ORIGINS` | `https://vstat.tw,https://tommyyi0317.github.io` | 可讀來源，以半形逗號分隔 |
 | `SCORES_FETCH_SECONDS` | `15` | 同一場兩次向官網抓取至少相隔的秒數，下限 15 秒 |
 | `SCORES_READ_SECONDS` | `15` | 告知頁面隔幾秒再讀，下限 15 秒 |
