@@ -89,6 +89,11 @@ describe('playerGameLog', () => {
 		match(2, '2026-01-03', 30, 10),
 		match(3, '2026-01-17', 10, 40)
 	];
+	const zero = stat(7, {
+		attack_total: 0, attack_points: 0, block_points: 0, serve_total: 0, serve_points: 0,
+		receive_total: 0, receive_excellent: 0, dig_total: 0, dig_excellent: 0,
+		set_total: 0, set_excellent: 0, total_points: 0
+	});
 
 	it('依日期升冪，各場保留該球員正規局的原始數字', () => {
 		const data = boxes([
@@ -161,24 +166,25 @@ describe('playerGameLog', () => {
 		expect(playerGameLog(data, matches, 21, 'women', 8)).toEqual([]);
 	});
 
-	it('逐場紀錄依日期倒序，只有局數的全零列略過，逐場趨勢仍保留原序與零分', () => {
-		const zero = stat(7, {
-			attack_total: 0, attack_points: 0, block_points: 0, serve_total: 0, serve_points: 0,
-			receive_total: 0, receive_excellent: 0, dig_total: 0, dig_excellent: 0,
-			set_total: 0, set_excellent: 0, total_points: 0
-		});
+	it('正賽技術統計全為 0 的場次不算一場：逐場紀錄與逐場趨勢都不列，只有局數也一樣', () => {
 		const data = boxes([
 			game(1, { home: [zero] }),
 			game(2, { away: [{ ...zero, dig_total: 1 }], golden_set: { home: [], away: [zero] } }),
 			game(3, { home: [stat(7)], golden_set: { home: [{ ...zero, serve_total: 1 }], away: [] } })
 		]);
 		const log = playerGameLog(data, matches, 21, 'men', 7);
+		expect(log.map((e) => e.gameId)).toEqual([2, 3]);
 		expect(playerGameLogRows(log).map((e) => e.gameId)).toEqual([3, 2]);
 		expect(playerGameLogRows(log).map((e) => e.playedGoldenSet)).toEqual([true, false]);
-		expect(log.map((e) => e.golden)).toEqual([true, false, true]);
+		expect(log.map((e) => e.golden)).toEqual([true, true]);
 		expect(trendPoints(log, 'points').map((p) => [p.date, p.value])).toEqual([
-			['2026-01-03', 0], ['2026-01-10', 0], ['2026-01-17', 13]
+			['2026-01-03', 0], ['2026-01-17', 13]
 		]);
+	});
+
+	it('整季每一場技術統計都是 0 → 沒有任何一場', () => {
+		const data = boxes([game(1, { home: [zero] }), game(2, { away: [zero] }), game(3, { home: [zero] })]);
+		expect(playerGameLog(data, matches, 21, 'men', 7)).toEqual([]);
 	});
 
 	it('黃金局名單含這位球員才標 golden，且黃金局數據不併入', () => {

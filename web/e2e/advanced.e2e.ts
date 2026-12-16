@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { BASE, currentSeason, findSeason, readJson, skipIf, expect, test } from './helpers.js';
+import { BASE, currentSeason, findSeason, readJson, seasonsData, skipIf, expect, test } from './helpers.js';
 
 type Adv = {
 	player_id: number;
@@ -19,13 +19,14 @@ const players: Player[] = readJson('players').players;
 type Box = { cup_id: number; group: string; games: { home: { player_id: number }[]; away: { player_id: number }[] }[] };
 const boxes: Box[] = readJson('box_scores').box_scores;
 
-const hasGameLog = (a: Adv) =>
+const listed = (cupId: number, group: string, playerId: number) =>
 	boxes.some(
 		(b) =>
-			b.cup_id === cup &&
-			b.group === a.group &&
-			b.games.some((g) => [...g.home, ...g.away].some((r) => r.player_id === a.player_id))
+			b.cup_id === cupId &&
+			b.group === group &&
+			b.games.some((g) => [...g.home, ...g.away].some((r) => r.player_id === playerId))
 	);
+const hasGameLog = (a: Adv) => listed(cup, a.group, a.player_id);
 
 const played = (a: Adv) =>
 	players.some(
@@ -239,4 +240,19 @@ test('趨勢表格包含最新一場數值，切換指標後摘要與表格同�
 	await expect(table.getByRole('columnheader', { name: '攻擊成功率' })).toBeVisible();
 	await expect(section.getByRole('img')).toHaveAttribute('aria-label', /攻擊成功率逐場趨勢折線圖：共 \d+ 場，最新一場/);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test('整季技術統計全為 0 的球員：寫尚無上場紀錄，逐場趨勢也不畫圖', async ({ page }) => {
+	const found = players
+		.flatMap((p) => p.seasons.map((s) => ({ ...s, group: p.group, player_id: p.player_id })))
+		.find((s) => s.games === 0 && listed(s.cup_id, s.group, s.player_id));
+	skipIf(!found, '稀有樣本', '沒有登錄在單場名單、整季技術統計卻全為 0 的球員');
+	const season: string = seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === found!.cup_id).name;
+	await page.goto(`${BASE}/${season}/${found!.group}/players/${found!.player_id}/`);
+	await expect(page.getByText('本季尚無上場紀錄')).toBeVisible();
+	await page.getByRole('button', { name: '進階數據' }).click();
+	const section = page.getByRole('region', { name: '逐場趨勢', exact: true });
+	await expect(section.getByText('本季尚無單場數據')).toBeVisible();
+	await expect(section.getByRole('img')).toHaveCount(0);
+	await expect(page.getByRole('group', { name: '選擇逐場趨勢指標' })).toHaveCount(0);
 });
