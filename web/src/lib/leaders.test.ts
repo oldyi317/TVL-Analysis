@@ -139,13 +139,19 @@ describe('量率散點', () => {
 	});
 
 	it('說明寫出門檻與兩軸中位數', () => {
-		expect(volumeRateNote(view, '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 20 次）')).toBe(
+		expect(volumeRateNote(view, '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 20 次）', null)).toBe(
 			'只列達比率榜門檻的球員，攻擊次數達所屬球隊已打局數 × 2（目前 20 次）；虛線是兩軸中位數（攻擊次數 30、攻擊成功率 50%），右上是量大又準、左下是量少又不準。'
 		);
 	});
 
+	it('篩位置時說明寫明虛線是全部位置的中位數，其餘文字不變', () => {
+		const all = volumeRateNote(view, '門檻：測試門檻', null);
+		expect(volumeRateNote(view, '門檻：測試門檻', 'MB')).toBe(all.replace('虛線是兩軸中位數', '虛線是全部位置的兩軸中位數'));
+		expect(all).not.toContain('全部位置');
+	});
+
 	it('舉球榜門檻帶只計舉球（S）時句子仍通順', () => {
-		expect(volumeRateNote(view, '門檻：舉球次數達所屬球隊已打局數 × 5（目前 50 次），只計舉球（S）')).toContain(
+		expect(volumeRateNote(view, '門檻：舉球次數達所屬球隊已打局數 × 5（目前 50 次），只計舉球（S）', null)).toContain(
 			'只列達比率榜門檻的球員，舉球次數達所屬球隊已打局數 × 5（目前 50 次），只計舉球（S）；虛線是'
 		);
 	});
@@ -206,6 +212,7 @@ describe('位置篩選', () => {
 			label: '總得分',
 			kind: 'count',
 			threshold: null,
+			position: null,
 			rows: [makeRow(1, 1, 'OH', 100, '得分王'), makeRow(2, 2, null, 80)]
 		};
 		expect(filterBoard(board, null)).toBe(board);
@@ -217,6 +224,7 @@ describe('位置篩選', () => {
 			label: '總得分',
 			kind: 'count',
 			threshold: '門檻：測試門檻',
+			position: null,
 			rows: [
 				makeRow(1, 1, 'OH', 100, '得分王'),
 				makeRow(2, 2, 'MB', 90),
@@ -245,6 +253,7 @@ describe('位置篩選', () => {
 			label: '攔網得分',
 			kind: 'count',
 			threshold: null,
+			position: null,
 			rows: [makeRow(1, 10, 'MB', 30, '攔網王'), makeRow(2, 11, 'OH', 25)]
 		};
 		expect(filterBoard(blockBoard, 'MB').rows.map((r) => ({ player_id: r.player_id, rank: r.rank, title: r.title }))).toEqual([
@@ -258,6 +267,7 @@ describe('位置篩選', () => {
 			label: '總得分',
 			kind: 'count',
 			threshold: null,
+			position: null,
 			rows: [makeRow(1, 1, 'OH', 100), makeRow(2, 99, null, 80)]
 		};
 		expect(filterBoard(board, null).rows.map((r) => r.player_id)).toEqual([1, 99]);
@@ -287,13 +297,20 @@ describe('位置篩選', () => {
 		expect(filtered.median_rate).toBe(50);
 	});
 
-	it('emptyText 依榜單與位置回傳對應文案', () => {
-		expect(emptyText('receive_excellent_rate', null)).toBe('尚無球員達門檻');
-		expect(emptyText('set_excellent', null)).toBe('尚無球員達門檻');
-		expect(emptyText('set_excellent', 'MB')).toBe('這張榜只計舉球（S）');
-		expect(emptyText('set_excellent_rate', 'MB')).toBe('這張榜只計舉球（S）');
-		expect(emptyText('set_excellent', 'S')).toBe('這個位置沒有球員達到門檻');
-		expect(emptyText('set_excellent_rate', 'S')).toBe('這個位置沒有球員達到門檻');
-		expect(emptyText('receive_excellent_rate', 'MB')).toBe('這個位置沒有球員達到門檻');
+	it('emptyText 依榜的種類、限定位置與所選位置回傳對應文案', () => {
+		const count = { kind: 'count', position: null } as const;
+		const rate = { kind: 'rate', position: null } as const;
+		const setterCount = { kind: 'count', position: 'S' } as const;
+		const setterRate = { kind: 'rate', position: 'S' } as const;
+		expect(emptyText(count, null)).toBe('目前所有球員這項都是 0');
+		expect(emptyText(count, 'L')).toBe('這個位置的球員這項都是 0');
+		expect(emptyText(rate, null)).toBe('尚無球員達門檻');
+		expect(emptyText(rate, 'MB')).toBe('這個位置沒有球員達到門檻');
+		expect(emptyText(setterCount, null)).toBe('目前所有球員這項都是 0');
+		expect(emptyText(setterCount, 'S')).toBe('這個位置的球員這項都是 0');
+		expect(emptyText(setterCount, 'MB')).toBe('這張榜只計舉球（S）');
+		expect(emptyText(setterRate, null)).toBe('尚無球員達門檻');
+		expect(emptyText(setterRate, 'S')).toBe('這個位置沒有球員達到門檻');
+		expect(emptyText(setterRate, 'MB')).toBe('這張榜只計舉球（S）');
 	});
 });

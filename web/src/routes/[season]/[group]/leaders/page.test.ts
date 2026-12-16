@@ -25,7 +25,7 @@ function row(rank: number, id: number, position: string | null = 'OH'): LeaderRo
 
 function renderPage(rows: LeaderRowView[], summary = { through_date: '2026-11-02', games: 6 }, volumeRates: VolumeRateView[] = []) {
 	const boards: LeaderBoardView[] =
-		rows.length === 0 ? [] : [{ key: 'total_points', label: '總得分', kind: 'count', threshold: null, rows }];
+		rows.length === 0 ? [] : [{ key: 'total_points', label: '總得分', kind: 'count', threshold: null, position: null, rows }];
 	const props: PageProps = {
 		params: { season: season.name, group: 'men' },
 		data: { season, group: 'men', summary: rows.length === 0 ? null : summary, boards, volumeRates }
@@ -77,7 +77,7 @@ describe('排行榜頁有單場數據', () => {
 		expect(html.slice(start)).toContain('<span aria-hidden="true">攻</span>');
 		expect(text(html.slice(0, start))).not.toContain('攻17');
 
-		const other: LeaderBoardView = { key: 'attack_points', label: '攻擊得分', kind: 'count', threshold: null, rows: [scored] };
+		const other: LeaderBoardView = { key: 'attack_points', label: '攻擊得分', kind: 'count', threshold: null, position: null, rows: [scored] };
 		const otherHtml = render(LeaderBoard, { props: { board: other, season: season.name, group: 'men' }, context }).body;
 		expect(text(otherHtml)).not.toContain('攻17');
 	});
@@ -103,7 +103,7 @@ describe('排行榜頁整組無單場數據', () => {
 it('七個計數榜、四王卡與並列球員連結；稱號只出現在四榜及四王卡', () => {
 	const titles = ['得分王', '攻擊王', '攔網王', '發球王'];
 	const boards: LeaderBoardView[] = COUNT_STAT_KEYS.map((key, i) => ({
-		key, label: STAT_LABELS[key], kind: 'count', threshold: null,
+		key, label: STAT_LABELS[key], kind: 'count', threshold: null, position: null,
 		rows: [row(1, 1), row(1, 2), row(3, 3)].map((r) => ({ ...r, title: r.rank === 1 ? titles[i] ?? null : null }))
 	}));
 	const props: PageProps = { params: { season: season.name, group: 'men' }, data: {
@@ -152,7 +152,7 @@ it('位置單選列放在榜單類型與項目列之間，預設選中全部', (
 
 it('比率卡顯示標題、門檻、比率與分子分母，無人達門檻時顯示空狀態', () => {
 	const board: LeaderBoardView = {
-		key: 'attack_success_rate', label: '攻擊成功率', kind: 'rate', threshold: '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 20 次）',
+		key: 'attack_success_rate', label: '攻擊成功率', kind: 'rate', threshold: '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 20 次）', position: null,
 		rows: [{ ...row(1, 1), value: 37.5, numerator: 45, denominator: 120, title: null }]
 	};
 	const html = render(LeaderBoard, { props: { board, season: season.name, group: 'men' }, context }).body;
@@ -168,7 +168,7 @@ it('比率卡顯示標題、門檻、比率與分子分母，無人達門檻時�
 
 it('計數榜 threshold 有字串時顯示只計舉球（S）', () => {
 	const board: LeaderBoardView = {
-		key: 'set_excellent', label: '舉球到位', kind: 'count', threshold: '只計舉球（S）', rows: [row(1, 1)]
+		key: 'set_excellent', label: '舉球到位', kind: 'count', threshold: '只計舉球（S）', position: 'S', rows: [row(1, 1)]
 	};
 	const html = render(LeaderBoard, { props: { board, season: season.name, group: 'men' }, context }).body;
 	expect(html).toMatch(/<p class="threshold[^"]*">只計舉球（S）<\/p>/);
@@ -176,7 +176,7 @@ it('計數榜 threshold 有字串時顯示只計舉球（S）', () => {
 
 it('補算達標的列顯示標籤，卡底有一句說明；沒有補算列時都不出現', () => {
 	const board: LeaderBoardView = {
-		key: 'attack_success_rate', label: '攻擊成功率', kind: 'rate', threshold: '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 40 次）',
+		key: 'attack_success_rate', label: '攻擊成功率', kind: 'rate', threshold: '門檻：攻擊次數達所屬球隊已打局數 × 2（目前 40 次）', position: null,
 		rows: [
 			{ ...row(1, 1), value: 83.33, numerator: 25, denominator: 30, title: null, makeup: true },
 			{ ...row(2, 2), value: 50, numerator: 20, denominator: 40, title: null }
@@ -214,6 +214,7 @@ it('比率榜共十一張卡，四張新每局項目顯示小數、不加百分�
 			label: STAT_LABELS[key],
 			kind: 'rate',
 			threshold,
+			position: null,
 			rows: [{ ...row(1, 1), value: 4.25, numerator: 68, denominator: 16, title: null }]
 		};
 		const html = render(LeaderBoard, { props: { board, season: season.name, group: 'men' }, context }).body;
@@ -230,9 +231,9 @@ it('比率榜共十一張卡，四張新每局項目顯示小數、不加百分�
 
 it('只傳入計數榜與六個比率榜時，不產生每局攔網卡與 chip', () => {
 	const boards: LeaderBoardView[] = [
-		{ key: 'total_points', label: '總得分', kind: 'count', threshold: null, rows: [row(1, 1)] },
+		{ key: 'total_points', label: '總得分', kind: 'count', threshold: null, position: null, rows: [row(1, 1)] },
 		...RATE_STAT_KEYS.filter((key) => key !== 'blocks_per_set').map((key): LeaderBoardView => ({
-			key, label: STAT_LABELS[key], kind: 'rate', threshold: '門檻：防守次數達所屬球隊已打局數 × 1（目前 10 次）', rows: []
+			key, label: STAT_LABELS[key], kind: 'rate', threshold: '門檻：防守次數達所屬球隊已打局數 × 1（目前 10 次）', position: null, rows: []
 		}))
 	];
 	const props: PageProps = { params: { season: season.name, group: 'men' }, data: { season, group: 'men', summary: null, boards, volumeRates: [] } };
