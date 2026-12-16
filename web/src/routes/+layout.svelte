@@ -48,7 +48,9 @@
 	// 站內瀏覽深度只留在記憶體：進站歸零，重新整理後也歸零
 	let depth = $state(0);
 	afterNavigate((nav) => {
-		depth = nextDepth(depth, nav.type, 'delta' in nav ? nav.delta : 0);
+		// shallow 的 goto 只改寫這筆瀏覽紀錄的 state（球隊頁展開賽事、排行榜選位置），不算多走一頁；
+		// 上一頁回到改寫過的那筆時 SvelteKit 也標成 shallow，那是真的換頁，照算
+		if (nav.type === 'popstate' || !nav.shallow) depth = nextDepth(depth, nav.type, 'delta' in nav ? nav.delta : 0);
 		// 單場頁與球員頁的資料是獨立的資料檔，要存；球隊頁的資料打包在程式檔裡，已預存
 		const detail = detailListOf(page.route.id);
 		if (detail === 'matches' || detail === 'players') rememberPage(page.url.pathname, nav.type);

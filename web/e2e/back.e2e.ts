@@ -60,8 +60,10 @@ test.describe('返回鈕去哪裡', () => {
 
 	test('從球隊頁點進單場頁，返回到那個球隊頁', async ({ page }) => {
 		await page.goto(teamUrl);
-		await page.locator(`.card-link[href$="/matches/${game?.game_id}/"]`).click();
-		await expect(page).toHaveURL(gameUrl);
+		const card = page.locator('.card-link').first();
+		const href = await card.getAttribute('href');
+		await card.click();
+		await expect(page).toHaveURL(href!);
 		await backButton(page).click();
 		await expect(page).toHaveURL(teamUrl);
 	});
@@ -78,6 +80,26 @@ test.describe('返回鈕去哪裡', () => {
 			await expect(page).toHaveURL(target);
 		});
 	}
+
+	// 展開只改寫這筆瀏覽紀錄的 state，不算站內多走了一頁
+	test('直接開啟球隊頁，展開賽事後返回到球隊列表', async ({ page }) => {
+		await page.goto(teamUrl);
+		await page.getByRole('button', { name: /^展開全部/ }).click();
+		await expect(page.getByRole('button', { name: '收合' })).toBeVisible();
+		await backButton(page).click();
+		await expect(page).toHaveURL(`${group}/teams/`);
+	});
+
+	test('直接開啟球隊頁，展開賽事、進單場頁再按瀏覽器上一頁後，返回到球隊列表', async ({ page }) => {
+		await page.goto(teamUrl);
+		await page.getByRole('button', { name: /^展開全部/ }).click();
+		await page.locator('.card-link').first().click();
+		await expect(page).toHaveURL(new RegExp(`${group}/matches/\\d+/$`));
+		await page.goBack();
+		await expect(page.getByRole('button', { name: '收合' })).toBeVisible();
+		await backButton(page).click();
+		await expect(page).toHaveURL(`${group}/teams/`);
+	});
 
 	test('單場頁重新整理後返回到賽事列表的該月份', async ({ page }) => {
 		await page.goto(`${group}/matches/`);

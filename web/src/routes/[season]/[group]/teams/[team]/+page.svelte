@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import TeamBadge from '#lib/components/TeamBadge.svelte';
 	import ChartFrame from '#lib/components/ChartFrame.svelte';
@@ -7,7 +10,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import PlayerLink from '#lib/components/PlayerLink.svelte';
-	import { isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
+	import { foldedMatches, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import {
@@ -44,6 +47,44 @@
 	const sourcesHeight = $derived(`${(comparison?.teams.length ?? 0) * 2.25 + 6}rem`);
 	let trendMetric = $state<TeamMetricKey>('attack_success_rate');
 	const trendOption = $derived(comparison ? teamTrendOption(comparison.team, trendMetric, teamName) : null);
+
+	const uid = $props.id();
+	const expanded = $derived(Boolean(page.state?.matchesExpanded));
+	const folded = $derived(foldedMatches(data.matches));
+	const visibleMatches = $derived(expanded ? data.matches : folded);
+	const expandable = $derived(data.matches.length > folded.length);
+
+	// 切換過展開的這份賽事不再播進場動畫；換頁會載入新的一份
+	let toggled = $state.raw<readonly unknown[]>();
+	const animateCards = $derived(toggled !== data.matches);
+
+	let matchesHeading = $state<HTMLHeadingElement>();
+	let matchList = $state<HTMLOListElement>();
+	let toggleButton = $state<HTMLButtonElement>();
+
+	function pickAnchor(): Element | undefined {
+		const items = matchList ? Array.from(matchList.children) : [];
+		const visible = items.find((el) => {
+			const { top, bottom } = el.getBoundingClientRect();
+			return bottom > 0 && top < window.innerHeight;
+		});
+		return visible ?? toggleButton;
+	}
+
+	async function toggleMatches() {
+		const next = !expanded;
+		toggled = data.matches;
+		const anchor = next ? pickAnchor() : undefined;
+		const beforeTop = anchor?.getBoundingClientRect().top ?? 0;
+		await goto(location.href, {
+			state: { matchesExpanded: next },
+			shallow: true,
+			replace: true
+		});
+		await tick();
+		if (!next) return matchesHeading?.scrollIntoView({ block: 'start' });
+		if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - beforeTop);
+	}
 
 	function matchHref(gameId: number): string {
 		return detailLink({ season: data.season.name, group: data.group }, 'matches', gameId);
@@ -117,17 +158,29 @@
 	<EmptyState title="本季尚無戰績" />
 {/if}
 
-<h2>賽事</h2>
+<h2 class="matches-heading" bind:this={matchesHeading}>賽事</h2>
 {#if data.matches.length === 0}
 	<EmptyState title="尚無賽事" />
 {:else}
-	<ol class="cards">
-		{#each data.matches as match, i (match.game_id)}
-			<li class="rise" style:--i={Math.min(i, 5)}>
+	<ol class="cards" id="{uid}-matches" bind:this={matchList}>
+		{#each visibleMatches as match, i (match.game_id)}
+			<li class:rise={animateCards} style:--i={animateCards ? Math.min(i, 5) : undefined}>
 				<MatchLink href={matchHref(match.game_id)} {match} stage={stageLabel(match.stage, match.week)} />
 			</li>
 		{/each}
 	</ol>
+	{#if expandable}
+		<button
+			type="button"
+			class="matches-toggle"
+			aria-expanded={expanded}
+			aria-controls="{uid}-matches"
+			bind:this={toggleButton}
+			onclick={toggleMatches}
+		>
+			{expanded ? '收合' : `展開全部（${data.matches.length} 場）`}
+		</button>
+	{/if}
 	{#if hasUnplayed}
 		<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
 	{/if}
@@ -336,6 +389,36 @@
 
 	h2 {
 		margin-block: var(--space-6) var(--space-3);
+	}
+
+	.matches-heading {
+		scroll-margin-block-start: calc(var(--shell-top) + var(--space-4));
+	}
+
+	.matches-toggle {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: 100%;
+		min-block-size: var(--tap);
+		margin-block-start: var(--space-3);
+		padding: 0;
+		border: 0;
+		border-block-start: 1px solid var(--line);
+		border-radius: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 700;
+		cursor: pointer;
+		transition: color 160ms ease-out;
+	}
+
+	.matches-toggle:hover {
+		color: var(--accent-strong);
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
 	}
 
 	.stats {
