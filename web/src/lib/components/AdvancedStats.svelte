@@ -1,16 +1,11 @@
 <script lang="ts">
 	import {
-		availableMetrics,
-		defaultTrendMetric,
-		distributionMetricKeys,
-		distributionNote,
 		distributionOption,
 		distributionSummary,
 		formatMetricValue,
 		METRIC_LABELS,
 		noPrReason as prReason,
-		PR_METRICS,
-		TREND_METRICS,
+		prPoolNote,
 		trendLabel,
 		trendLineOption,
 		trendPoints,
@@ -19,6 +14,7 @@
 		type TrendMetric,
 		type MetricKey
 	} from '#lib/advanced.js';
+	import { metricMenu, pickMetric } from '#lib/metricMenu.js';
 	import { onMount } from 'svelte';
 	import ChartFrame from '#lib/components/ChartFrame.svelte';
 	import DataNote from '#lib/components/DataNote.svelte';
@@ -44,13 +40,10 @@
 	onMount(() => {
 		if (window.matchMedia('(min-width: 64rem)').matches) open = true;
 	});
-	const teamSets = $derived(advanced?.team_sets ?? 0);
-	const metricKeys = $derived(advanced && distribution ? distributionMetricKeys(advanced, distribution, position) : []);
-	const prKeys = $derived(availableMetrics(PR_METRICS, teamSets, position));
-	const trendKeys = $derived(availableMetrics(TREND_METRICS, teamSets, position));
-	let selectedMetric = $state<MetricKey>('attack_success_rate');
-	const metric = $derived<MetricKey | undefined>(metricKeys.includes(selectedMetric) ? selectedMetric : metricKeys[0]);
-	const hasMissingPr = $derived(advanced ? prKeys.some((key) => advanced.pr[key] === null) : false);
+	const menu = $derived(metricMenu({ advanced, distribution, gameLog, position }));
+	let selectedMetric = $state<MetricKey | null>(null);
+	const metric = $derived(pickMetric(menu.distribution, selectedMetric));
+	const hasMissingPr = $derived(advanced ? menu.pr.some((key) => advanced.pr[key] === null) : false);
 
 	const positionText = $derived(
 		advanced?.position ? positionLabel(advanced.position, true) : ''
@@ -63,9 +56,7 @@
 			: null
 	);
 	let selectedTrend = $state<TrendMetric | null>(null);
-	const trendMetric = $derived(
-		selectedTrend && trendKeys.includes(selectedTrend) ? selectedTrend : defaultTrendMetric(position, teamSets)
-	);
+	const trendMetric = $derived(pickMetric(menu.trend, selectedTrend));
 	const points = $derived(trendPoints(gameLog, trendMetric));
 	const trend = $derived(points.length ? trendLineOption(points, trendMetric) : null);
 	const distSummary = $derived(distribution && metric
@@ -87,9 +78,7 @@
 			{#if noPrReason}
 				<DataNote text={noPrReason} />
 			{:else if advanced}
-				{#if distribution && metric}
-					<p class="sub">{distributionNote(positionText, distribution.metrics[metric].values.length)}</p>
-				{/if}
+				<p class="sub">{prPoolNote(positionText)}</p>
 				<table aria-label="PR 值">
 					<thead>
 						<tr>
@@ -99,7 +88,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each prKeys as key (key)}
+						{#each menu.pr as key (key)}
 							<tr>
 								<th scope="row">{METRIC_LABELS[key]}</th>
 								<td class="num">{fmt(key, advanced.ratios[key].value)}</td>
@@ -133,7 +122,7 @@
 			>
 				{#snippet controls()}
 					<div class="metrics" role="group" aria-label="選擇分佈指標">
-						{#each metricKeys as key (key)}
+						{#each menu.distribution.keys as key (key)}
 							<button type="button" class="chip" aria-pressed={metric === key ? 'true' : 'false'} onclick={() => (selectedMetric = key)}>
 								{METRIC_LABELS[key]}
 							</button>
@@ -170,7 +159,7 @@
 			{#snippet controls()}
 				{#if gameLog.length}
 					<div class="metrics" role="group" aria-label="選擇逐場趨勢指標">
-						{#each trendKeys as key (key)}
+						{#each menu.trend.keys as key (key)}
 							<button type="button" class="chip" aria-pressed={trendMetric === key ? 'true' : 'false'} onclick={() => (selectedTrend = key)}>
 								{trendLabel(key)}
 							</button>

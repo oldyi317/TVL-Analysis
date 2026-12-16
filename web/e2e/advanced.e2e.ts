@@ -8,7 +8,6 @@ type Adv = {
 	position: string | null;
 	below_threshold: boolean;
 	pr: Record<string, number | null> | null;
-	team_sets: number;
 };
 type Player = { player_id: number; group: string; seasons: { cup_id: number; games: number }[] };
 // 開季初當季還沒有進階數據，退回最近一個有進階數據的賽季
@@ -80,8 +79,13 @@ test('同位置分佈切換指標後圖表會重畫', async ({ page }) => {
 		before = await snapshot();
 		expect(before).toBe(prev);
 	}).toPass({ timeout: 10000 });
+	const prNote = page.locator('section', { has: page.getByRole('table', { name: 'PR 值' }) }).locator('p.sub').first();
+	await expect(prNote).toContainText('中，該項次數達浮動門檻的球員比較');
+	const noteBefore = await prNote.innerText();
 	await page.getByRole('button', { name: '防守負荷', exact: true }).click();
 	await expect(page.locator('[role="img"]').first()).toHaveAttribute('aria-label', /防守負荷/);
+	await expect(prNote).toContainText('中，該項次數達浮動門檻的球員比較');
+	expect(await prNote.innerText()).toBe(noteBefore);
 	// 圖表重畫是非同步的：快照要等到與切換前不同
 	await expect(async () => {
 		expect(await canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL())).not.toBe(before);
@@ -96,7 +100,7 @@ test('逐場趨勢預設依主要位置選指標，可切換其他指標', async
 		S: '舉球到位率',
 		L: '接發球到位率',
 		OH: '攻擊成功率',
-		MB: a!.team_sets === 0 ? '攔網得分' : '每局攔網',
+		MB: '每局攔網',
 		OP: '攻擊成功率'
 	};
 	const group = page.getByRole('group', { name: '選擇逐場趨勢指標' });
@@ -127,6 +131,33 @@ test('非自由（L）球員的 PR 表、分佈與趨勢可選場均攔網／攔
 	await expect(chip('選擇逐場趨勢指標', '攔網得分')).toBeVisible();
 });
 
+test('非舉球（S）球員的 PR 值表沒有舉球到位率', async ({ page }) => {
+	const a = pickAt((pos) => pos !== 'S');
+	skipIf(!a, '季節', '用於比對的賽季沒有達浮動門檻的非舉球（S）球員');
+	await open(page, a!);
+	const table = page.getByRole('table', { name: 'PR 值' });
+	await expect(table).toBeVisible();
+	await expect(table.getByRole('row', { name: /舉球到位率/ })).toHaveCount(0);
+});
+
+test('舉球（S）球員的 PR 值表有舉球到位率，分佈圖預設選舉球到位率', async ({ page }) => {
+	const a = advanced.find(
+		(x) =>
+			x.cup_id === cup &&
+			!x.below_threshold &&
+			x.position === 'S' &&
+			x.pr?.set_excellent_rate != null &&
+			played(x) &&
+			hasGameLog(x)
+	);
+	skipIf(!a, '季節', '用於比對的賽季沒有舉球到位率達浮動門檻的舉球（S）球員');
+	await open(page, a!);
+	const table = page.getByRole('table', { name: 'PR 值' });
+	await expect(table.getByRole('row', { name: /舉球到位率/ })).toBeVisible();
+	const group = page.getByRole('group', { name: '選擇分佈指標' });
+	await expect(group.getByRole('button', { name: '舉球到位率', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('自由（L）球員進階數據區不出現任何攔網指標', async ({ page }) => {
 	const a = pickAt((pos) => pos === 'L');
 	skipIf(!a, '稀有樣本', '用於比對的賽季沒有達浮動門檻的自由（L）球員');
@@ -154,8 +185,16 @@ test('沒有 PR 值的球員（未達浮動門檻或無位置）展開後看到�
 });
 
 test('分佈圖提供數字摘要，鍵盤展開表格後切換指標同步更新', async ({ page }) => {
-	const a = pick(false);
-	skipIf(!a, '季節', '用於比對的賽季沒有可比較球員');
+	const a = advanced.find(
+		(x) =>
+			x.cup_id === cup &&
+			!x.below_threshold &&
+			x.position === 'OH' &&
+			x.pr?.attack_success_rate != null &&
+			played(x) &&
+			hasGameLog(x)
+	);
+	skipIf(!a, '季節', '用於比對的賽季沒有攻擊成功率達浮動門檻的主攻（OH）球員');
 	await open(page, a!);
 	const section = page.getByRole('region', { name: '同位置分佈', exact: true });
 	const chart = section.getByRole('img');

@@ -2,35 +2,27 @@ import { describe, expect, it } from 'vitest';
 import type {
 	BoxScoresData,
 	GameBoxScore,
-	PlayerAdvancedEntry,
 	PlayerSeason,
-	PositionDistribution,
 	RegularStatRow,
 	StatRow
 } from '#lib/data/types.js';
 import type { MatchView } from '#lib/site.js';
 import {
-	availableMetrics,
 	METRIC_KEYS,
 	METRIC_LABELS,
-	PR_METRICS,
-	TREND_METRICS,
-	defaultTrendMetric,
 	distributionOption,
-	distributionMetricKeys,
-	distributionNote,
 	distributionSummary,
 	headlineStats,
 	inPrPool,
 	noPrReason,
 	playerGameLog,
 	playerGameLogRows,
+	prPoolNote,
 	toGameStats,
 	trendLineOption,
 	trendPoints,
 	trendSummary,
 	type GameLogEntry,
-	type MetricKey,
 	type TrendMetric
 } from './advanced.js';
 
@@ -363,18 +355,6 @@ describe('trendLineOption', () => {
 	});
 });
 
-describe('defaultTrendMetric', () => {
-	it('依主要位置對應主卡第一個指標，沒有位置看得分', () => {
-		expect(defaultTrendMetric('S', 0)).toBe('set_excellent_rate');
-		expect(defaultTrendMetric('L', 0)).toBe('receive_excellent_rate');
-		expect(defaultTrendMetric('OH', 0)).toBe('attack_success_rate');
-		expect(defaultTrendMetric('MB', 36)).toBe('blocks_per_set');
-		expect(defaultTrendMetric('OP', 0)).toBe('attack_success_rate');
-		expect(defaultTrendMetric(null, 0)).toBe('points');
-		expect(defaultTrendMetric('X', 0)).toBe('points');
-	});
-});
-
 describe('noPrReason', () => {
 	it('未達浮動門檻、無位置各有說明，正常為 null，沒資料另有說明', () => {
 		expect(noPrReason({ below_threshold: true, position: 'OH' })).toBe(
@@ -530,8 +510,8 @@ describe('headlineStats', () => {
 		expect(headlineStats(season({ position }), advancedFor({ team_sets: 0, blocks_per_set: null })).items).toEqual(expected);
 	});
 
-	it.each(['S', 'OH', 'OP'])('%s 的攔網卡不受球隊已打局數影響，照樣顯示攔網得分', (position) => {
-		const items = headlineStats(season({ position }), advancedFor({ team_sets: 0 })).items;
+	it.each(['S', 'OH', 'OP'])('%s 的攔網卡不看每局攔網有沒有值，照樣顯示攔網得分', (position) => {
+		const items = headlineStats(season({ position }), advancedFor({ team_sets: 0, blocks_per_set: null })).items;
 		expect(items).toHaveLength(3);
 		expect(items[2]).toEqual({ label: '攔網得分', value: '6', detail: null });
 	});
@@ -555,7 +535,12 @@ describe('headlineStats', () => {
 		expect(items[0]).toEqual({ label: '每局攔網', value: '0.17', detail: '攔網 6／球隊 36 局' });
 	});
 
-	it('球隊已打局數為 0、沒有進階數據時不放每局攔網', () => {
+	it('每局攔網是 0 時照樣放，0 不是沒有值', () => {
+		const items = headlineStats(season({ position: 'MB' }), advancedFor({ blocks_per_set: 0 })).items;
+		expect(items[0]).toMatchObject({ label: '每局攔網', value: '0' });
+	});
+
+	it('每局攔網沒有值、沒有進階數據時不放每局攔網', () => {
 		const labels = (a: ReturnType<typeof advancedFor> | undefined) =>
 			headlineStats(season({ position: 'MB' }), a).items.map((i) => i.label);
 		expect(labels(advancedFor({ team_sets: 0, blocks_per_set: null }))).not.toContain('每局攔網');
@@ -567,31 +552,6 @@ describe('headlineStats', () => {
 		expect(headlineStats(season({ games: 1, sets_played: null }), advancedFor({ below_threshold: false })).fewSets).toBe(false);
 		expect(headlineStats(season({ games: 1 })).fewSets).toBe(false);
 	});
-});
-
-it('每局攔網在球隊已打局數無值時，分佈、PR 與趨勢選項移除它，MB 預設改看攔網得分', () => {
-	for (const keys of [METRIC_KEYS, PR_METRICS, TREND_METRICS]) {
-		expect(availableMetrics(keys, 0)).not.toContain('blocks_per_set');
-		expect(availableMetrics(keys, 36)).toContain('blocks_per_set');
-	}
-	expect(defaultTrendMetric('MB', 0)).toBe('block_points');
-	expect(defaultTrendMetric('MB', 36)).toBe('blocks_per_set');
-});
-
-it('場均攔網與攔網得分不需球隊已打局數，沒有每局攔網時仍可選', () => {
-	expect(availableMetrics(METRIC_KEYS, 0)).toContain('blocks_per_game');
-	expect(availableMetrics(PR_METRICS, 0)).toContain('blocks_per_game');
-	expect(availableMetrics(TREND_METRICS, 0)).toContain('block_points');
-});
-
-it('自由（L）的進階數據不出現任何攔網指標', () => {
-	const blockKeys = ['blocks_per_set', 'blocks_per_game', 'block_points'];
-	for (const keys of [METRIC_KEYS, PR_METRICS, TREND_METRICS] as readonly string[][]) {
-		for (const sets of [36, 0]) {
-			expect(availableMetrics(keys, sets, 'L').filter((k) => blockKeys.includes(k))).toEqual([]);
-			expect(availableMetrics(keys, sets, 'MB').some((k) => blockKeys.includes(k))).toBe(true);
-		}
-	}
 });
 
 it('分佈與 PR 指標的標籤與晶片順序維持原樣', () => {
@@ -645,44 +605,8 @@ it('趨勢摘要包含場數與最新一場，不以舊有效值代替最新缺�
 	expect(trendSummary([], 'points')).toBe('得分逐場趨勢折線圖：共 0 場，本季尚無單場數據。');
 });
 
-describe('分佈指標與比較人數', () => {
-	const dist = (counts: Partial<Record<MetricKey, number[]>>) => ({
-		cup_id: 21,
-		group: 'men' as const,
-		position: 'OH',
-		metrics: Object.fromEntries(
-			METRIC_KEYS.map((k) => [k, { median: 1, values: counts[k] ?? [] }])
-		) as PositionDistribution['metrics']
-	});
-	const adv = (eligible: MetricKey[]): PlayerAdvancedEntry => ({
-		...advancedFor(), cup_id: 21, group: 'men', player_id: 1, games: 10,
-		position: 'OH', eligible, pr: {
-			attack_success_rate: 80, dig_excellent_rate: null, receive_excellent_rate: null,
-			serve_point_rate: null, blocks_per_set: null, blocks_per_game: null,
-			set_excellent_rate: null, defense_efficiency: null
-		}
-	});
-
-	it('只列本人達標、且該項分佈有人納入比較的指標', () => {
-		const advanced = adv(['attack_success_rate', 'points_per_game', 'defense_load']);
-		const d = dist({
-			attack_success_rate: [30, 45],
-			dig_excellent_rate: [20, 30],
-			points_per_game: [5],
-			defense_load: []
-		});
-		expect(distributionMetricKeys(advanced, d, 'OH')).toEqual(['attack_success_rate', 'points_per_game']);
-	});
-
-	it('場均得分與防守負荷依匯出的達標清單顯示', () => {
-		const d = dist({ points_per_game: [5], defense_load: [9] });
-		const unmet = adv([]);
-		expect(distributionMetricKeys(unmet, d, 'OH')).toEqual([]);
-		const met = adv(['points_per_game', 'defense_load']);
-		expect(distributionMetricKeys(met, d, 'OH')).toEqual(['points_per_game', 'defense_load']);
-	});
-
-	it('比較人數取自所選指標的 values 長度', () => {
-		expect(distributionNote('攻擊手', 12)).toBe('與本季同組別 攻擊手 12 位球員比較');
+describe('prPoolNote', () => {
+	it('依位置文字說明同組別達浮動門檻的比較對象', () => {
+		expect(prPoolNote('主攻（OH）')).toBe('與本季同組別主攻（OH）中，該項次數達浮動門檻的球員比較');
 	});
 });
