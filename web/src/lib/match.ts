@@ -7,6 +7,20 @@ export function isPlayed(match: { sets: readonly unknown[] }): boolean {
 	return match.sets.length > 0;
 }
 
+const FOLDED_MATCH_LIMIT = 4;
+
+export function foldedMatches<T extends { sets: readonly unknown[] }>(matches: readonly T[]): T[] {
+	const played = matches.filter(isPlayed);
+	const unplayed = matches.filter((m) => !isPlayed(m));
+	const unplayedCount = Math.min(unplayed.length, Math.max(2, FOLDED_MATCH_LIMIT - played.length));
+	const playedCount = Math.min(played.length, FOLDED_MATCH_LIMIT - unplayedCount);
+	const picked = new Set<T>([
+		...played.slice(played.length - playedCount),
+		...unplayed.slice(0, unplayedCount)
+	]);
+	return matches.filter((m) => picked.has(m));
+}
+
 // 各局比分 → 雙方贏得的局數
 export function setsWon(sets: readonly SetScore[]): [number, number] {
 	let home = 0;

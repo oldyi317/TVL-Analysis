@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	dayAnchors,
+	foldedMatches,
 	groupByMonth,
 	headToHead,
 	headToHeadText,
@@ -184,5 +185,49 @@ describe('headToHeadText', () => {
 	});
 	it('列出交手場數與兩隊各贏幾場', () => {
 		expect(headToHeadText([2, 1], '台電', '鳳凰')).toBe('本季交手 3 場：台電 2 勝，鳳凰 1 勝');
+	});
+});
+
+describe('foldedMatches', () => {
+	const played = (id: number) => ({ id, sets: [[25, 20]] });
+	const unplayed = (id: number) => ({ id, sets: [] });
+	const ids = (list: readonly { id: number }[]) => list.map((m) => m.id);
+
+	it('季中（2 加 2）', () => {
+		const list = [played(1), played(2), played(3), played(4), unplayed(5), unplayed(6), unplayed(7)];
+		expect(ids(foldedMatches(list))).toEqual([3, 4, 5, 6]);
+	});
+
+	it('只剩 1 場未賽（3 加 1）', () => {
+		const list = [played(1), played(2), played(3), played(4), unplayed(5)];
+		expect(ids(foldedMatches(list))).toEqual([2, 3, 4, 5]);
+	});
+
+	it('只打完 1 場（1 加 3）', () => {
+		const list = [played(1), unplayed(2), unplayed(3), unplayed(4), unplayed(5)];
+		expect(ids(foldedMatches(list))).toEqual([1, 2, 3, 4]);
+	});
+
+	it('全部打完（最後 4 場）', () => {
+		const list = [played(1), played(2), played(3), played(4), played(5), played(6)];
+		expect(ids(foldedMatches(list))).toEqual([3, 4, 5, 6]);
+	});
+
+	it('全部未賽（最前面 4 場）', () => {
+		const list = [unplayed(1), unplayed(2), unplayed(3), unplayed(4), unplayed(5), unplayed(6)];
+		expect(ids(foldedMatches(list))).toEqual([1, 2, 3, 4]);
+	});
+
+	it('4 場以下（全部）', () => {
+		expect(ids(foldedMatches([]))).toEqual([]);
+		const three = [played(1), unplayed(2), unplayed(3)];
+		expect(ids(foldedMatches(three))).toEqual([1, 2, 3]);
+		const four = [played(1), played(2), unplayed(3), unplayed(4)];
+		expect(ids(foldedMatches(four))).toEqual([1, 2, 3, 4]);
+	});
+
+	it('延賽場（日期最早但未賽）排在已賽場之前時算「接下來」且回傳順序仍照輸入', () => {
+		const list = [unplayed(1), played(2), played(3), played(4), unplayed(5), unplayed(6)];
+		expect(ids(foldedMatches(list))).toEqual([1, 3, 4, 5]);
 	});
 });

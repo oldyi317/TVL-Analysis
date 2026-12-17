@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { type Locator } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import {
 	BASE,
 	currentSeason as current,
@@ -12,6 +12,7 @@ import {
 	seasonSheet,
 	seasonsData,
 	switchGroup,
+	topBar,
 	expect,
 	skipIf,
 	test
@@ -114,7 +115,13 @@ test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
 		(m: { home_team_id: number; away_team_id: number }) =>
 			m.home_team_id === teamId || m.away_team_id === teamId
 	);
+	assert.ok(mine.length > 4, '用於比對的球隊整季不到 5 場，驗不到折疊');
+	await expect(page.locator('.card-link')).toHaveCount(4);
+	const toggle = page.getByRole('button', { name: `展開全部（${mine.length} 場）` });
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await toggle.click();
 	await expect(page.locator('.card-link')).toHaveCount(mine.length);
+	await expect(page.getByRole('button', { name: '收合' })).toHaveAttribute('aria-expanded', 'true');
 
 	const standing = standingOf(cupId, 'men', teamId);
 	assert.ok(standing, '該隊在該季沒有戰績');
@@ -183,6 +190,8 @@ test('改過名的球隊頁標題用現行隊名、下方列曾用名；未改�
 test('歷史賽季球隊頁的季內賽事顯示當季隊名', async ({ page }) => {
 	await page.goto(`${BASE}/2025-26/men/teams/4/`);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('臺北鳳凰');
+	await page.getByRole('button', { name: /^展開全部（\d+ 場）$/ }).click();
+	await expect(page.getByRole('button', { name: '收合' })).toBeVisible();
 	const cards = page.locator('.card-link');
 	await expect(cards.first()).toContainText('臺北國北獅');
 	await expect(cards.filter({ hasText: '臺北鳳凰' })).toHaveCount(0);
@@ -307,3 +316,145 @@ for (const [label, cup, group] of [
 		await expect(frame.getByText(/^近 3 場每局攔網/)).toBeVisible();
 	});
 }
+
+type MatchRow = {
+	game_id: number;
+	date: string;
+	start_time: string | null;
+	home_team_id: number;
+	away_team_id: number;
+};
+
+const oldMenTeamMatches = (teamId: number): MatchRow[] => {
+	const games: MatchRow[] =
+		matchGroups.find((g: { cup_id: number; group: string }) => g.cup_id === OLD_CUP && g.group === 'men')?.matches ?? [];
+	return games
+		.filter((m) => m.home_team_id === teamId || m.away_team_id === teamId)
+		.sort((a, b) => a.date.localeCompare(b.date) || (a.start_time ?? '').localeCompare(b.start_time ?? ''));
+};
+
+const oldFoldableMenTeams = () =>
+	menIn(OLD_CUP).filter((team) => oldMenTeamMatches(team.team_id).length > 4);
+
+test('歷史賽季球隊頁預設顯示最後 4 場', async ({ page }) => {
+	const [team] = oldFoldableMenTeams();
+	assert.ok(team, `${OLD_SEASON} 男子組沒有超過 4 場的球隊`);
+	const mine = oldMenTeamMatches(team.team_id);
+	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
+
+	const cards = page.locator('.card-link');
+	await expect(cards).toHaveCount(4);
+	const hrefs = await cards.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+	const expected = mine.slice(-4).map((m) => `${BASE}/${OLD_SEASON}/men/matches/${m.game_id}/`);
+	expect(hrefs).toEqual(expected);
+	await expect(page.getByText('未開打')).toHaveCount(0);
+});
+
+// 賽事卡裡還在播的進場動畫數
+const running = (page: Page) =>
+	page
+		.locator('ol.cards > li')
+		.evaluateAll((items) => items.flatMap((el) => el.getAnimations()).filter((a) => a.playState === 'running').length);
+
+test('展開賽事時原本的卡片不移位，收合後回到賽事標題', async ({ page }) => {
+	const [team] = oldFoldableMenTeams();
+	assert.ok(team, `${OLD_SEASON} 男子組沒有超過 4 場的球隊`);
+	const mine = oldMenTeamMatches(team.team_id);
+	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
+
+	// 關掉瀏覽器自己的捲動錨定，驗的才是頁面自己的補償（不是每個瀏覽器都有錨定）
+	await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+	const toggle = page.getByRole('button', { name: `展開全部（${mine.length} 場）` });
+	await toggle.scrollIntoViewIfNeeded();
+	await page.locator('ol.cards > li').first().evaluate((el) =>
+		Promise.all(el.getAnimations().map((a) => a.finished))
+	);
+
+	const firstCard = page.locator('.card-link').first();
+	const firstHref = await firstCard.getAttribute('href');
+	assert.ok(firstHref, '折疊第一張卡片缺少 href');
+	const beforeBox = await firstCard.boundingBox();
+	assert.ok(beforeBox, '折疊第一張卡片沒有 boundingBox');
+
+	await toggle.click();
+	await expect(page.locator('.card-link')).toHaveCount(mine.length);
+
+	const afterBox = await page.locator(`.card-link[href="${firstHref}"]`).boundingBox();
+	assert.ok(afterBox, '展開後找不到原本的第一張卡片');
+	expect(Math.abs(afterBox.y - beforeBox.y)).toBeLessThanOrEqual(1);
+	expect(await running(page)).toBe(0);
+
+	await page.getByRole('button', { name: '收合' }).click();
+	await expect(page.locator('.card-link')).toHaveCount(4);
+	expect(await running(page)).toBe(0);
+	const heading = page.getByRole('heading', { level: 2, name: '賽事' });
+	await expect(heading).toBeInViewport();
+	await expect
+		.poll(async () => {
+			const hBox = await heading.boundingBox();
+			const barBox = await topBar(page).boundingBox();
+			if (!hBox || !barBox) return -1;
+			return hBox.y - (barBox.y + barBox.height);
+		})
+		.toBeGreaterThanOrEqual(0);
+});
+
+test('展開後從單場頁按上一頁仍是展開，重新整理回到折疊', async ({ page }) => {
+	const [team] = oldFoldableMenTeams();
+	assert.ok(team, `${OLD_SEASON} 男子組沒有超過 4 場的球隊`);
+	const mine = oldMenTeamMatches(team.team_id);
+	const firstHref = `${BASE}/${OLD_SEASON}/men/matches/${mine[0].game_id}/`;
+
+	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
+	await expect(page.locator(`.card-link[href="${firstHref}"]`)).toHaveCount(0);
+
+	await page.getByRole('button', { name: `展開全部（${mine.length} 場）` }).click();
+	await expect(page.locator('.card-link')).toHaveCount(mine.length);
+
+	const firstSeasonCard = page.locator(`.card-link[href="${firstHref}"]`);
+	await firstSeasonCard.click();
+	await expect(page).toHaveURL(new RegExp(`/${OLD_SEASON}/men/matches/${mine[0].game_id}/$`));
+
+	await page.goBack();
+	await expect(page).toHaveURL(new RegExp(`/${OLD_SEASON}/men/teams/${team.team_id}/$`));
+	await expect(page.locator('.card-link')).toHaveCount(mine.length);
+	await expect(page.locator(`.card-link[href="${firstHref}"]`)).toBeInViewport();
+
+	await page.reload();
+	await expect(page.locator('.card-link')).toHaveCount(4);
+});
+
+test('展開後換到別支球隊是折疊', async ({ page }) => {
+	const foldable = oldFoldableMenTeams();
+	assert.ok(foldable.length >= 2, `${OLD_SEASON} 男子組至少需要兩支超過 4 場的球隊`);
+	const [teamA, teamB] = foldable;
+	const mineA = oldMenTeamMatches(teamA.team_id);
+
+	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${teamA.team_id}/`);
+	await page.getByRole('button', { name: `展開全部（${mineA.length} 場）` }).click();
+	await expect(page.locator('.card-link')).toHaveCount(mineA.length);
+
+	await page.getByRole('navigation', { name: '主要分頁' }).getByRole('link', { name: '球隊' }).click();
+	await expect(page).toHaveURL(new RegExp(`/${OLD_SEASON}/men/teams/$`));
+	await page.locator('li a', { hasText: teamB.name }).click();
+	await expect(page).toHaveURL(new RegExp(`/${OLD_SEASON}/men/teams/${teamB.team_id}/$`));
+	await expect(page.locator('.card-link')).toHaveCount(4);
+});
+
+// 換賽季會重用同一個球隊頁元件
+test('展開後切換賽季到同一支球隊是折疊，卡片照常播進場動畫', async ({ page }) => {
+	const team = oldFoldableMenTeams().find((t) => t.cup_ids.includes(currentCup));
+	assert.ok(team, `${OLD_SEASON} 男子組沒有本季也在、且超過 4 場的球隊`);
+	await page.goto(`${BASE}/${current}/men/teams/${team.team_id}/`);
+	await page.getByRole('button', { name: /^展開全部/ }).click();
+	await expect(page.getByRole('button', { name: '收合' })).toBeVisible();
+
+	await openSeasonSheet(page);
+	await seasonSheet(page).getByRole('link', { name: OLD_SEASON }).click();
+	await expect(page).toHaveURL(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
+	await expect(page.locator('.card-link')).toHaveCount(4);
+	await expect(page.locator('ol.cards > li.rise')).toHaveCount(4);
+	const toggle = page.getByRole('button', { name: `展開全部（${oldMenTeamMatches(team.team_id).length} 場）` });
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.locator(`#${await toggle.getAttribute('aria-controls')}`)).toHaveCount(1);
+});
