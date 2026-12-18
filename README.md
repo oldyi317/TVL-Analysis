@@ -83,6 +83,8 @@ TVL-Analysis/
 │       ├── seasons.py             # 賽季查詢輔助函式
 │       ├── teams.py               # 隊名別名解析與球隊身分查詢
 │       ├── domain_expiry.py       # 查 vstat.tw 的網域到期日（每週檢查用）
+│       ├── security_txt_expiry.py # 讀 repo 裡 security.txt 的到期日（每週檢查用）
+│       ├── expiry_reminder.py     # 到期提醒的共用流程：算剩幾天、把結果寫給 workflow
 │       ├── backup_schedule.py     # 備援排程的判斷：過去 24 小時有沒有被準時啟動過
 │       └── logger.py              # 日誌設定
 ├── web/                           # SvelteKit 靜態站（含 schema/ JSON Schema 與 ECharts 圖表元件）
@@ -98,13 +100,13 @@ TVL-Analysis/
 │   ├── setup_crawl_trigger.sh     # 本機觸發 timer 安裝腳本（已停用，比分服務故障時的臨時觸發；#296 移除）
 │   ├── score_token_wizard.sh      # 帶維護者產生比分服務的 GitHub token 並存成比分服務的 secret
 │   ├── runner_loop.sh             # 自架 ephemeral runner 常駐迴圈
-│   └── domain-expiry-issue.sh     # 網域快到期時開 issue（同標題還開著就不重開；domain-expiry.yml 呼叫）
+│   └── expiry-issue.sh            # 網域或 security.txt 快到期時開 issue（同標題還開著就不重開；domain-expiry.yml 呼叫）
 ├── .github/actionlint.yaml        # actionlint 設定（自架 runner 標籤）
 ├── .github/workflows/
 │   ├── daily-crawl.yml            # 每日更新爬蟲（雲端 runner；備援期可改用筆電自架 runner）
 │   ├── pages.yml                  # 靜態站建置與 GitHub Pages 部署（雲端 runner）
 │   ├── ci.yml                     # PR 測試守門（ruff、pytest、svelte-check、Vitest、Playwright e2e、actionlint、shellcheck、發送服務與比分服務的檢查）
-│   └── domain-expiry.yml          # 每週檢查網域到期日，快到期就開 issue（雲端 runner）
+│   └── domain-expiry.yml          # 每週檢查網域與 security.txt 的到期日，快到期就開 issue（雲端 runner）
 ├── data/db/tvl_database.db        # SQLite 資料庫（進 git）
 ├── tests/                         # Python 單元與合約測試（pytest）
 ├── docs/
@@ -175,10 +177,10 @@ python -m src.models.predict                     # 未開打賽事的主隊賽�
 3. **PR 持續整合檢查（`ci.yml`）**：
    - 於 Pull Request 時在雲端 runner 執行 Python 靜態檢查（ruff）與測試（pytest），以及前端 JSON 匯出、型別檢查、單元測試與 Playwright e2e；發送服務與比分服務各跑型別檢查與單元測試。
    - 以 actionlint（含 shellcheck）檢查 `.github/workflows/*.yml`，並以 shellcheck 檢查 `scripts/*.sh`；新 workflow 合併前無法手動觸發，這是合併前唯一的檢查。
-4. **網域到期的每週檢查（`domain-expiry.yml`）**：
-   - 每週一在雲端 runner 執行 `python -m src.utils.domain_expiry`，向 TWNIC 的公開查詢取 `vstat.tw` 的到期日。
-   - 剩餘天數少於 90 天就由 `scripts/domain-expiry-issue.sh` 開一張 `ready-for-human` 的 issue 提醒續約（PChome 後台沒有自動續約）；同標題的 issue 還開著就不重開。查詢失敗會讓 workflow 失敗。
-   - 手動 `workflow_dispatch` 可用 `threshold_days` 覆寫門檻。
+4. **到期日的每週檢查（`domain-expiry.yml`）**：
+   - 每週一在雲端 runner 跑兩個 job。`check` 執行 `python -m src.utils.domain_expiry`，向 TWNIC 的公開查詢取 `vstat.tw` 的到期日；`security-txt` 執行 `python -m src.utils.security_txt_expiry`，讀 repo 裡 `web/static/.well-known/security.txt` 的 `Expires`。
+   - 網域剩不到 90 天、security.txt 剩不到 60 天，就由 `scripts/expiry-issue.sh` 開一張 `ready-for-human` 的 issue（網域提醒續約，PChome 後台沒有自動續約；security.txt 提醒更新 `Expires`）；同標題的 issue 還開著就不重開。查不到或讀不到到期日會讓 workflow 失敗。
+   - 手動 `workflow_dispatch` 可用 `threshold_days`、`security_txt_threshold_days` 覆寫門檻。
 
 ## 賽果預測模型簡述
 

@@ -43,7 +43,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPIRES: ${{ steps.expiry.outputs.expires }}
           DAYS_LEFT: ${{ steps.expiry.outputs.days_left }}
-        run: bash scripts/domain-expiry-issue.sh "$EXPIRES" "$DAYS_LEFT"
+        run: bash scripts/expiry-issue.sh domain "$EXPIRES" "$DAYS_LEFT"
 
   security-txt:
     runs-on: ubuntu-latest
@@ -64,4 +64,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPIRES: ${{ steps.expiry.outputs.expires }}
           DAYS_LEFT: ${{ steps.expiry.outputs.days_left }}
-        run: bash scripts/security-txt-expiry-issue.sh "$EXPIRES" "$DAYS_LEFT"
+        run: bash scripts/expiry-issue.sh security-txt "$EXPIRES" "$DAYS_LEFT"
