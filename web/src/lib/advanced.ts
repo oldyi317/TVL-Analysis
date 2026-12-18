@@ -277,16 +277,16 @@ const goldenPoint = (value: number) => ({ value, symbol: 'diamond', symbolSize: 
 
 export type TrendPoint = TrendValue & { date: string; heading: string; golden: boolean };
 
+export const trendDetail = (key: string, numerator: number | null, denominator: number | null): string =>
+	key === 'blocks_per_set' ? `攔網 ${numerator}／${denominator} 局` : rateDetail(key, numerator, denominator);
+
 function trendValue(entry: GameLogEntry, key: TrendMetric): TrendValue {
 	if (key === 'points' || key === 'block_points') {
 		return { value: entry.stats[key === 'points' ? 'total_points' : key], detail: null };
 	}
 	const [numerator, denominator, value] = entry.metrics[key];
 	if (value === null) return { value, detail: null };
-	const detail = key === 'blocks_per_set'
-		? `攔網 ${numerator}／${denominator} 局`
-		: rateDetail(key, numerator, denominator);
-	return { value, detail };
+	return { value, detail: trendDetail(key, numerator, denominator) };
 }
 
 export function trendPoints(log: GameLogEntry[], metric: TrendMetric): TrendPoint[] {
