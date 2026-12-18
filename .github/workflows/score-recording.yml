@@ -1,0 +1,68 @@
+# #399 比賽日記錄官網比分與比分服務回應的對照（2026-12-19、12-20 用，由維護者手動啟動，不寫回資料庫或 git）。一個 job 最多 6 小時，所以分兩段接續跑。
+name: score-recording
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 目標日期（YYYY-MM-DD，例 2026-12-19；留空則用台北今天）
+        type: string
+        required: false
+        default: ""
+      until:
+        description: 結束時間（HH:MM，台北時間）
+        type: string
+        required: false
+        default: "21:40"
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      # 第一段意外失敗時第二段照樣接著記；官網封鎖時第二段讀一次就會自己停
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+      - name: 安裝 Python 依賴
+        run: pip install -r requirements.txt
+      - name: 記錄官網與比分服務對照
+        env:
+          RECORD_DATE: ${{ inputs.date }}
+          RECORD_UNTIL: ${{ inputs.until }}
+        run: |
+          args=(--out "$RUNNER_TEMP/recording" --max-minutes 330)
+          if [ -n "$RECORD_DATE" ]; then
+            args+=(--date "$RECORD_DATE")
+          fi
+          if [ -n "$RECORD_UNTIL" ]; then
+            args+=(--until "$RECORD_UNTIL")
+          fi
+          python -m src.etl.score_recorder run "${args[@]}"
+      - name: 產生對照報表
+        if: always()
+        env:
+          RECORD_DATE: ${{ inputs.date }}
+        run: |
+          args=(--out "$RUNNER_TEMP/recording")
+          if [ -n "$RECORD_DATE" ]; then
+            args+=(--date "$RECORD_DATE")
+          fi
+          python -m src.etl.score_recorder report "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: 上傳對照紀錄
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: score-recording-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/recording
+          if-no-files-found: warn
