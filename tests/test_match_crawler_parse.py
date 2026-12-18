@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from src.etl.match_crawler import parse_match_page
+from src.etl.match_crawler import read_match_page_state
 from tests.conftest import match_page_with_sets
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -85,3 +86,17 @@ def test_missing_score_table():
 def test_womens_prefix_sets_gender():
     html = (FIXTURES / "match_game_sample.html").read_text(encoding="utf-8")
     assert parse_match_page(html, "wgame", 301)["gender"] == "F"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<html></html>",
+        '<table class="match_table"><tr><th>隊伍</th></tr><tr><td>主隊</td></tr></table>',
+        '<table class="match_table"><tr><th>隊伍</th></tr><tr><td></td><td>25</td></tr><tr><td>客隊</td><td>20</td></tr></table>',
+        '<table class="match_table"><tr><th>隊伍</th></tr><tr><td>主隊</td><td>25</td></tr><tr><td></td><td>20</td></tr></table>',
+        '<table class="match_table"><tr><th>隊伍</th></tr><tr><td>主隊</td><td>25</td></tr><tr></tr></table>',
+    ],
+)
+def test_read_match_page_state_invalid_table_returns_none(html):
+    assert read_match_page_state(html) is None

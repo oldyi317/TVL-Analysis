@@ -10,7 +10,7 @@ from datetime import date
 import re
 import time
 import sqlite3
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 import requests
 from bs4 import BeautifulSoup
@@ -19,7 +19,7 @@ from pathlib import Path
 from src.etl import official_site
 from src.utils.db_config import get_connection
 from src.utils.logger import get_logger
-from src.utils.match_status import is_finished, sets_won
+from src.utils.match_status import is_finished, set_pairs, sets_won
 from src.utils.constants import (
     GAME_PAGE_PREFIXES,
     ROUND_STAGE_ALIAS,
@@ -101,7 +101,15 @@ def scrape_match_page(prefix: str, game_id: int) -> dict | None:
     return parse_match_page(html, prefix, game_id)
 
 
-class ScoreTable(NamedTuple):
+class MatchPageState(NamedTuple):
+    sets: list[list[int]]
+    home_sets_won: int
+    away_sets_won: int
+    golden_set: bool
+    status: Literal["unplayed", "ongoing", "finished"]
+
+
+class _ScoreTable(NamedTuple):
     home_team: str
     away_team: str
     home_sets: list[int | None]
@@ -111,7 +119,7 @@ class ScoreTable(NamedTuple):
     header_text: str
 
 
-def read_score_table(soup: BeautifulSoup) -> ScoreTable | None:
+def _read_score_table(soup: BeautifulSoup) -> _ScoreTable | None:
     score_table = soup.find("table", class_="match_table")
     if not score_table:
         return None
@@ -124,7 +132,7 @@ def read_score_table(soup: BeautifulSoup) -> ScoreTable | None:
     home_cells = [td.get_text(strip=True) for td in rows[1].find_all("td")]
     away_cells = [td.get_text(strip=True) for td in rows[2].find_all("td")]
 
-    if not home_cells or not home_cells[0]:
+    if not home_cells or not home_cells[0] or not away_cells or not away_cells[0]:
         return None
 
     home_team = home_cells[0]
@@ -139,16 +147,41 @@ def read_score_table(soup: BeautifulSoup) -> ScoreTable | None:
     gh = soup.find("div", class_="game_header")
     gh_text = gh.get_text(" | ", strip=True) if gh else ""
 
-    return ScoreTable(home_team, away_team, home_sets, away_sets, home_total, away_total, gh_text)
+    return _ScoreTable(home_team, away_team, home_sets, away_sets, home_total, away_total, gh_text)
+
+
+def _page_state(table: _ScoreTable) -> MatchPageState:
+    golden_set = "黃金決勝局" in table.header_text
+    pairs = list(zip(table.home_sets, table.away_sets))
+    sets = set_pairs(table.home_sets + table.away_sets)
+    home_won, away_won = sets_won(pairs, golden_set)
+    finished = is_finished(pairs, golden_set)
+    status: Literal["unplayed", "ongoing", "finished"] = (
+        "finished" if finished else "ongoing" if sets else "unplayed"
+    )
+    return MatchPageState(
+        sets=sets,
+        home_sets_won=home_won,
+        away_sets_won=away_won,
+        golden_set=golden_set,
+        status=status,
+    )
+
+
+def read_match_page_state(html: str) -> MatchPageState | None:
+    """解析官網賽事頁的局分、勝局數、黃金決勝局與進行狀態，與比分服務 parseMatchPage 對齊。"""
+    table = _read_score_table(BeautifulSoup(html, "html.parser"))
+    return None if table is None else _page_state(table)
 
 
 def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
     gender = "M" if prefix == GAME_PAGE_PREFIXES["M"] else "F"
     soup = BeautifulSoup(html, "html.parser")
 
-    table = read_score_table(soup)
+    table = _read_score_table(soup)
     if table is None:
         return None
+    state = _page_state(table)
     home_sets, away_sets = table.home_sets, table.away_sets
     home_total, away_total = table.home_total, table.away_total
     gh_text = table.header_text
@@ -175,20 +208,16 @@ def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
     if label_m:
         game_label = label_m.group(1).strip()
 
-    # 黃金決勝局判定
-    is_golden = 1 if "黃金決勝局" in gh_text else 0
-
     if not match_date:
         logger.warning("[%s/%d] 無法解析日期，跳過", prefix, game_id)
         return None
 
     # 還沒打完的賽事不寫任何比分，在資料庫裡和未開打賽事一樣：下游一律把勝局數有值當成已有賽果（#392）
-    set_scores = list(zip(home_sets, away_sets))
-    if is_finished(set_scores, is_golden):
-        home_sets_won, away_sets_won = sets_won(set_scores, is_golden)
+    if state.status == "finished":
+        home_sets_won, away_sets_won = state.home_sets_won, state.away_sets_won
     else:
-        shown = [pair for pair in set_scores if pair != (None, None)]
-        if shown:
+        if state.status == "ongoing":
+            shown = [tuple(pair) for pair in state.sets]
             logger.info("[%s/%d] 還沒打完，不寫比分（官網目前 %s）", prefix, game_id, shown)
         home_sets = away_sets = [None] * 5
         home_total = away_total = home_sets_won = away_sets_won = None
@@ -201,7 +230,7 @@ def parse_match_page(html: str, prefix: str, game_id: int) -> dict | None:
         "venue": venue,
         "round_name": round_name,
         "game_label": game_label,
-        "is_golden_set": is_golden,
+        "is_golden_set": int(state.golden_set),
         "home_team": table.home_team,
         "away_team": table.away_team,
         "home_set1": home_sets[0],
