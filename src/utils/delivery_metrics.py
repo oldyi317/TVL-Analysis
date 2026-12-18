@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unicodedata
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 
@@ -26,18 +27,35 @@ STABILITY_MONTH = (STABILITY_SINCE.year, STABILITY_SINCE.month)
 DAILY_UPDATE_BOT = "github-actions[bot]"
 PER_PAGE = 100
 
-HEADERS = (
-    "月份",
-    "交付",
-    "每日更新",
-    "前置時間中位數（小時）",
-    "前置時間件數",
-    "PR 大小中位數",
-    "PR 大小最大值",
-    "變更失敗率",
-    "重工率",
-    "恢復時間中位數（小時）",
-)
+
+class Delivery(NamedTuple):
+    number: int
+    merged_at: datetime
+    incident: bool
+    body: str | None
+    size: int | None
+    lead_hours: float | None
+
+
+class Facts(NamedTuple):
+    deliveries: list[Delivery]
+    daily_update_months: list[tuple[int, int]]
+
+
+class Stability(NamedTuple):
+    failed: int
+    rework: int
+    total: int
+    recovery_hours: list[float]
+
+
+class MonthStats(NamedTuple):
+    month: tuple[int, int]
+    deliveries: int
+    daily_updates: int
+    lead_hours: list[float]
+    sizes: list[int]
+    stability: Stability | None
 
 
 class RecoveryRecord(NamedTuple):
@@ -54,7 +72,7 @@ class MarkAnomaly(NamedTuple):
 
 
 class ReportData(NamedTuple):
-    rows: list[tuple[str, ...]]
+    months: list[MonthStats]
     recoveries: list[RecoveryRecord]
     anomalies: list[MarkAnomaly]
 
@@ -134,10 +152,14 @@ def _format_median(values: list[float]) -> str:
     return f"{statistics.median(values):.1f}".removesuffix(".0")
 
 
-def _lead_hours(number: int, merged_at: str) -> float:
+def _format_hours(values: list[float]) -> str:
+    return f"{statistics.median(values):.1f}" if values else "—"
+
+
+def _lead_hours(number: int, merged_at: datetime) -> float:
     commits = _gh_api_paginated(f"repos/{REPO}/pulls/{number}/commits")
     earliest = min(datetime.fromisoformat(c["commit"]["author"]["date"]) for c in commits)
-    return (datetime.fromisoformat(merged_at) - earliest).total_seconds() / 3600
+    return (merged_at - earliest).total_seconds() / 3600
 
 
 def _is_incident(pr: dict) -> bool:
@@ -150,25 +172,40 @@ def _format_rate(numerator: int, denominator: int) -> str:
     return f"{numerator / denominator:.0%}（{numerator}/{denominator}）"
 
 
-def _stability_cells(
-    month: tuple[int, int], failed: int, rework: int, total: int, hours: list[float]
-) -> tuple[str, str, str]:
-    if month < STABILITY_MONTH:
-        return ("沒有資料", "沒有資料", "沒有資料")
-    return (
-        _format_rate(failed, total),
-        _format_rate(rework, total),
-        f"{statistics.median(hours):.1f}" if hours else "—",
-    )
+def _fetch_facts(months: list[tuple[int, int]]) -> Facts:
+    month_set = set(months)
+    pulls = _gh_api_paginated(f"repos/{REPO}/pulls?state=closed&base=main")
+    merged = [pr for pr in pulls if pr["merged_at"] and pr["base"]["ref"] == "main"]
+
+    deliveries: list[Delivery] = []
+    for pr in merged:
+        merged_at = datetime.fromisoformat(pr["merged_at"]).astimezone(TAIPEI)
+        number = pr["number"]
+        if (merged_at.year, merged_at.month) in month_set:
+            detail = gh_api(f"repos/{REPO}/pulls/{number}")
+            size: int | None = detail["additions"] + detail["deletions"]
+            lead_hours: float | None = _lead_hours(number, merged_at)
+        else:
+            size = None
+            lead_hours = None
+        deliveries.append(Delivery(number, merged_at, _is_incident(pr), pr["body"], size, lead_hours))
+
+    daily_update_months = [
+        _taipei_month(commit["commit"]["committer"]["date"])
+        for commit in _gh_api_paginated(f"repos/{REPO}/commits?sha=main&since={DAILY_UPDATE_SINCE}")
+        if (commit["author"] or {}).get("login") == DAILY_UPDATE_BOT
+    ]
+    return Facts(deliveries, daily_update_months)
 
 
 def _process_incident(
-    pr: dict, merged_at: datetime, delivery_numbers: set[int]
+    delivery: Delivery, delivery_numbers: set[int]
 ) -> tuple[list[int], RecoveryRecord | None, list[MarkAnomaly]]:
+    number, merged_at = delivery.number, delivery.merged_at
     try:
-        marks = parse_incident_marks(pr["body"])
+        marks = parse_incident_marks(delivery.body)
     except IncidentMarkError as e:
-        return [], None, [MarkAnomaly(merged_at, pr["number"], "；".join(e.problems))]
+        return [], None, [MarkAnomaly(merged_at, number, "；".join(e.problems))]
 
     valid_fixes: list[int] = []
     anomalies: list[MarkAnomaly] = []
@@ -176,92 +213,107 @@ def _process_incident(
         if target in delivery_numbers:
             valid_fixes.append(target)
         else:
-            anomalies.append(MarkAnomaly(merged_at, pr["number"], f"#{target} 不是合併進 main 的 PR"))
+            anomalies.append(MarkAnomaly(merged_at, number, f"#{target} 不是合併進 main 的 PR"))
 
     if marks.detected > merged_at:
         anomalies.append(
             MarkAnomaly(
                 merged_at,
-                pr["number"],
+                number,
                 f"Detected（{marks.detected:%Y-%m-%d %H:%M}）晚於合併時間（{merged_at:%Y-%m-%d %H:%M}）",
             )
         )
         return valid_fixes, None, anomalies
 
     hours = (merged_at - marks.detected).total_seconds() / 3600
-    return valid_fixes, RecoveryRecord(merged_at, pr["number"], valid_fixes, hours), anomalies
+    return valid_fixes, RecoveryRecord(merged_at, number, valid_fixes, hours), anomalies
 
 
-def _collect_report(start: tuple[int, int], end: tuple[int, int]) -> ReportData:
-    months = _month_range(start, end)
+def _compute_report(facts: Facts, months: list[tuple[int, int]]) -> ReportData:
     month_set = set(months)
+    delivery_numbers = {d.number for d in facts.deliveries}
+    incidents = {d.number: _process_incident(d, delivery_numbers) for d in facts.deliveries if d.incident}
+    failed_numbers = {target for valid_fixes, _, _ in incidents.values() for target in valid_fixes}
+
     deliveries: dict[tuple[int, int], int] = defaultdict(int)
     daily_updates: dict[tuple[int, int], int] = defaultdict(int)
     lead_hours: dict[tuple[int, int], list[float]] = defaultdict(list)
     sizes: dict[tuple[int, int], list[int]] = defaultdict(list)
-    stability_deliveries: dict[tuple[int, int], list[int]] = defaultdict(list)
+    failed: dict[tuple[int, int], int] = defaultdict(int)
     rework: dict[tuple[int, int], int] = defaultdict(int)
+    stability_total: dict[tuple[int, int], int] = defaultdict(int)
     recovery_hours: dict[tuple[int, int], list[float]] = defaultdict(list)
-    failed_numbers: set[int] = set()
     recoveries: list[RecoveryRecord] = []
     anomalies: list[MarkAnomaly] = []
 
-    pulls = _gh_api_paginated(f"repos/{REPO}/pulls?state=closed&base=main")
-    all_deliveries = [pr for pr in pulls if pr["merged_at"] and pr["base"]["ref"] == "main"]
-    delivery_numbers = {pr["number"] for pr in all_deliveries}
-
-    for pr in all_deliveries:
-        merged_at = datetime.fromisoformat(pr["merged_at"]).astimezone(TAIPEI)
-        month = (merged_at.year, merged_at.month)
-        incident = _is_incident(pr)
-        recovery, pr_anomalies = None, []
-        if incident:
-            valid_fixes, recovery, pr_anomalies = _process_incident(pr, merged_at, delivery_numbers)
-            failed_numbers.update(valid_fixes)
+    for d in facts.deliveries:
+        month = (d.merged_at.year, d.merged_at.month)
         if month not in month_set:
             continue
         deliveries[month] += 1
-        detail = gh_api(f"repos/{REPO}/pulls/{pr['number']}")
-        sizes[month].append(detail["additions"] + detail["deletions"])
-        lead_hours[month].append(_lead_hours(pr["number"], pr["merged_at"]))
-        if merged_at >= STABILITY_SINCE:
-            stability_deliveries[month].append(pr["number"])
-        anomalies.extend(pr_anomalies)
-        if incident and merged_at >= STABILITY_SINCE:
-            rework[month] += 1
-            if recovery is not None:
-                recovery_hours[month].append(recovery.hours)
-                recoveries.append(recovery)
+        sizes[month].append(d.size)
+        lead_hours[month].append(d.lead_hours)
+        recovery = None
+        if d.incident:
+            _, recovery, pr_anomalies = incidents[d.number]
+            anomalies.extend(pr_anomalies)
+        if d.merged_at >= STABILITY_SINCE:
+            stability_total[month] += 1
+            if d.number in failed_numbers:
+                failed[month] += 1
+            if d.incident:
+                rework[month] += 1
+                if recovery is not None:
+                    recovery_hours[month].append(recovery.hours)
+                    recoveries.append(recovery)
 
-    for commit in _gh_api_paginated(f"repos/{REPO}/commits?sha=main&since={DAILY_UPDATE_SINCE}"):
-        if (commit["author"] or {}).get("login") != DAILY_UPDATE_BOT:
-            continue
-        month = _taipei_month(commit["commit"]["committer"]["date"])
-        if month in month_set:
-            daily_updates[month] += 1
+    for month in facts.daily_update_months:
+        daily_updates[month] += 1
 
-    rows = [
-        (
-            _format_month((year, month)),
-            str(deliveries[(year, month)]),
-            str(daily_updates[(year, month)]),
-            f"{statistics.median(lead_hours[(year, month)]):.1f}" if lead_hours[(year, month)] else "—",
-            str(len(lead_hours[(year, month)]) or "—"),
-            _format_median(sizes[(year, month)]),
-            str(max(sizes[(year, month)], default="—")),
-            *_stability_cells(
-                (year, month),
-                sum(1 for number in stability_deliveries[(year, month)] if number in failed_numbers),
-                rework[(year, month)],
-                len(stability_deliveries[(year, month)]),
-                recovery_hours[(year, month)],
+    month_stats = [
+        MonthStats(
+            month=month,
+            deliveries=deliveries[month],
+            daily_updates=daily_updates[month],
+            lead_hours=lead_hours[month],
+            sizes=sizes[month],
+            stability=(
+                None
+                if month < STABILITY_MONTH
+                else Stability(
+                    failed=failed[month],
+                    rework=rework[month],
+                    total=stability_total[month],
+                    recovery_hours=recovery_hours[month],
+                )
             ),
         )
-        for year, month in months
+        for month in months
     ]
     recoveries.sort(key=lambda r: (r.merged_at, r.pr_number))
     anomalies.sort(key=lambda a: (a.merged_at, a.pr_number))
-    return ReportData(rows, recoveries, anomalies)
+    return ReportData(month_stats, recoveries, anomalies)
+
+
+def _stability_col(fmt: Callable[[Stability], str]) -> Callable[[MonthStats], str]:
+    def cell(m: MonthStats) -> str:
+        return "沒有資料" if m.stability is None else fmt(m.stability)
+
+    return cell
+
+
+COLUMNS: tuple[tuple[str, Callable[[MonthStats], str]], ...] = (
+    ("月份", lambda m: _format_month(m.month)),
+    ("交付", lambda m: str(m.deliveries)),
+    ("每日更新", lambda m: str(m.daily_updates)),
+    ("前置時間中位數（小時）", lambda m: _format_hours(m.lead_hours)),
+    ("前置時間件數", lambda m: str(len(m.lead_hours) or "—")),
+    ("PR 大小中位數", lambda m: _format_median(m.sizes)),
+    ("PR 大小最大值", lambda m: str(max(m.sizes, default="—"))),
+    ("變更失敗率", _stability_col(lambda s: _format_rate(s.failed, s.total))),
+    ("重工率", _stability_col(lambda s: _format_rate(s.rework, s.total))),
+    ("恢復時間中位數（小時）", _stability_col(lambda s: _format_hours(s.recovery_hours))),
+)
 
 
 def _display_width(text: str) -> int:
@@ -273,13 +325,18 @@ def _pad(text: str, width: int, align_right: bool) -> str:
     return f"{padding}{text}" if align_right else f"{text}{padding}"
 
 
-def _format_table(rows: list[tuple[str, ...]]) -> str:
-    all_rows = [HEADERS, *rows]
-    widths = [max(_display_width(row[i]) for row in all_rows) for i in range(len(HEADERS))]
-    lines = []
-    for row in all_rows:
-        cells = [_pad(row[i], widths[i], align_right=(i > 0)) for i in range(len(HEADERS))]
-        lines.append("  ".join(cells))
+def _format_table(months: list[MonthStats]) -> str:
+    headers = tuple(name for name, _ in COLUMNS)
+    rows = [tuple(fmt(m) for _, fmt in COLUMNS) for m in months]
+    all_rows = [headers, *rows]
+    widths = [max(_display_width(cell) for cell in col) for col in zip(*all_rows)]
+    lines = [
+        "  ".join(
+            _pad(cell, width, align_right=(i > 0))
+            for i, (cell, width) in enumerate(zip(row, widths))
+        )
+        for row in all_rows
+    ]
     return "\n".join(lines)
 
 
@@ -292,7 +349,7 @@ def _format_report(report: ReportData) -> str:
     recovery_lines = [_format_recovery_line(r) for r in report.recoveries] or ["（無）"]
     anomaly_lines = [f"#{a.pr_number}：{a.reason}" for a in report.anomalies] or ["（無）"]
     return "\n".join([
-        _format_table(report.rows),
+        _format_table(report.months),
         "",
         "恢復時間",
         *recovery_lines,
@@ -381,8 +438,9 @@ def _report(now: datetime | None, since: str | None, until: str | None) -> int:
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
+    months = _month_range(start, end)
     try:
-        output = _format_report(_collect_report(start, end))
+        output = _format_report(_compute_report(_fetch_facts(months), months))
     except GhError as e:
         print(e, file=sys.stderr)
         return 1
