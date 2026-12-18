@@ -22,6 +22,7 @@
 		SCORE_SOURCES,
 		sourcesBarOption,
 		sourcesConclusion,
+		sourcesHeight,
 		sourcesTable,
 		TEAM_METRIC_KEYS,
 		teamTrendOption,
@@ -44,7 +45,6 @@
 	const teamName = (id: number) => data.teamNames[id] ?? `球隊 ${id}`;
 	const metricsOption = $derived(comparison ? metricsDotOption(comparison, teamName) : null);
 	const sourcesOption = $derived(comparison ? sourcesBarOption(comparison, teamName) : null);
-	const sourcesHeight = $derived(`${(comparison?.teams.length ?? 0) * 2.25 + 6}rem`);
 	let trendMetric = $state<TeamMetricKey>('attack_success_rate');
 	const trendOption = $derived(comparison ? teamTrendOption(comparison.team, trendMetric, teamName) : null);
 
@@ -194,7 +194,7 @@
 	option={sourcesOption}
 	emptyTitle="本季尚無單場數據"
 	note="本隊在最上面，其他隊半透明；每條是該隊整季得分的四種來源佔比。{OPPONENT_ERROR_NOTE}。"
-	height={sourcesHeight}
+	height={comparison ? sourcesHeight(comparison) : undefined}
 >
 	{#snippet table()}
 		{#if comparison}

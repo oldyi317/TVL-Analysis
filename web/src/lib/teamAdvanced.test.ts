@@ -16,6 +16,7 @@ import {
 	SCORE_SOURCES,
 	sourcesBarOption,
 	sourcesConclusion,
+	sourcesHeight,
 	sourcesTable,
 	teamComparison,
 	trendConclusion,
@@ -322,6 +323,20 @@ describe('sourcesTable', () => {
 		expect(rows.map((r) => [r.name, r.isTeam, r.total])).toEqual([['臺北鳳凰', true, 100], ['屏東台電', false, 60]]);
 		expect(rows[0].cells[3]).toEqual({ key: 'opponent_error', points: 50, share: '50%' });
 		expect(rows[1].cells[3]).toEqual({ key: 'opponent_error', points: 10, share: '17%' });
+	});
+});
+
+describe('sourcesHeight', () => {
+	it('圖高跟著圖畫的隊數：每隊 2.25rem 再加 6rem', () => {
+		const c = comparison([byError(4, 50), byError(1, 10), byError(2, 20), byError(3, 30)]);
+		expect(sourcesHeight(c)).toBe('15rem');
+	});
+
+	it('總得分為 0 的隊圖不畫，也不算進圖高', () => {
+		const zero = withPoints(team(3, {}), { attack: 0, block: 0, serve: 0, opponent_error: 0 });
+		const c = comparison([byError(4, 50), byError(1, 10), byError(2, 20), zero]);
+		expect(sourcesHeight(c)).toBe('12.75rem');
+		expect(sourcesTable(c, (id) => `球隊 ${id}`)).toHaveLength(3);
 	});
 });
 

@@ -1,6 +1,6 @@
-import type { TeamAdvanced, TeamAdvancedData, TeamGameMetric, TeamMetrics, TeamTrendGame } from '#lib/data/types.js';
+import type { TeamAdvanced, TeamAdvancedData, TeamMetrics, TeamTrendGame } from '#lib/data/types.js';
 import { chartOption, type ChartOption } from '#lib/chart/spec.js';
-import { formatMetricValue, trendLineOption } from '#lib/advanced.js';
+import { formatMetricValue, trendDetail, trendLineOption } from '#lib/advanced.js';
 import { teamPalette } from '#lib/color.js';
 import type { Group } from '#lib/site.js';
 import { STAT_LABELS } from '#lib/statLabels.js';
@@ -163,6 +163,8 @@ export function sourcesConclusion(c: TeamComparison): string | null {
 function sourceTeams(c: TeamComparison): TeamAdvanced[] {
 	return [c.team, ...c.teams.filter((t) => t.team_id !== c.team.team_id)].filter(hasPoints);
 }
+
+export const sourcesHeight = (c: TeamComparison): string => `${sourceTeams(c).length * 2.25 + 6}rem`;
 
 export function sourcesBarOption(c: TeamComparison, teamName: (id: number) => string): ChartOption {
 	const teams = sourceTeams(c);
@@ -331,11 +333,6 @@ export function pregameTable(m: PregameComparison): PregameTableRow[] {
 
 export const TREND_RECENT_GAMES = 3;
 
-const trendDetail = (key: TeamMetricKey, { numerator, denominator }: TeamGameMetric): string =>
-	key === 'blocks_per_set'
-		? `攔網 ${numerator}／${denominator} 局`
-		: `${key === 'attack_success_rate' || key === 'serve_point_rate' ? '得分' : '到位'} ${numerator}／${denominator}`;
-
 const opponentName = (game: TeamTrendGame, teamName: (id: number) => string): string | null =>
 	game.opponent_id === null ? null : teamName(game.opponent_id);
 
@@ -346,7 +343,7 @@ export function teamTrendOption(team: TeamAdvanced, key: TeamMetricKey, teamName
 			const opponent = opponentName(game, teamName);
 			return {
 				value: metric.value,
-				detail: metric.value === null ? null : trendDetail(key, metric),
+				detail: metric.value === null ? null : trendDetail(key, metric.numerator, metric.denominator),
 				date: game.date,
 				heading: opponent ? `${game.date} 對 ${opponent}` : game.date,
 				golden: false
