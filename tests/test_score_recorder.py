@@ -202,6 +202,20 @@ def test_每段兩分鐘十二次請求且對齊二十分鐘(tmp_path):
     assert rows[12]["official_at"] == "2026-12-19T13:20:00+08:00"
 
 
+def test_沒指定取頁函式時走不隔開不重試的那一支(tmp_path, monkeypatch):
+    start = datetime(2026, 12, 19, 13, 0, 0, tzinfo=TAIPEI)
+    clock = FakeClock(start)
+    fetch, fetch_calls = make_fetch({"https://tvl.ctvba.org.tw/game/351": [make_page([25, 25, 25], [18, 18, 18], badge="已完賽")]})
+    monkeypatch.setattr(score_recorder.official_site, "fetch_html_unpaced", fetch)
+    scores, _ = make_scores([_service_payload([_service_match("game/351", [[25, 18], [25, 18], [25, 18]], status="finished")])])
+    until = datetime(2026, 12, 19, 14, 0, 0, tzinfo=TAIPEI)
+
+    code = run_recording([MatchSpec("game/351", start)], tmp_path, "2026-12-19", until, now=clock.now, sleep=clock.sleep, scores=scores)
+
+    assert code == 0
+    assert fetch_calls
+
+
 def test_官網比分表空白時同段只讀一次下段再試(tmp_path):
     start = datetime(2026, 12, 19, 13, 0, 0, tzinfo=TAIPEI)
     clock = FakeClock(start)

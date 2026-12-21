@@ -67,6 +67,18 @@ def _read_samples(out_dir: Path) -> list[dict]:
     return [json.loads(line) for line in lines if line.strip()]
 
 
+def test_default_fetch_is_the_unpaced_one(tmp_path, monkeypatch):
+    start = datetime(2026, 12, 12, 13, 0, 0, tzinfo=TAIPEI)
+    clock = FakeClock(start)
+    fetch, calls = make_fetch({"https://tvl.ctvba.org.tw/game/351": [make_page([25, 25, 25], [18, 18, 18], badge="已完賽")]})
+    monkeypatch.setattr(match_page_sampler.official_site, "fetch_html_unpaced", fetch)
+
+    code = run_sampling([MatchSpec("game/351", start)], tmp_path, max_minutes=5, now=clock.now, sleep=clock.sleep)
+
+    assert code == 0
+    assert calls
+
+
 def test_sampling_intervals_and_scheduled_start(tmp_path):
     start_fast = datetime(2026, 12, 12, 13, 0, 0, tzinfo=TAIPEI)
     start_slow = datetime(2026, 12, 12, 13, 0, 30, tzinfo=TAIPEI)

@@ -168,6 +168,7 @@ GitHub 寄來 daily-crawl 失敗的信，那次 run 的事件是 `schedule`、�
 - **先看 run log 哪一步失敗，再看程式**：`gh run list --workflow=daily-crawl.yml --limit 10 --json databaseId,createdAt,event,conclusion,url`，
   `gh run view <run_id> --log-failed` 看失敗步驟。依序判斷：是不是官網回非 200 或封鎖頁（比分爬蟲遇非 200 會失敗、不寫入；是的話當天改用筆電補跑，見上）、
   `pip install -r requirements.txt` 是否裝失敗（依賴問題）、其餘是程式錯誤（先修程式）。
+- **紀錄裡有「官網回 429，等 N 秒後重試」**：官網在限流（#433）。只有這則 warning、整輪成功，表示重試救回來了，不用處理；同一輪出現很多則，或最後以 `429 Client Error` 失敗，表示官網的限制比現在的取頁間隔緊：調大 `src/etl/official_site.py` 的 `MIN_INTERVAL_SECONDS`。換筆電補跑沒有用，同樣的節奏在哪台機器都會被擋。
 - **該有的 run 沒出現**（09:23 或比賽日三個時間點後幾分鐘內沒有 `workflow_dispatch` run）：問題在比分服務。在 `score/` 底下 `node_modules/.bin/wrangler tail` 看那一分鐘的 outcome，或到 Cloudflare 後台 tvl-score 的 Logs 找錯誤訊息；`回應 401` 是 token 過期或被撤銷（見「GitHub token」），其他狀態碼先看 GitHub 狀態頁。當天先手動 `gh workflow run daily-crawl.yml` 補跑。
 - 平日排程 run 的建立時間比 cron 晚 4.5–7 小時是 GitHub 端延遲（#196），不是故障。
 - 以下是「改用 laptop 時才需要」的筆電 runner 排查：runner 在使用者筆電的 WSL，關機時 job 排隊 24 小時後 cancelled（annotation「exceeded the maximum
@@ -185,7 +186,7 @@ GitHub 寄來 daily-crawl 失敗的信，那次 run 的事件是 `schedule`、�
 
 ## 各步驟取頁失敗時會怎樣
 
-對官網取頁都經過 `src/etl/official_site.py` 的 `fetch_html`。它只取頁，失敗一律拋例外；拿到失敗後怎麼辦由各步驟自己決定（#360）：
+對官網取頁都經過 `src/etl/official_site.py` 的 `fetch_html`。它只取頁，失敗一律拋例外；拿到失敗後怎麼辦由各步驟自己決定（#360）。唯一由 `fetch_html` 自己處理的是限流（#433，見表格下方「官網限流」）：
 
 | 步驟 | 連線錯誤／逾時 | 官網回 4xx／5xx | 這一步怎麼結束 | 整輪每日更新 |
 |---|---|---|---|---|
@@ -197,6 +198,18 @@ GitHub 寄來 daily-crawl 失敗的信，那次 run 的事件是 `schedule`、�
 「整輪」那一欄由 `scripts/daily_update.sh` 決定：賽事列表、賽季報名名單、單場數據、賽前勝率四步接了 `|| echo`，只有賽事結果那一步沒有。完整版與精簡版都會跑賽事結果，所以官網回 403 時每一輪都會失敗。
 
 這些處置的出處：四步「失敗只記 log、不中止」寫在 `scripts/daily_update.sh` 各步驟上方的註解；賽季報名名單另見 ADR 0004，單場數據的逐場略過與 exit code 另見 `docs/ops/match-stats-dry-run.md`。賽事結果遇 4xx／5xx 往上拋、連線錯誤維持當成空頁，是 #289（commit `329f352`）定的。
+
+### 官網限流（429）
+
+官網從 2026-12-19 起對連續請求回 429。用四次被擋的 run 推估（不是官網公布的數字），大約每秒放行 1 個請求、可以先連發 10 個左右；12/18 以每秒 1.5 個請求還全數通過。`fetch_html` 因此做兩件事，數值都是 `src/etl/official_site.py` 開頭的常數：
+
+- 相鄰兩次請求至少隔 1.5 秒，沒有內容的頁面也算。整包更新一輪大約 380 個請求，所以從 4 分鐘左右變成 10 分鐘左右。
+- 收到 429 先等再試：有 `Retry-After`（秒數）照它等，沒有就依序等 15 秒、60 秒，並記一則 warning。兩次都還是 429，才把 429 當成表格裡的「官網回 4xx／5xx」交給那一步。403 與其他狀態碼不重試。
+- 一個程序為 429 等待的總時間上限是 300 秒，用完之後的 429 不再等、直接交給那一步，免得賽季報名名單的 60 個隊伍頁各自等滿、超過 workflow 的 60 分鐘。
+
+間隔與等待只在同一個程序內算；每日更新的每一步是各自的程序。429 的回應實際有沒有帶 `Retry-After` 還沒看到過。
+
+賽事頁取樣（`match_page_sampler`）與比分對照紀錄（`score_recorder`）是量測用的，要看到官網原樣的回應，走的是不隔開、不重試的 `fetch_html_unpaced`：它們自己照表定的節奏取頁，拿到 429 就記成被擋。
 
 已知的缺口（#360 查出，沒有改）：
 
