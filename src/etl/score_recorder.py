@@ -93,7 +93,7 @@ def run_recording(
     fetch: Callable[[str], str] | None = None,
     scores: Callable[[], dict] | None = None,
 ) -> int:
-    fetch = fetch or official_site.fetch_html
+    fetch = fetch or official_site.fetch_html_unpaced
     scores = scores or read_scores
     out_dir.mkdir(parents=True, exist_ok=True)
 

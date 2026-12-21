@@ -193,7 +193,7 @@ def run_sampling(
     now: Callable[[], datetime] = taipei_now, sleep: Callable[[float], None] = time.sleep,
     fetch: Callable[[str], str] | None = None,
 ) -> int:
-    fetch = fetch or official_site.fetch_html
+    fetch = fetch or official_site.fetch_html_unpaced
     out_dir.mkdir(parents=True, exist_ok=True)
     jsonl_path, pages_dir = out_dir / "samples.jsonl", out_dir / "pages"
     started_at = now()
