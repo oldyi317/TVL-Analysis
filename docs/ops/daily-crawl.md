@@ -75,7 +75,9 @@ node_modules/.bin/wrangler deploy --var SLIM_TIMES:HH:MM --var FEED_URL:https://
 
 **怎麼看對官網的請求紀錄**
 
-在 `score/` 底下跑 `node_modules/.bin/wrangler tail`。每次對官網的請求印一行 JSON：`match`（官網路徑，如 `game/351`）、`status`（HTTP 狀態碼，沒收到回應是 `null`）、`duration_ms`、`parsed`（有沒有讀到可解析的比分表，含空表）、`colo`（執行的機房代號）。過去的紀錄到 Cloudflare 後台 `tvl-score` 的 Logs 找。
+在 `score/` 底下跑 `node_modules/.bin/wrangler tail`。每次對官網的請求印一行 JSON：`match`（官網路徑，如 `game/351`）、`status`（HTTP 狀態碼，沒收到回應是 `null`）、`duration_ms`、`parsed`（有沒有讀到可解析的比分表，含空表）、`state`（這一次解析出來的狀態：`unplayed` 沒有局分、`ongoing` 進行中、`finished` 打完；沒解析到是 `null`）、`sets`（這一次解析出來的各局比分，每局一組 `[主隊, 客隊]`；沒有局分是 `[]`，沒解析到是 `null`）、`colo`（執行的機房代號）。
+
+`state` 與 `sets` 記的是官網頁面當下的內容，不是回給頁面的內容：讀到沒有局分或沒解析到時，比分服務回的仍是上一次保留的比分。`wrangler tail` 只看得到當下，過去的紀錄照下面「事後怎麼查過去的紀錄」查。
 
 自己讀一次回應：
 
@@ -83,11 +85,30 @@ node_modules/.bin/wrangler deploy --var SLIM_TIMES:HH:MM --var FEED_URL:https://
 curl -s -H 'Origin: https://vstat.tw' https://score.vstat.tw/scores
 ```
 
+**事後怎麼查過去的紀錄**
+
+紀錄在 Cloudflare 保存 7 天（Workers Logs 的上限），比賽日的事要在七天內查完；`wrangler`（4.162.0）沒有查過去紀錄的指令。兩個查法：
+
+- 後台：Cloudflare 後台的 Observability 頁，用 Query Builder 選時間範圍、篩 `tvl-score`，再依欄位篩選或分組。
+- API：`POST /accounts/{account_id}/workers/observability/telemetry/query`（token 要有 Workers Observability Write 權限）。必填 `queryId`（臨時查詢隨便給一個）與 `timeframe`（`from`、`to` 是毫秒的 Unix 時間）；`parameters.filters` 用 `$metadata.service` 等於 `tvl-score` 篩選；`view` 給 `events` 是逐筆列出，給 `calculations` 是分組計數；`dry: true` 是只查、不把查詢存起來。2026-12-21 用這個查過 12/19、12/20 兩個比賽日。
+
+看得到兩種紀錄：
+
+- 取頁紀錄：上面那一行 JSON，每向官網取一次頁一筆。欄位可以直接拿來篩選與分組，例如某一場依 `colo`、`status`、`state` 分組計數，或列出某個時段的 `sets` 看官網當時幾比幾。
+- 每次呼叫的紀錄：`$metadata.type` 是 `cf-worker-event`，每一次讀取與每分鐘的定時各一筆，帶機房、來源（`Origin`）、User-Agent、回應狀態與 CPU 毫秒。要知道某個時段有沒有訪客讀、從哪個機房讀，看這一種。
+
+每次呼叫的紀錄裡有訪客的 IP。查到的結果只貼彙總（筆數、時段、機房、狀態），不貼原始紀錄。
+
+讀紀錄時要記得兩件事：
+
+- 比分服務只在有人讀 `/scores` 的時候才向官網取頁；每分鐘的定時只管啟動每日更新，不向官網取賽事頁。某個機房在沒有人讀的時段不會有取頁紀錄，沒有紀錄不代表官網沒有比分。
+- 各機房各自取頁、各自快取。同一場在同一個時段會有好幾個機房的取頁紀錄，一個機房讀得到不代表另一個機房也讀過。
+
 **訪客看不到比分時依序查什麼**
 
 1. 這一場是不是台北今天、表定開賽時間到了沒、站上是不是已經有賽果（有賽果就用站上的資料，不顯示即時比分）。
 2. 用上面的 `curl` 讀一次：連不上是網域沒綁好或服務沒部署；回 404 是來源標頭不對；清單是空的而且 `next_read_seconds` 是 `null`，是開關關著，或今天已經沒有要抓的賽事；清單是空的但 `next_read_seconds` 是數字，是推播賽事檔讀不到或格式不對，或賽事的表定開賽時間還沒到。
-3. 回應裡沒有那一場：看 `wrangler tail`。那一場的紀錄 `status` 不是 200 是官網擋下或官網出錯；`parsed` 是 `false` 是官網版面變了（兩邊的解析要一起改，見 `score/src/matchPage.ts` 檔頭）；完全沒有那一場的紀錄，是推播賽事檔裡沒有這一場、那一場沒有表定開賽時間、已經有勝局數、或超過表定開賽後五小時。
+3. 回應裡沒有那一場：看 `wrangler tail`（事後查照上面「事後怎麼查過去的紀錄」）。那一場的紀錄 `status` 不是 200 是官網擋下或官網出錯；`parsed` 是 `false` 是官網版面變了（兩邊的解析要一起改，見 `score/src/matchPage.ts` 檔頭）；`state` 是 `unplayed` 是官網那一刻還沒有局分（見第 4 點）；完全沒有那一場的紀錄，是推播賽事檔裡沒有這一場、那一場沒有表定開賽時間、已經有勝局數、或超過表定開賽後五小時。
 4. 官網那一場的比分表是不是還全空白（表定開賽時間到了不等於開打，2026-12-12 量到晚 36 與 71 分鐘才開始）。官網沒有比分，本站就不顯示。
 5. 黃金決勝局在官網是另一個賽事編號，不在推播賽事檔裡，第一版抓不到。
 6. 訪客那一邊：頁面要在前景、裝置要有網路才會讀；還沒換到新版網站的訪客看不到（見 `docs/ops/service-worker.md`）。
@@ -169,7 +190,7 @@ GitHub 寄來 daily-crawl 失敗的信，那次 run 的事件是 `schedule`、�
   `gh run view <run_id> --log-failed` 看失敗步驟。依序判斷：是不是官網回非 200 或封鎖頁（比分爬蟲遇非 200 會失敗、不寫入；是的話當天改用筆電補跑，見上）、
   `pip install -r requirements.txt` 是否裝失敗（依賴問題）、其餘是程式錯誤（先修程式）。
 - **紀錄裡有「官網回 429，等 N 秒後重試」**：官網在限流（#433）。只有這則 warning、整輪成功，表示重試救回來了，不用處理；同一輪出現很多則，或最後以 `429 Client Error` 失敗，表示官網的限制比現在的取頁間隔緊：調大 `src/etl/official_site.py` 的 `MIN_INTERVAL_SECONDS`。換筆電補跑沒有用，同樣的節奏在哪台機器都會被擋。
-- **該有的 run 沒出現**（09:23 或比賽日三個時間點後幾分鐘內沒有 `workflow_dispatch` run）：問題在比分服務。在 `score/` 底下 `node_modules/.bin/wrangler tail` 看那一分鐘的 outcome，或到 Cloudflare 後台 tvl-score 的 Logs 找錯誤訊息；`回應 401` 是 token 過期或被撤銷（見「GitHub token」），其他狀態碼先看 GitHub 狀態頁。當天先手動 `gh workflow run daily-crawl.yml` 補跑。
+- **該有的 run 沒出現**（09:23 或比賽日三個時間點後幾分鐘內沒有 `workflow_dispatch` run）：問題在比分服務。在 `score/` 底下 `node_modules/.bin/wrangler tail` 看那一分鐘的 outcome，或到 Cloudflare 後台 tvl-score 的 Logs 找錯誤訊息（只留 7 天，查法見「即時比分」的「事後怎麼查過去的紀錄」）；`回應 401` 是 token 過期或被撤銷（見「GitHub token」），其他狀態碼先看 GitHub 狀態頁。當天先手動 `gh workflow run daily-crawl.yml` 補跑。
 - 平日排程 run 的建立時間比 cron 晚 4.5–7 小時是 GitHub 端延遲（#196），不是故障。
 - 以下是「改用 laptop 時才需要」的筆電 runner 排查：runner 在使用者筆電的 WSL，關機時 job 排隊 24 小時後 cancelled（annotation「exceeded the maximum
   execution time while awaiting a runner」）；跑到一半 WSL 被關則是「self-hosted runner lost communication」。先查 runner 在不在線再看程式。

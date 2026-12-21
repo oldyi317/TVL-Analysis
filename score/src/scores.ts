@@ -93,7 +93,10 @@ async function refresh(match: FeedMatch, deps: Deps, previous: Score | null, cac
 	} catch {
 		// 即使這次讀不到頁面，也要記下嘗試時間，免得每個讀取都再打官網。
 	}
-	deps.log(JSON.stringify({ match: path, status, duration_ms: Date.now() - started, parsed: parsed !== null, colo: cache.colo }));
+	deps.log(JSON.stringify({
+		match: path, status, duration_ms: Date.now() - started, parsed: parsed !== null,
+		state: parsed?.status ?? null, sets: parsed?.sets ?? null, colo: cache.colo
+	}));
 	const record = { attempt: deps.now.getTime(), score };
 	await store(deps, cache.key, record, cache.ttl);
 	return record;
