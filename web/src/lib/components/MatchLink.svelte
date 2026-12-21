@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CurrentScore } from '#lib/data/types.js';
+	import type { CardScore } from '#lib/currentScores.js';
 	import type { StyleMatch } from '#lib/match.js';
 	import MatchCard from './MatchCard.svelte';
 
@@ -14,7 +14,7 @@
 		match: StyleMatch;
 		stage?: string | null;
 		size?: 'md' | 'lg';
-		currentScore?: CurrentScore;
+		currentScore?: CardScore;
 	} = $props();
 </script>
 

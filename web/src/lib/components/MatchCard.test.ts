@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { CurrentScore } from '#lib/data/types.js';
+import type { CardScore } from '#lib/currentScores.js';
 import type { StyleMatch } from '#lib/match.js';
 import { seasons, seasonTeam, teams } from '#lib/site.js';
 import MatchCard from './MatchCard.svelte';
@@ -34,7 +34,7 @@ function unplayedMatch(overrides: Partial<StyleMatch> = {}): StyleMatch {
 	};
 }
 
-function scoreFixture(overrides: Partial<CurrentScore> = {}): CurrentScore {
+function scoreFixture(overrides: Partial<CardScore> = {}): CardScore {
 	return {
 		group: 'men',
 		game_id: 351,
@@ -236,5 +236,70 @@ describe('MatchCard 即時比分', () => {
 			}).body
 		);
 		expect(textOf(playedHtml)).not.toContain('25-20');
+	});
+
+	it('進行中且 stale 為 true 時顯示灰色時間標籤與沒有新比分提示，不顯示進行中與賽前勝率', () => {
+		const html = stripComments(
+			render(MatchCard, {
+				props: { match: unplayedMatch(), currentScore: scoreFixture({ stale: true }) }
+			}).body
+		);
+		const text = textOf(html);
+		expect(html).toContain('<article');
+		expect(html).toContain('class="sets');
+		expect(text).toContain('1 : 1');
+		expect(text).toContain('第 3 局');
+		expect(text).toContain('25-20');
+		expect(text).toContain('20-25');
+		expect(text).toContain('14-12');
+		expect(html).toContain('<span class="tag">15:42 的比分</span>');
+		expect(text).toContain('比分取自官網，15:42 之後沒有新的比分');
+		expect(html).not.toContain('tag-pending');
+		expect(text).not.toContain('進行中');
+		expect(text).not.toContain('更新');
+		expect(html).not.toContain('aria-label="賽前勝率"');
+		expect(html).not.toContain('role="group"');
+		expect(html).not.toContain('aria-live');
+		expect(html).not.toContain('role="status"');
+		expect(html).not.toContain('role="alert"');
+	});
+
+	it('打完且 stale 為 true 時與不帶 stale 的畫面相同', () => {
+		const finished = scoreFixture({
+			status: 'finished',
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 22]
+			],
+			home_sets_won: 3,
+			away_sets_won: 0,
+			fetched_at: '2026-12-12T16:45:00+08:00'
+		});
+		const withoutStale = stripComments(
+			render(MatchCard, { props: { match: unplayedMatch(), currentScore: finished } }).body
+		);
+		const withStale = stripComments(
+			render(MatchCard, {
+				props: { match: unplayedMatch(), currentScore: { ...finished, stale: true } }
+			}).body
+		);
+		expect(withStale).toBe(withoutStale);
+		const text = textOf(withStale);
+		expect(withStale).toContain('tag-win');
+		expect(text).toContain('勝');
+		expect(text).toContain('比分取自官網，16:45 更新');
+		expect(text).not.toContain('之後沒有新的比分');
+	});
+
+	it('showSets={false} 時停住的卡片仍顯示各局比分', () => {
+		const html = stripComments(
+			render(MatchCard, {
+				props: { match: unplayedMatch(), showSets: false, currentScore: scoreFixture({ stale: true }) }
+			}).body
+		);
+		const text = textOf(html);
+		expect(text).toContain('25-20');
+		expect(text).toContain('14-12');
 	});
 });

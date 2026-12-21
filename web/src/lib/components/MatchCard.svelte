@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { resolveMatchCard } from '#lib/currentScores.js';
-	import type { CurrentScore } from '#lib/data/types.js';
+	import { resolveMatchCard, type CardScore } from '#lib/currentScores.js';
 	import { winProbPercent, type StyleMatch } from '#lib/match.js';
 	import TeamBadge from './TeamBadge.svelte';
 	import WinRing from './WinRing.svelte';
@@ -16,12 +15,15 @@
 		stage?: string | null;
 		showSets?: boolean;
 		size?: 'md' | 'lg';
-		currentScore?: CurrentScore;
+		currentScore?: CardScore;
 	} = $props();
 
 	const card = $derived(resolveMatchCard(match, currentScore));
 	const showSetScores = $derived(
-		(card.kind === 'played' && showSets) || card.kind === 'ongoing' || card.kind === 'finished'
+		(card.kind === 'played' && showSets) ||
+			card.kind === 'ongoing' ||
+			card.kind === 'stale' ||
+			card.kind === 'finished'
 	);
 	const prob = $derived(winProbPercent(match.home_win_prob));
 	const sides = $derived([
@@ -60,6 +62,8 @@
 			{:else}
 				{#if card.kind === 'ongoing'}
 					<span class="tag tag-pending">進行中</span>
+				{:else if card.kind === 'stale'}
+					<span class="tag">{card.updatedAt} 的比分</span>
 				{/if}
 				<p class="result">
 					<span class="score" class:dim={card.winner !== null && card.winner !== 'home'}>{card.homeSets}</span>
@@ -101,7 +105,11 @@
 	{/if}
 
 	{#if card.updatedAt}
-		<p class="score-source">比分取自官網，{card.updatedAt} 更新</p>
+		<p class="score-source">
+			{card.kind === 'stale'
+				? `比分取自官網，${card.updatedAt} 之後沒有新的比分`
+				: `比分取自官網，${card.updatedAt} 更新`}
+		</p>
 	{/if}
 </article>
 
