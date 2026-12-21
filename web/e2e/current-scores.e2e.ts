@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { formatTaipeiHourMinute } from '../src/lib/datetime.js';
 import { isPlayed, WIN_PROB_NOTE } from '../src/lib/match.js';
 import { BASE, currentMatches, currentSeason, expect, setVisibility, skipIf, test } from './helpers.js';
 
@@ -419,5 +420,155 @@ test('賽事列表沒有其他未開打賽事時，進行中的卡片不顯示�
 	await expect(cardOnList(page, match.game_id)).toContainText('進行中');
 	await expect(page.getByRole('group', { name: '賽前勝率' })).toHaveCount(0);
 	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('賽事列表讀不到比分服務滿五分鐘後卡片轉成停住，恢復後回到進行中', async ({ page }) => {
+	let elapsed = 0;
+	let recovered = false;
+	const { match, t0, errors, count } = await setupScorePage(page, {
+		respond: ({ route, count: c, match: m, t0: start }) => {
+			if (c === 1) {
+				return fulfillScores(
+					route,
+					makePayload(start, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [10, 8]], 1, 0, start)])
+				);
+			}
+			if (!recovered) return fulfillScores(route, null, 500);
+			const now = start + elapsed;
+			return fulfillScores(
+				route,
+				makePayload(now, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [21, 18]], 1, 0, now)])
+			);
+		}
+	});
+	const hhmm = formatTaipeiHourMinute(taipeiIso(t0));
+	const advance = async (ms: number) => {
+		elapsed += ms;
+		await page.clock.fastForward(ms);
+	};
+
+	await expect.poll(count).toBe(1);
+	const card = cardOnList(page, match.game_id);
+	await expect(card).toContainText('進行中');
+
+	// 假時鐘裝上後時間照常流動，門檻前留一分鐘；剛好五分鐘的邊界由 currentScoresState.test.ts 鎖
+	await advance(240_000);
+	await expect.poll(count).toBe(2);
+	await expect(card).toContainText('進行中');
+
+	await advance(60_000);
+	await expect(card).not.toContainText('進行中');
+	await expect(card).toContainText(`${hhmm} 的比分`);
+	await expect(card).toContainText(`比分取自官網，${hhmm} 之後沒有新的比分`);
+	await expect(card).toContainText('10-8');
+
+	await expect.poll(count).toBe(3);
+	recovered = true;
+	await advance(60_000);
+	await expect.poll(count).toBe(4);
+	await expect(card).toContainText('進行中');
+	await expect(card).toContainText('21-18');
+	await expect(card).not.toContainText('之後沒有新的比分');
+	expect(errors).toEqual([]);
+});
+
+test('賽事列表比分服務照常回應但 fetched_at 停住，滿五分鐘轉成停住，有新比分後恢復', async ({ page }) => {
+	let elapsed = 0;
+	let recovered = false;
+	const { match, t0, errors, count } = await setupScorePage(page, {
+		respond: ({ route, match: m, t0: start }) => {
+			const now = start + elapsed;
+			const fetchedMs = recovered ? now : start;
+			const sets: [number, number][] = recovered ? [[25, 20], [22, 19]] : [[25, 20], [10, 8]];
+			return fulfillScores(
+				route,
+				makePayload(now, 15, [makeScoreItem(m.game_id, 'ongoing', sets, 1, 0, fetchedMs)])
+			);
+		}
+	});
+	const hhmm = formatTaipeiHourMinute(taipeiIso(t0));
+	const advance = async (ms: number) => {
+		elapsed += ms;
+		await page.clock.fastForward(ms);
+	};
+
+	await expect.poll(count).toBe(1);
+	const card = cardOnList(page, match.game_id);
+	await expect(card).toContainText('進行中');
+
+	await advance(240_000);
+	await expect.poll(count).toBe(2);
+	await expect(card).toContainText('進行中');
+
+	await advance(60_000);
+	await expect.poll(count).toBe(3);
+	await expect(card).not.toContainText('進行中');
+	await expect(card).toContainText(`${hhmm} 的比分`);
+	await expect(card).toContainText(`比分取自官網，${hhmm} 之後沒有新的比分`);
+
+	recovered = true;
+	await advance(15_000);
+	await expect.poll(count).toBe(4);
+	await expect(card).toContainText('進行中');
+	await expect(card).toContainText('22-19');
+	await expect(card).not.toContainText('之後沒有新的比分');
+	expect(errors).toEqual([]);
+});
+
+test('單場頁讀不到比分服務滿五分鐘後轉成停住，賽前勝率說明仍隱藏', async ({ page }) => {
+	const { t0, errors, count } = await setupScorePage(page, {
+		url: (m) => `${BASE}/${currentSeason}/men/matches/${m.game_id}/`,
+		respond: ({ route, count: c, match: m, t0: start }) => {
+			if (c === 1) {
+				return fulfillScores(
+					route,
+					makePayload(start, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 19], [16, 14]], 1, 0, start)])
+				);
+			}
+			return fulfillScores(route, null, 500);
+		}
+	});
+	const hhmm = formatTaipeiHourMinute(taipeiIso(t0));
+
+	await expect.poll(count).toBe(1);
+	const card = page.locator('article.card');
+	await expect(card).toContainText('進行中');
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+
+	await page.clock.fastForward(240_000);
+	await expect.poll(count).toBe(2);
+	await expect(card).toContainText('進行中');
+
+	await page.clock.fastForward(60_000);
+	await expect(card).not.toContainText('進行中');
+	await expect(card).toContainText(`${hhmm} 的比分`);
+	await expect(card).toContainText(`比分取自官網，${hhmm} 之後沒有新的比分`);
+	await expect(card).toContainText('16-14');
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('打完的比分經過十分鐘後仍是打完的樣子', async ({ page }) => {
+	const { match, t0, errors, count } = await setupScorePage(page, {
+		offsetMinutes: 90,
+		respond: ({ route, match: m, t0: start }) =>
+			fulfillScores(
+				route,
+				makePayload(start, null, [makeScoreItem(m.game_id, 'finished', [[25, 20], [25, 18], [25, 21]], 3, 0, start)])
+			)
+	});
+	const hhmm = formatTaipeiHourMinute(taipeiIso(t0));
+
+	await expect.poll(count).toBe(1);
+	const card = cardOnList(page, match.game_id);
+	await expect(card).toContainText('勝');
+	await expect(card).toContainText(`比分取自官網，${hhmm} 更新`);
+
+	await page.clock.fastForward(10 * 60_000);
+	await expect(card).toContainText('勝');
+	await expect(card).toContainText(`比分取自官網，${hhmm} 更新`);
+	await expect(card).not.toContainText('之後沒有新的比分');
+	await expect(card).not.toContainText('進行中');
 	expect(errors).toEqual([]);
 });

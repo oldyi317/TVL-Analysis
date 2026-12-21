@@ -1,6 +1,5 @@
-import type { CardMatchInput } from '#lib/currentScores.js';
+import type { CardMatchInput, CardScore } from '#lib/currentScores.js';
 import { createCurrentScoresState } from '#lib/currentScoresState.svelte.js';
-import type { CurrentScore } from '#lib/data/types.js';
 import { SCORE_URL } from '#lib/scoreService.js';
 import { connection } from '#lib/serviceWorker.svelte.js';
 import type { Group } from '#lib/site.js';
@@ -33,7 +32,7 @@ export function createCurrentScores(
 	});
 
 	return {
-		of(gameId: number): CurrentScore | undefined {
+		of(gameId: number): CardScore | undefined {
 			return state.of(getSource().group, gameId);
 		}
 	};

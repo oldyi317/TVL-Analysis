@@ -3,7 +3,15 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import type { CurrentScore } from '#lib/data/types.js';
-import { parseCurrentScores, readPlan, resolveMatchCard, scoreKey, type CardMatchInput } from './currentScores.js';
+import {
+	parseCurrentScores,
+	readPlan,
+	resolveMatchCard,
+	scoreKey,
+	staleAtMs,
+	type CardMatchInput,
+	type CardScore
+} from './currentScores.js';
 
 const schema = JSON.parse(
 	readFileSync(new URL('../../schema/current_scores.schema.json', import.meta.url), 'utf8')
@@ -128,7 +136,7 @@ function sampleMatch(overrides: Partial<CardMatchInput> = {}): CardMatchInput {
 	};
 }
 
-function sampleScore(overrides: Partial<CurrentScore> = {}): CurrentScore {
+function sampleScore(overrides: Partial<CardScore> = {}): CardScore {
 	return {
 		group: 'men',
 		game_id: 351,
@@ -275,6 +283,56 @@ describe('resolveMatchCard', () => {
 		expect(wrongGame.kind).toBe('pending');
 		expect(wrongGroup.kind).toBe('pending');
 	});
+
+	it('進行中且 stale 為 true 時回傳 kind 為 stale，其餘欄位與進行中相同', () => {
+		const score = sampleScore({ stale: true });
+		expect(resolveMatchCard(sampleMatch(), score)).toEqual({
+			kind: 'stale',
+			homeSets: 1,
+			awaySets: 1,
+			winner: null,
+			sets: [
+				[25, 20],
+				[20, 25],
+				[14, 12]
+			],
+			goldenScore: null,
+			currentSetLabel: '第 3 局',
+			updatedAt: '15:42',
+			showWinProb: false
+		});
+	});
+
+	it('進行中且 stale 為 false 時回傳 kind 為 ongoing', () => {
+		expect(resolveMatchCard(sampleMatch(), sampleScore({ stale: false })).kind).toBe('ongoing');
+	});
+
+	it('打完且 stale 為 true 時與不帶 stale 結果相同且 kind 為 finished', () => {
+		const finished = sampleScore({
+			status: 'finished',
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 22]
+			],
+			home_sets_won: 3,
+			away_sets_won: 0
+		});
+		const withStale = resolveMatchCard(sampleMatch(), { ...finished, stale: true });
+		expect(withStale).toEqual(resolveMatchCard(sampleMatch(), finished));
+		expect(withStale.kind).toBe('finished');
+	});
+
+	it('站上已有賽果時即使傳入 stale 為 true 的進行中比分仍回傳 played', () => {
+		const match = sampleMatch({
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 22]
+			]
+		});
+		expect(resolveMatchCard(match, sampleScore({ stale: true })).kind).toBe('played');
+	});
 });
 
 describe('readPlan', () => {
@@ -378,6 +436,32 @@ describe('scoreKey', () => {
 	it('scoreKey 組合組別與賽事編號', () => {
 		expect(scoreKey('men', 351)).toBe('men:351');
 		expect(scoreKey('women', 293)).toBe('women:293');
+	});
+});
+
+describe('staleAtMs', () => {
+	it('fetchedAt 與 generatedAt 相同時從收到時刻往後五分鐘算停住', () => {
+		expect(
+			staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T19:41:40+08:00', 1_000_000)
+		).toBe(1_300_000);
+	});
+
+	it('generatedAt 比 fetchedAt 晚四分鐘時扣除已放的四分鐘', () => {
+		expect(
+			staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T19:45:40+08:00', 1_000_000)
+		).toBe(1_060_000);
+	});
+
+	it('generatedAt 比 fetchedAt 晚超過五分鐘時回傳早於收到時刻的時間', () => {
+		expect(
+			staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T20:00:00+08:00', 1_000_000)
+		).toBe(200_000);
+	});
+
+	it('日期與時間用空白分隔時結果與 T 相同', () => {
+		expect(
+			staleAtMs('2026-12-19 19:41:40+08:00', '2026-12-19 19:45:40+08:00', 1_000_000)
+		).toBe(1_060_000);
 	});
 });
 

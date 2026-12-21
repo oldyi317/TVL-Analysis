@@ -5,6 +5,13 @@ import type { Group } from '#lib/site.js';
 
 // 與 score/wrangler.json 的 SCORES_WINDOW_HOURS 一致，currentScores.test.ts 會對照
 const READ_WINDOW_MS = 5 * 60 * 60 * 1000;
+const STALE_AFTER_MS = 5 * 60 * 1000;
+
+export type CardScore = CurrentScore & { stale?: boolean };
+
+export function staleAtMs(fetchedAt: string, generatedAt: string, receivedAtMs: number): number {
+	return receivedAtMs + STALE_AFTER_MS - (parseTaipeiDateTime(generatedAt) - parseTaipeiDateTime(fetchedAt));
+}
 
 function scheduledStartMs(date: string, startTime: string | null | undefined): number | null {
 	if (!startTime || !/^\d{2}:\d{2}$/.test(startTime)) return null;
@@ -23,7 +30,7 @@ export type CardMatchInput = {
 };
 
 export type MatchCardState = {
-	kind: 'pending' | 'ongoing' | 'finished' | 'played';
+	kind: 'pending' | 'ongoing' | 'stale' | 'finished' | 'played';
 	homeSets: number;
 	awaySets: number;
 	winner: Side | null;
@@ -50,7 +57,7 @@ export function scoreKey(group: Group, gameId: number): string {
 	return `${group}:${gameId}`;
 }
 
-function matchesCard(match: CardMatchInput, score: CurrentScore | undefined): score is CurrentScore {
+function matchesCard(match: CardMatchInput, score: CardScore | undefined): score is CardScore {
 	if (!score || match.game_id === undefined) return false;
 	const group = match.group ?? match.home?.group;
 	return group !== undefined && score.group === group && score.game_id === match.game_id;
@@ -58,7 +65,7 @@ function matchesCard(match: CardMatchInput, score: CurrentScore | undefined): sc
 
 export function resolveMatchCard(
 	match: CardMatchInput,
-	score: CurrentScore | undefined
+	score: CardScore | undefined
 ): MatchCardState {
 	if (isPlayed(match)) {
 		const [homeSets, awaySets] = setsWon(match.sets);
@@ -81,7 +88,7 @@ export function resolveMatchCard(
 	if (score.status === 'ongoing') {
 		return {
 			...BASE_STATE,
-			kind: 'ongoing',
+			kind: score.stale === true ? 'stale' : 'ongoing',
 			homeSets: score.home_sets_won,
 			awaySets: score.away_sets_won,
 			sets: score.sets,
@@ -136,9 +143,13 @@ function isNonNegativeInt(value: unknown): value is number {
 	return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
+function parseTaipeiDateTime(value: string): number {
+	return Date.parse(value.replace(/[Tt ]/, 'T'));
+}
+
 function isValidTaipeiDateTime(value: unknown): value is string {
 	if (typeof value !== 'string' || !TAIPEI_DATE_TIME.test(value)) return false;
-	return !Number.isNaN(Date.parse(value.replace(/[Tt ]/, 'T')));
+	return !Number.isNaN(parseTaipeiDateTime(value));
 }
 
 function parseSetScore(value: unknown): SetScore | null {
