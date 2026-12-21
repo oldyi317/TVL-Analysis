@@ -180,6 +180,8 @@ test('官網打完後保留最後比分，推播賽事檔已有賽果或超過�
 	const result = await s.read();
 	assert.equal(result.matches[0].status, 'finished');
 	assert.equal(result.next_read_seconds, null);
+	assert.deepEqual(s.logs, [{ match: 'game/351', status: 200, parsed: true, state: 'finished',
+		sets: [[25, 20], [25, 20], [25, 20]], colo: null, duration_ms: s.logs[0].duration_ms }]);
 	assert.deepEqual((await s.read(15)).matches, result.matches);
 	s.matches = [{ ...match, home_sets_won: 3, away_sets_won: 0 }];
 	assert.deepEqual((await s.read(60)).matches, result.matches);
@@ -203,14 +205,14 @@ test('官網向下更正比分後回傳更正的局分', async () => {
 	assert.deepEqual((await s.read(16)).matches[0].sets, [[25, 20], [20, 25], [7, 4]]);
 });
 
-for (const [label, reply, status, parsed] of [
+for (const [label, reply, status, parsed, state = null, sets = null] of [
 	['403', () => new Response(null, { status: 403 }), 403, false],
 	['500', () => new Response(null, { status: 500 }), 500, false],
 	...[403, 500].map(status => [status + ' 帶正常賽事頁', () => new Response(finished, { status }), status, false]),
 	['封鎖頁', () => new Response('<title>Access denied</title>'), 200, false],
 	['無比分表', () => new Response('<div class="game_header">Game 351</div>'), 200, false],
 	['逾時', () => { throw new DOMException('逾時', 'TimeoutError'); }, null, false],
-	['比分空白', () => new Response(empty), 200, true]
+	['比分空白', () => new Response(empty), 200, true, 'unplayed', []]
 ]) {
 	test('官網' + label + '保留舊比分與時間，間隔內不重抓並記錄結果', async () => {
 		const s = setup();
@@ -222,9 +224,9 @@ for (const [label, reply, status, parsed] of [
 		assert.equal(s.logs.length, 2);
 		const line = s.logs[1];
 		assert.ok(Number.isFinite(line.duration_ms) && line.duration_ms >= 0);
-		assert.deepEqual(line, { match: 'game/351', status, parsed, colo: 'TPE', duration_ms: line.duration_ms });
-		assert.equal(s.logs[0].colo, null);
-		assert.equal(s.logs[0].parsed, true);
+		assert.deepEqual(line, { match: 'game/351', status, parsed, state, sets, colo: 'TPE', duration_ms: line.duration_ms });
+		assert.deepEqual(s.logs[0], { match: 'game/351', status: 200, parsed: true, state: 'ongoing',
+			sets: [[25, 20], [20, 25], [3, 4]], colo: null, duration_ms: s.logs[0].duration_ms });
 	});
 	test('第一次讀到' + label + '沒有比分且間隔內不重抓', async () => {
 		const s = setup();
