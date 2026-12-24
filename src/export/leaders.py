@@ -227,12 +227,11 @@ def regular_totals(games: Iterable[Game]) -> dict[int, dict]:
     return totals
 
 
-def count_team_sets(games: Iterable[Game], include_golden_set: bool = False) -> dict[int, int]:
+def count_team_sets(games: Iterable[Game]) -> dict[int, int]:
     sets: dict[int, int] = {}
     for game in games:
         if game.match.sets is None:
             continue
-        played = game.match.sets + (1 if include_golden_set and game.golden_set is not None else 0)
         for team_id in (game.match.home_team_id, game.match.away_team_id):
-            sets[team_id] = sets.get(team_id, 0) + played
+            sets[team_id] = sets.get(team_id, 0) + game.match.sets
     return sets
