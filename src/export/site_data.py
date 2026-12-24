@@ -258,7 +258,7 @@ def _matches_payload(conn: sqlite3.Connection) -> dict:
     ]}
 
 
-def _player_seasons(conn: sqlite3.Connection, exclude_golden_set: bool = False) -> dict[int, list[dict]]:
+def _player_seasons(conn: sqlite3.Connection) -> dict[int, list[dict]]:
     sums = ", ".join(("CASE WHEN COUNT(s.sets_played) = COUNT(*) THEN SUM(s.sets_played) ELSE NULL END"
                       if f == "sets_played" else f"COALESCE(SUM(s.{f}), 0)") for f in STAT_FIELDS)
     played = " OR ".join(f"COALESCE(s.{f}, 0) <> 0" for f in PLAY_FIELDS)
@@ -269,7 +269,7 @@ def _player_seasons(conn: sqlite3.Connection, exclude_golden_set: bool = False) 
             SELECT r.player_id, r.cup_id, SUM(CASE WHEN {played} THEN 1 ELSE 0 END), {sums}
             FROM player_match_stats s
             JOIN roster_registrations r ON r.registration_id = s.registration_id
-            {"WHERE s.is_golden_set = 0" if exclude_golden_set else ""}
+            WHERE s.is_golden_set = 0
             GROUP BY r.player_id, r.cup_id
             """
         )
@@ -310,11 +310,11 @@ def _players_payload(conn: sqlite3.Connection) -> dict:
     return {"players": players}
 
 
-def _advanced_scopes(conn: sqlite3.Connection, exclude_golden_set: bool = False) -> list[tuple[int, str, list[dict]]]:
+def _advanced_scopes(conn: sqlite3.Connection) -> list[tuple[int, str, list[dict]]]:
     """有統計列的球員賽季合計，依 (賽季, 組別) 分池，池內依 player_id 排序。"""
     genders = dict(conn.execute("SELECT player_id, gender FROM players"))
     scopes: dict[tuple[int, str], list[dict]] = {}
-    for player_id, seasons in _player_seasons(conn, exclude_golden_set).items():
+    for player_id, seasons in _player_seasons(conn).items():
         for season in seasons:
             if season["games"] == 0:
                 continue
@@ -361,7 +361,7 @@ def _player_advanced_payload(conn: sqlite3.Connection, games: dict[tuple[int, st
     dists: list[dict] = []
     for cup_id, gender, rows in _advanced_scopes(conn):
         group = GROUP_BY_GENDER[gender]
-        results = compute_advanced(rows, count_team_sets(games.get((cup_id, gender), {}).values(), include_golden_set=True))
+        results = compute_advanced(rows, count_team_sets(games.get((cup_id, gender), {}).values()))
         players.extend(_advanced_entry(cup_id, group, r) for r in results)
         dists.extend(
             _distribution_entry(cup_id, group, position, metrics)
@@ -487,7 +487,7 @@ def _leaders_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict
     shorts = _team_shorts(conn)
     leaders = []
     schedule = _regular_complete(conn)
-    for cup_id, gender, rows in _advanced_scopes(conn, exclude_golden_set=True):
+    for cup_id, gender, rows in _advanced_scopes(conn):
         regular = [g for g in games.get((cup_id, gender), {}).values() if g.match.is_regular]
         dates = [g.match.date for g in regular]
         totals = regular_totals(regular)

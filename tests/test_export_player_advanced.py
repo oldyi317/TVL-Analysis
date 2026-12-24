@@ -42,8 +42,8 @@ def _oh(conn, player_id, name, reg_id, team_id, atk_pts, atk_tot=20, gender="M",
               match_date=date, opponent=TEAM_NAMES[OPPONENT[team_id]])
 
 
-def test_ratios_follow_old_site_formulas_and_count_golden_set_rows(export):
-    """十項比率沿用舊站公式（百分比、分母為 0 時沒有值）；每局攔網分母是球隊已打局數；黃金決勝局列照算且算一場。"""
+def test_ratios_follow_old_site_formulas_and_leave_out_golden_set_rows(export):
+    """十項比率沿用舊站公式（百分比、分母為 0 時沒有值）；每局攔網分母是球隊已打局數；黃金決勝局的列不計入。"""
     def build(conn):
         seed_player(conn, 1, "男甲")
         seed_registration(conn, 1, 1, team_id=1, position="OH")
@@ -58,20 +58,20 @@ def test_ratios_follow_old_site_formulas_and_count_golden_set_rows(export):
     [entry] = payload["players"]
     assert entry["player_id"] == 1 and entry["cup_id"] == 21 and entry["group"] == "men"
     assert entry["position"] == "OH"
-    assert entry["games"] == 3 and entry["team_sets"] == 7
+    assert entry["games"] == 2 and entry["team_sets"] == 6
     assert entry["below_threshold"] is False
     assert "sets_played" not in entry and "insufficient_sets" not in entry
     assert entry["ratios"] == {
-        "attack_success_rate": {"numerator": 17, "denominator": 33, "value": 51.52},
+        "attack_success_rate": {"numerator": 15, "denominator": 30, "value": 50.0},
         "receive_excellent_rate": {"numerator": 5, "denominator": 10, "value": 50.0},
-        "serve_point_rate": {"numerator": 4, "denominator": 10, "value": 40.0},
-        "dig_excellent_rate": {"numerator": 8, "denominator": 16, "value": 50.0},
-        "points_per_game": {"numerator": 24, "denominator": 3, "value": 8.0},
+        "serve_point_rate": {"numerator": 3, "denominator": 9, "value": 33.33},
+        "dig_excellent_rate": {"numerator": 7, "denominator": 14, "value": 50.0},
+        "points_per_game": {"numerator": 21, "denominator": 2, "value": 10.5},
         "set_excellent_rate": {"numerator": 5, "denominator": 10, "value": 50.0},
-        "blocks_per_set": {"numerator": 3, "denominator": 7, "value": 0.43},
-        "blocks_per_game": {"numerator": 3, "denominator": 3, "value": 1.0},
-        "defense_load": {"numerator": 26, "denominator": None, "value": 26},
-        "defense_efficiency": {"numerator": 13, "denominator": 26, "value": 50.0},
+        "blocks_per_set": {"numerator": 3, "denominator": 6, "value": 0.5},
+        "blocks_per_game": {"numerator": 3, "denominator": 2, "value": 1.5},
+        "defense_load": {"numerator": 24, "denominator": None, "value": 24},
+        "defense_efficiency": {"numerator": 12, "denominator": 24, "value": 50.0},
     }
     assert set(entry["pr"]) == set(PR_KEYS)
     assert "player_count" not in payload["distributions"][0]
@@ -362,8 +362,8 @@ def test_leaders_boards_and_pr_pools_agree_on_who_qualifies():
     assert any(r["team_id"] == 3 for r in rows) and not any(pr[p]["team_sets"] == 0 for p in bps_pool)
 
 
-def test_team_sets_cover_whole_season_with_golden_set_counted_as_one(export):
-    """球員頁分母跟著分子走全季：例行賽 3 局 + 季後賽 4 局 + 黃金決勝局 1 局 = 8，每局攔網 = 全季攔網 / 8。"""
+def test_team_sets_cover_whole_season_with_playoffs_but_without_golden_set(export):
+    """球員頁分母跟著分子走全季：例行賽 3 局 + 季後賽 4 局 = 7，黃金決勝局的攔網與局數都不計入。"""
     def build(conn):
         _match(conn, 1, date="2025-11-01", sets=3)
         _match(conn, 2, date="2025-11-08", sets=4)
@@ -376,8 +376,18 @@ def test_team_sets_cover_whole_season_with_golden_set_counted_as_one(export):
 
     [entry] = export(build)["players"]
 
-    assert entry["team_sets"] == 8
-    assert entry["ratios"]["blocks_per_set"]["value"] == 0.75  # 全季攔網 6 / 8
+    assert entry["games"] == 2 and entry["team_sets"] == 7
+    assert entry["ratios"]["blocks_per_set"] == {"numerator": 5, "denominator": 7, "value": 0.71}
+
+
+def test_season_of_only_golden_set_rows_is_left_out_of_advanced(export):
+    def build(conn):
+        seed_player(conn, 1, "男甲")
+        seed_registration(conn, 1, 1, team_id=1, position="OH")
+        _match(conn, 1, date="2025-11-08", sets=3)
+        seed_stat(conn, 1, (1, 3, 2, 0, 1, 1, 0, 0, 2, 1, 0, 0, 3), match_date="2025-11-08", golden=1)
+
+    assert export(build)["players"] == []
 
 
 def test_all_zero_stat_rows_do_not_count_as_games_even_with_sets_played(export):

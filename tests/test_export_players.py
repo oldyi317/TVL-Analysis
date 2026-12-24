@@ -40,8 +40,8 @@ def test_players_payload_validates_against_schema_without_dob(export_json):
     assert "dob" not in schema["properties"]["players"]["items"]["properties"]
 
 
-def test_season_totals_count_golden_set_rows_as_games_and_sum_all_columns(export):
-    """賽季合計各欄照加；黃金決勝局列有技術統計就也算一場，全 NULL／全 0 列不算場；局數任一 NULL 則未知，其他欄 NULL 當 0。"""
+def test_season_totals_leave_out_golden_set_rows_and_sum_all_columns(export):
+    """賽季合計各欄照加；黃金決勝局的列不計入場數與合計，全 NULL／全 0 列不算場；局數任一 NULL 則未知，其他欄 NULL 當 0。"""
     def build(conn):
         seed_player(conn, 1, "男甲")
         seed_registration(conn, 1, 1, team_id=1, jersey=7, position="OH")
@@ -53,10 +53,24 @@ def test_season_totals_count_golden_set_rows_as_games_and_sum_all_columns(export
     [player] = export(build)
 
     assert player["seasons"] == [{
-        "cup_id": 21, "team_id": 1, "jersey_number": 7, "position": "OH", "season_roster_position": None, "games": 3,
-        "sets_played": None, "attack_total": 33, "attack_points": 17, "block_points": 3,
-        "serve_total": 10, "serve_points": 4, "receive_total": 10, "receive_excellent": 5,
-        "dig_total": 16, "dig_excellent": 8, "set_total": 10, "set_excellent": 5, "total_points": 24,
+        "cup_id": 21, "team_id": 1, "jersey_number": 7, "position": "OH", "season_roster_position": None, "games": 2,
+        "sets_played": None, "attack_total": 30, "attack_points": 15, "block_points": 3,
+        "serve_total": 9, "serve_points": 3, "receive_total": 10, "receive_excellent": 5,
+        "dig_total": 14, "dig_excellent": 7, "set_total": 10, "set_excellent": 5, "total_points": 21,
+    }]
+
+
+def test_season_with_only_golden_set_stats_has_zero_games_and_totals(export):
+    def build(conn):
+        seed_player(conn, 1, "男甲")
+        seed_registration(conn, 1, 1, team_id=1, jersey=7, position="OH")
+        seed_stat(conn, 1, (1, 3, 2, 0, 1, 1, 0, 0, 2, 1, 0, 0, 3), match_date="2025-11-08", golden=1)
+
+    [player] = export(build)
+
+    assert player["seasons"] == [{
+        "cup_id": 21, "team_id": 1, "jersey_number": 7, "position": "OH", "season_roster_position": None, "games": 0,
+        **dict.fromkeys(STAT_COLUMNS, 0),
     }]
 
 
