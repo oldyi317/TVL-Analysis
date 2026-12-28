@@ -93,6 +93,7 @@ function createHarness(opts: HarnessOptions = {}) {
 	const controllerChangeListeners: (() => void)[] = [];
 	const probes: Deferred<void>[] = [];
 	const syncCalls: { message: WorkerMessage; reply: (data: { ready?: boolean } | undefined) => void }[] = [];
+	const timers: { cb: () => void; ms: number; done: boolean }[] = [];
 	let reloadCalls = 0;
 	let registerCalls = 0;
 
@@ -110,6 +111,13 @@ function createHarness(opts: HarnessOptions = {}) {
 			const d = deferred<void>();
 			probes.push(d);
 			return d.promise;
+		},
+		setTimer(cb, ms) {
+			timers.push({ cb, ms, done: false });
+			return timers.length - 1;
+		},
+		clearTimer(id) {
+			if (id !== undefined) timers[id].done = true;
 		},
 		controller: () => currentController,
 		onControllerChange(cb) {
@@ -176,6 +184,14 @@ function createHarness(opts: HarnessOptions = {}) {
 		},
 		advance(ms: number) {
 			nowMs += ms;
+		},
+		// 還沒到、也沒被取消的計時器各等多久
+		waiting: () => timers.filter((t) => !t.done).map((t) => t.ms),
+		runTimers() {
+			for (const t of timers.filter((t) => !t.done)) {
+				t.done = true;
+				t.cb();
+			}
 		},
 		emit,
 		setVisible,
@@ -521,6 +537,95 @@ describe('createServiceWorkerState', () => {
 
 		h.emit('online');
 		expect(h.probes).toHaveLength(7);
+	});
+
+	it('探測失敗後不靠任何事件自己再探測，連得上就收掉離線（#443）', async () => {
+		const h = createHarness();
+		h.state.start();
+		h.probes[0].reject(new Error('timeout'));
+		await flush();
+		expect(h.state.connection.offline).toBe(true);
+		expect(h.waiting()).toEqual([5_000]);
+
+		h.runTimers();
+		expect(h.probes).toHaveLength(2);
+		h.probes[1].resolve();
+		await flush();
+		expect(h.state.connection.offline).toBe(false);
+		expect(h.waiting()).toEqual([]);
+	});
+
+	it('一直連不上：重試間隔 5 秒、15 秒、60 秒，之後維持 60 秒；連上後再斷從 5 秒算起', async () => {
+		const h = createHarness();
+		h.state.start();
+		const waits: number[][] = [];
+		for (let i = 0; i < 5; i++) {
+			h.probes[i].reject(new Error('down'));
+			await flush();
+			waits.push(h.waiting());
+			h.runTimers();
+		}
+		expect(waits).toEqual([[5_000], [15_000], [60_000], [60_000], [60_000]]);
+		expect(h.state.connection.offline).toBe(true);
+
+		h.probes[5].resolve();
+		await flush();
+		expect(h.state.connection.offline).toBe(false);
+
+		const again = h.state.checkConnection();
+		h.probes[6].reject(new Error('down'));
+		await again;
+		expect(h.waiting()).toEqual([5_000]);
+	});
+
+	it('分頁在背景時不重試；回到前景立刻探測，還是連不上就接著重試', async () => {
+		const h = createHarness();
+		h.state.start();
+		h.probes[0].reject(new Error('down'));
+		await flush();
+		expect(h.waiting()).toEqual([5_000]);
+
+		h.setVisible(false);
+		h.runTimers();
+		expect(h.probes).toHaveLength(1);
+		expect(h.waiting()).toEqual([]);
+
+		h.emit('offline');
+		expect(h.probes).toHaveLength(2);
+		h.probes[1].reject(new Error('down'));
+		await flush();
+		h.runTimers();
+		expect(h.probes).toHaveLength(2);
+
+		h.setVisible(true);
+		expect(h.probes).toHaveLength(3);
+		h.probes[2].reject(new Error('down'));
+		await flush();
+		expect(h.waiting()).toEqual([5_000]);
+		h.runTimers();
+		expect(h.probes).toHaveLength(4);
+	});
+
+	it('重試等待中又有事件發出探測：原本排的那次取消，被蓋過的探測失敗不排重試，間隔從 5 秒算起', async () => {
+		const h = createHarness();
+		h.state.start();
+		h.probes[0].reject(new Error('down'));
+		await flush();
+		h.runTimers();
+		h.probes[1].reject(new Error('down'));
+		await flush();
+		expect(h.waiting()).toEqual([15_000]);
+
+		h.emit('online');
+		expect(h.waiting()).toEqual([]);
+		void h.state.checkConnection();
+		h.probes[2].reject(new Error('superseded'));
+		await flush();
+		expect(h.waiting()).toEqual([]);
+
+		h.probes[3].reject(new Error('down'));
+		await flush();
+		expect(h.waiting()).toEqual([5_000]);
 	});
 
 	it('接管前 rememberPage 的頁面接管後補存；已接管時只有 enter 才送 save', async () => {

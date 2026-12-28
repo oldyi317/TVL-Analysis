@@ -125,6 +125,8 @@ type SetupOptions = {
 	offsetSeconds?: number;
 	timeMs?: number;
 	requireTarget?: boolean;
+	// 要測連線探測本身的測試才設：探測真的打到 preview
+	realProbe?: boolean;
 	respond: (ctx: ScoreContext) => Promise<void>;
 };
 
@@ -142,6 +144,10 @@ async function setupScorePage(page: Page, options: SetupOptions) {
 	let requestCount = 0;
 
 	await page.clock.install({ time: t0 });
+	// 探測的 5 秒上限走真實時間：機器忙時向 preview 要 version.json 會逾時，頁面變成離線就不讀比分（#443）
+	if (!options.realProbe) {
+		await page.route('**/_app/version.json', (route) => route.fulfill({ path: 'build/_app/version.json' }));
+	}
 	await page.route(SCORE_ENDPOINT, async (route) => {
 		expect(route.request().method()).toBe('GET');
 		requestCount++;
@@ -199,6 +205,7 @@ test('分頁切到背景後不再讀，切回來立刻讀', async ({ page }) => 
 
 test('離線時不讀，恢復連線後立刻再讀', async ({ page, context }) => {
 	const { match, errors, count } = await setupScorePage(page, {
+		realProbe: true,
 		respond: ({ route, match: m, t0 }) =>
 			fulfillScores(route, makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[15, 13]], 0, 0, t0)]))
 	});
@@ -217,6 +224,28 @@ test('離線時不讀，恢復連線後立刻再讀', async ({ page, context }) 
 	await context.setOffline(false);
 	if (!wasOnline) await page.evaluate(() => window.dispatchEvent(new Event('online')));
 	await expect.poll(count).toBe(2);
+	expect(errors).toEqual([]);
+});
+
+test('開站時連線探測失敗、之後連得上：不靠任何事件，「離線中」自己收掉並重新讀比分（#443）', async ({ page }) => {
+	let down = true;
+	await page.route('**/_app/version.json', (route) => (down ? route.abort() : route.continue()));
+	const { match, errors, count } = await setupScorePage(page, {
+		realProbe: true,
+		respond: ({ route, match: m, t0 }) =>
+			fulfillScores(route, makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[15, 13]], 0, 0, t0)]))
+	});
+	await expect(page.getByText(/^離線中/)).toBeVisible();
+	const before = count();
+
+	down = false;
+	// 機器慢時重試可能在放行前就失敗過、改排較長的間隔：一次推 60 秒，推到細條收掉為止
+	await expect(async () => {
+		await page.clock.fastForward(60_000);
+		await expect(page.getByText(/^離線中/)).toHaveCount(0, { timeout: 1_000 });
+	}).toPass({ timeout: 20_000 });
+	await expect.poll(count).toBeGreaterThan(before);
+	await expect(cardOnList(page, match.game_id)).toContainText('進行中');
 	expect(errors).toEqual([]);
 });
 

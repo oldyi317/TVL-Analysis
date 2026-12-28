@@ -414,6 +414,8 @@ components:
 ### 離線細條 OfflineBar
 放在 `<main>` 最上面（`+layout.svelte`），只在離線時渲染一個 `<p role="status">`，線上時不輸出任何元素；不吸頂，跟著頁面捲走。`warn-tint` 底、`warn-ink` 字、14px 700、`--radius-sm` 圓角、內距 8px／12px、下方間距 16px，文字「離線中，資料更新至 M/D」（日期取 `site.json` 的 `generated_at`，台北時區）。
 
+離線與否看向自己站台要 `_app/version.json` 的探測結果（5 秒沒回應算失敗），不看 `navigator.onLine`。探測的時機是頁面啟動、換頁、瀏覽器的 `online`／`offline` 事件、分頁回到前景；失敗後隔 5 秒、15 秒、60 秒自己再探測，之後每 60 秒一次，連得上就把細條收掉。分頁在背景時不重試，回到前景那一次探測會接手。規則在 `serviceWorkerState.svelte.ts` 的 `probeConnection`。
+
 ### 更新條 UpdateBar
 `position: fixed`、`--z-tabbar` 層級，水平置中。<64rem 貼在分頁列正上方（`--tabbar-h` + `--safe-bottom` + 4px）；≥64rem 離視窗底 24px，從 sidebar 右緣起算在內容欄置中。外層 `<div role="status">` 常駐在 DOM 裡讓輔助技術報讀，`pointer-events: none` 不攔截點擊；有新版時才出現一顆套用全域 `.chip` 的按鈕「有新資料，點此更新」，`pointer-events: auto`，`accent` 底、`on-accent` 字、Pop 陰影，hover 換 `accent-strong`。
 
