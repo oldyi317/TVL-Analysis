@@ -22,6 +22,7 @@ bash scripts/ci-timings.sh [N]                   # 最近 N 次成功 CI 的 web
 bash scripts/trigger-check.sh [日期]              # 那一天每日更新在各預定時間點有沒有被比分服務準時啟動、晚幾秒；驗收或該有的 run 沒出現時跑
 python -m src.utils.delivery_metrics report [--since YYYY-MM] [--until YYYY-MM]  # 交付指標月報（2026-10 到當月，可指定起訖月份，台北時間切月，約 5 分鐘）；怎麼讀見 docs/ops/delivery-metrics.md
 python tests/test_vocabulary.py <檔…>              # 對任意檔查避免詞（含 Worker 這類英文專名）；文案、spec、票的草稿交給使用者或發出去之前先跑，單獨一個呼叫、讀完結果再發
+python scripts/mutate.py <清單.json> [--cwd web] -- <測試命令…>  # 變異驗證：逐項改壞、跑測試、還原，印每一項有沒有被抓到（清單格式見腳本開頭；會暫改產品程式，跑的期間別的 session 不要在同一個 worktree build）
 bash scripts/publish-tickets.sh <目錄>            # 開 spec 與子票、掛 sub-issue 與阻擋邊（目錄格式見腳本開頭；DRY_RUN=1 可演練）
 ```
 
@@ -68,8 +69,9 @@ npm 一律在 `web/` 執行：shell 呼叫明確指定 workdir 為 `web/`，檔�
   spec 指定整合分支時，分支與 PR 的 base、`Closes` 寫不寫都以 spec 為準。
 - worktree 用 `bash scripts/new-worktree.sh <分支> [base]` 開在 `~/work/`，在那裡實作與驗證：
   `/mnt/d` 上 `npm run build` 一次 14 分鐘，`~/work` 整輪驗證約 3 分鐘。
-- 順序：開發中只跑相關的單檔測試 → 審查 → 修完 → commit → 在乾淨工作樹跑一次
-  `bash scripts/verify.sh` → push。全過才算完成：ruff、pytest、`npm run check`、
+- 順序：開發中只跑相關的單檔測試 → 審查 → 修完 → 跑一次 `bash scripts/verify.sh` →
+  問維護者要不要 commit → commit → push；驗過之後又改了檔就重跑，乾淨工作樹那一次由 CI 跑。
+  全過才算完成：ruff、pytest、`npm run check`、
   `npm run test:unit`、`npm run test:e2e`、actionlint、scripts/ 的 shellcheck、push/ 與 score/ 的 `npm run check` 與 `npm test`。
 - 票會改動線上狀態（部署、secret、排程、timer）時，狀態每變一次就改寫 `~/work/tvl-issue-<N>-notes/STATE.md`：線上現況、已驗過的 run、下一步。
   換 session 接手靠它，`new-worktree.sh` 會印出來。
