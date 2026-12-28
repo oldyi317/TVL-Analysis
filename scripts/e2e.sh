@@ -3,23 +3,26 @@
 # 不自己 build：web/build/ 要先由 npm run build 產生。
 # Playwright 經 scripts/isolated-net.sh 跑在自己的 network namespace 裡（主機 Wi-Fi 重連不會中斷測試的請求，#304）；測試連不到外部網路。
 #
-# 用法：bash scripts/e2e.sh [--repeat N | --profile] [spec…]
+# 用法：bash scripts/e2e.sh [--repeat N [--busy N] | --profile] [spec…]
 #   spec：以 web/ 為起點，例如 e2e/smoke.e2e.ts；不給就跑整套
 #   --repeat N：連跑 N 輪，每輪印出 passed／failed／flaky／skipped，任何一輪失敗就以非零結束；
-#               skip 原因第 1 輪印一次，之後只印與第 1 輪不同的
+#               skip 原因第 1 輪印一次，之後只印與第 1 輪不同的；失敗的輪逐個現場印頁面有沒有顯示「離線中」
+#   --busy N：和 --repeat 一起用；每輪起 N 個空轉程序再跑（重現機器忙時的失敗），每輪印開始與結束時的 load average
 #   --profile：跑一輪，再從 Playwright 的 JSON 報表印實際 worker 數、測試數、逐檔耗時與最慢的測試
-# 環境變數：TVL_PYTHON（預設 ~/venvs/tvl/bin/python）、PW_PORT（預設每輪挑一個空的 port）
+# 環境變數：TVL_PYTHON（預設 ~/venvs/tvl/bin/python）、PW_PORT（預設每輪挑一個空的 port）、
+#   TVL_BUSY_SECONDS（空轉程序最多活幾秒，預設 900：腳本被強制結束、收不掉它們時的上限）
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 python=${TVL_PYTHON:-$HOME/venvs/tvl/bin/python}
 
 usage() {
-	echo "用法：bash scripts/e2e.sh [--repeat N | --profile] [spec…]" >&2
+	echo "用法：bash scripts/e2e.sh [--repeat N [--busy N] | --profile] [spec…]" >&2
 	exit 2
 }
 
 repeat=0
+busy=0
 profile=0
 specs=()
 while [ $# -gt 0 ]; do
@@ -27,6 +30,11 @@ while [ $# -gt 0 ]; do
 		--repeat)
 			[[ ${2:-} =~ ^[1-9][0-9]*$ ]] || usage
 			repeat=$2
+			shift 2
+			;;
+		--busy)
+			[[ ${2:-} =~ ^[1-9][0-9]*$ ]] || usage
+			busy=$2
 			shift 2
 			;;
 		--profile)
@@ -42,10 +50,21 @@ done
 if [ "$repeat" -gt 0 ] && [ "$profile" -eq 1 ]; then
 	usage
 fi
+if [ "$busy" -gt 0 ] && [ "$repeat" -eq 0 ]; then
+	usage
+fi
 
 if [ ! -d "$repo/web/build" ]; then
 	echo "找不到 web/build/：先在 web/ 跑 npm run build" >&2
 	exit 1
+fi
+
+# types.d.ts 與 logos.json 由 npm run gen 重寫（check、build 都會跑它），比建置新不代表原始碼改過
+version=$repo/web/build/_app/version.json
+if [ -f "$version" ]; then
+	newer=$(find "$repo/web/src" "$repo/web/static" -type f -newer "$version" \
+		! -path "$repo/web/src/lib/data/types.d.ts" ! -path "$repo/web/src/lib/data/logos.json" -print -quit 2> /dev/null)
+	[ -z "$newer" ] || echo "注意：web/build/ 比原始碼舊（${newer#"$repo/"} 在建置之後改過）；要測現在的程式，先在 web/ 跑 npm run build"
 fi
 
 bash "$repo/scripts/busy-warning.sh"
@@ -85,6 +104,23 @@ lines() {
 	[ -z "$1" ] || printf '%s\n' "$1"
 }
 
+load() {
+	cut -d' ' -f1 /proc/loadavg
+}
+
+busy_seconds=${TVL_BUSY_SECONDS:-900}
+pids=()
+stop_spinners() {
+	[ ${#pids[@]} -eq 0 ] && return
+	kill "${pids[@]}" 2> /dev/null
+	wait "${pids[@]}" 2> /dev/null
+	pids=()
+}
+# timeout 自成 process group，Ctrl-C 傳不到，要靠這裡收；收 timeout 它會一併結束底下的 bash
+trap stop_spinners EXIT
+# Playwright 自己接住 Ctrl-C 正常結束時，bash 會接著跑下一輪：明講到此為止
+trap 'exit 130' INT
+
 logs=$(mktemp -d "${TMPDIR:-/tmp}/tvl-e2e.XXXXXX")
 failed=0
 for round in $(seq "$repeat"); do
@@ -92,15 +128,39 @@ for round in $(seq "$repeat"); do
 	start=$SECONDS
 	log=$logs/$round.log
 	mark=✓ note=
+	load_note=
+	if [ "$busy" -gt 0 ]; then
+		# 每輪重起：空轉程序有存活上限，只起一次的話跑久了後面幾輪沒有負載
+		for _ in $(seq "$busy"); do
+			# 輸出丟掉：腳本被強制結束時，空轉程序不能佔著呼叫端的管線
+			timeout "$busy_seconds" bash -c 'while :; do :; done' > /dev/null 2>&1 &
+			pids+=($!)
+		done
+		load_start=$(load)
+	fi
 	if ! PW_PORT=$port bash "$repo/scripts/isolated-net.sh" npx playwright test --output "$logs/$round" "${specs[@]}" > "$log" 2>&1; then
 		mark=✗ note="  （$log）"
 		failed=$((failed + 1))
 	fi
-	printf '%s 第 %d/%d 輪  %4ds  port %s%s\n' "$mark" "$round" "$repeat" $((SECONDS - start)) "$port" "$note"
+	if [ "$busy" -gt 0 ]; then
+		load_note="  load $load_start → $(load)"
+		kill -0 "${pids[0]}" 2> /dev/null || load_note+="（空轉程序到了 $busy_seconds 秒上限，後段沒有負載）"
+		stop_spinners
+	fi
+	printf '%s 第 %d/%d 輪  %4ds  port %s%s%s\n' "$mark" "$round" "$repeat" $((SECONDS - start)) "$port" "$load_note" "$note"
 	# 結尾的計數區塊（含失敗、flaky 的測試名稱）；沒有計數就是沒跑起來，改印 log 末段
 	summary=$(awk '/^ +[0-9]+ (passed|failed|flaky|skipped|interrupted|did not run)/ { p = 1 } p' "$log")
 	[ -n "$summary" ] || summary=$(tail -n 15 "$log")
 	sed 's/^/  /' <<< "$summary"
+	if [ "$mark" = ✗ ]; then
+		# 只認頁面快照的 status 那一行；同一個檔後面附的測試原始碼也會有「離線中」
+		while IFS= read -r context; do
+			verdict=沒有頁面快照，看不出有沒有顯示
+			grep -q '^# Page snapshot' "$context" && verdict=頁面沒有顯示
+			grep -Eq '^ *- status( \[[^]]*\])*: "?離線中' "$context" && verdict=頁面有顯示
+			echo "    $verdict「離線中」：$(basename "$(dirname "$context")")"
+		done < <(find "$logs/$round" -name error-context.md 2> /dev/null | sort)
+	fi
 	# 並行時 skip 的順序每輪不同，排序後再比
 	skips=$(grep '跳過：' "$log" | sort)
 	if [ "$round" -eq 1 ]; then
