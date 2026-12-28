@@ -164,3 +164,71 @@ def test_resume_does_not_fetch_or_install(env):
     assert r.returncode == 0, r.stderr
     assert "no-such-remote" not in r.stdout + r.stderr
     assert not env["npm_log"].exists()
+
+
+def _ready_to_create(e, tmp_path: Path, gh_body: str) -> Path:
+    """讓新開 worktree 的整條路徑跑得完：有 origin、各服務目錄，python、npm、gh 都是假的。回傳 gh 的呼叫紀錄。"""
+    repo = e["repo"]
+    for name in ("web", "push", "score"):
+        (repo / name).mkdir()
+        (repo / name / ".keep").write_text("", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "dirs")
+    _git(repo, "remote", "add", "origin", str(repo))
+    gh_log = tmp_path / "gh.log"
+    for name, body in (("npm", "exit 0"), ("fake-python", "exit 0"), ("gh", f'echo "$*" >> {gh_log}\n{gh_body}')):
+        stub = tmp_path / "bin" / name
+        stub.write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8")
+        stub.chmod(0o755)
+    e["env"]["TVL_PYTHON"] = str(tmp_path / "bin" / "fake-python")
+    return gh_log
+
+
+def test_new_issue_worktree_saves_the_ticket(env, tmp_path):
+    gh_log = _ready_to_create(env, tmp_path, "printf '# 票的標題\\n\\n內文\\n'")
+
+    r = _run(env, "feat/issue-123-foo")
+
+    ticket = env["home"] / "tvl-issue-123-notes" / "ticket.md"
+    assert r.returncode == 0, r.stderr
+    assert ticket.read_text(encoding="utf-8") == "# 票的標題\n\n內文\n"
+    assert gh_log.read_text(encoding="utf-8").startswith("api repos/{owner}/{repo}/issues/123 --jq ")
+    assert str(ticket) in r.stdout.split("worktree 好了")[1]
+
+
+def test_new_issue_worktree_completes_when_ticket_cannot_be_fetched(env, tmp_path):
+    # gh api 失敗時會把錯誤 JSON 印到 stdout
+    _ready_to_create(env, tmp_path, """echo '{"message":"Not Found"}'\necho 'gh: Not Found' >&2\nexit 1""")
+
+    r = _run(env, "feat/issue-123-foo")
+
+    notes = env["home"] / "tvl-issue-123-notes"
+    assert r.returncode == 0, r.stderr
+    assert "抓不到 #123" in r.stdout
+    assert notes.is_dir() and list(notes.iterdir()) == []
+    assert "worktree 好了" in r.stdout and "verify.sh" in r.stdout
+    assert "Not Found" not in r.stdout + r.stderr
+
+
+def test_failed_fetch_keeps_an_existing_ticket(env, tmp_path):
+    _ready_to_create(env, tmp_path, "exit 1")
+    ticket = env["home"] / "tvl-issue-123-notes" / "ticket.md"
+    ticket.parent.mkdir()
+    ticket.write_text("# 舊的\n", encoding="utf-8")
+
+    r = _run(env, "feat/issue-123-foo")
+
+    assert r.returncode == 0, r.stderr
+    assert ticket.read_text(encoding="utf-8") == "# 舊的\n"
+
+
+def test_new_worktree_without_issue_number_does_not_call_gh(env, tmp_path):
+    gh_log = _ready_to_create(env, tmp_path, "exit 0")
+
+    r = _run(env, "chore/retro-1-x")
+
+    assert r.returncode == 0, r.stderr
+    assert "worktree 好了" in r.stdout
+    assert not gh_log.exists()
+    assert not list(env["home"].glob("*-notes"))
+
