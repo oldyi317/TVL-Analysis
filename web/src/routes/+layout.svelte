@@ -10,6 +10,7 @@
 	import TabBar from '#lib/components/TabBar.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import UpdateBar from '#lib/components/UpdateBar.svelte';
+	import { startAnalytics } from '#lib/analytics.js';
 	import { browserStorage, writeGroup } from '#lib/groupMemory.js';
 	import { startInstall } from '#lib/installPrompt.svelte.js';
 	import { listLinkOf, switchLink } from '#lib/links.js';
@@ -55,6 +56,8 @@
 		const detail = detailListOf(page.route.id);
 		if (detail === 'matches' || detail === 'players') rememberPage(page.url.pathname, nav.type);
 		void checkConnection();
+		// 首頁與 /matches 只負責轉到分組頁：停在這兩頁時先不載入統計，否則進站的轉址那一跳會被算成兩次瀏覽
+		if (page.route.id !== '/' && page.route.id !== '/matches') startAnalytics();
 	});
 
 	const back = $derived.by(() => {
