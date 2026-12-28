@@ -30,6 +30,8 @@ export const {
 		else window.addEventListener(type, cb);
 	},
 	probe: () => fetch(`${resolve('/')}_app/version.json`, { cache: 'no-store', signal: AbortSignal.timeout(5000) }),
+	setTimer: (cb, ms) => window.setTimeout(cb, ms),
+	clearTimer: (id) => window.clearTimeout(id),
 	controller: () => navigator.serviceWorker.controller,
 	onControllerChange: (cb) => navigator.serviceWorker.addEventListener('controllerchange', cb),
 	// 建置時用 removing 選擇分支，自我移除版就能剔除整段註冊程式（scripts/verify-sw-removal.sh 會檢查）

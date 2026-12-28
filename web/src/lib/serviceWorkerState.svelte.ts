@@ -27,6 +27,8 @@ export interface ServiceWorkerAdapter {
 	visible(): boolean;
 	listen(type: 'online' | 'offline' | 'visibilitychange', cb: () => void): void;
 	probe(): Promise<unknown>;
+	setTimer(cb: () => void, ms: number): number;
+	clearTimer(id: number | undefined): void;
 	controller(): Pick<WorkerLike, 'postMessage'> | null;
 	onControllerChange(cb: () => void): void;
 	// 自我移除版沒有這個方法：殼在建置時依 removing 拿掉整段註冊
@@ -35,6 +37,9 @@ export interface ServiceWorkerAdapter {
 	seasonPaths(): string[];
 	reload(): void;
 }
+
+// 連線探測失敗後隔多久再探測；用完之後維持最後一個
+const RETRY_MS = [5_000, 15_000, 60_000];
 
 export function createServiceWorkerState(adapter: ServiceWorkerAdapter) {
 	// off：dev、不支援 service worker 或註冊失敗；preparing：還沒被接手，或離線資料還沒備好；ready：備好了
@@ -120,18 +125,34 @@ export function createServiceWorkerState(adapter: ServiceWorkerAdapter) {
 	}
 
 	let latestCheck = 0;
+	let retryTimer: number | undefined;
 
-	// navigator.onLine 在 iOS 上不保證準，直接向自己的站台要 version.json；同時有好幾次探測時以最後發出的為準
-	async function checkConnection() {
+	// navigator.onLine 在 iOS 上不保證準，直接向自己的站台要 version.json；同時有好幾次探測時以最後發出的為準。
+	// 探測失敗後自己再探測，不等事件：機器或網路慢、第一次超過時限的訪客才不會一直停在離線。
+	// retries 是這一串已經自己重試了幾次，決定下一次隔多久
+	async function probeConnection(retries: number) {
 		const id = ++latestCheck;
+		adapter.clearTimer(retryTimer);
 		let offline = false;
 		try {
 			await adapter.probe();
 		} catch {
 			offline = true;
 		}
-		if (id === latestCheck) connection.offline = offline;
+		if (id !== latestCheck) return;
+		connection.offline = offline;
+		if (!offline) return;
+		// 到點時分頁在背景就不探測、也不再排：回到前景那一次會接手
+		retryTimer = adapter.setTimer(
+			() => {
+				if (adapter.visible()) void probeConnection(retries + 1);
+			},
+			RETRY_MS[Math.min(retries, RETRY_MS.length - 1)]
+		);
 	}
+
+	// 由事件觸發（啟動、換頁、online、offline、回到前景）：重試間隔從頭算
+	const checkConnection = () => probeConnection(0);
 
 	// 連線判斷不分環境都做；service worker 的範圍與路徑從 base 推導，dev 沒有建置出的 service worker 所以不註冊
 	function start() {
