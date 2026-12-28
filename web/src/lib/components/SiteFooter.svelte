@@ -18,6 +18,9 @@
 		<a href="https://github.com/oldyi317/TVL-Analysis" target="_blank" rel="noopener">GitHub</a>。
 	</p>
 	<p>
+		本站用 Cloudflare Web Analytics 統計造訪次數、看了哪些頁、從哪個網站連進來與裝置種類。它不使用 cookie，不在你的裝置上存任何東西，也不做裝置識別。
+	</p>
+	<p>
 		<a href="https://github.com/oldyi317/TVL-Analysis/issues" target="_blank" rel="noopener">回報錯誤或許願</a>
 		·
 		<a href="https://tvl.ctvba.org.tw/" target="_blank" rel="noopener">TVL 官網</a>

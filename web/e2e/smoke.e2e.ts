@@ -55,13 +55,14 @@ test('賽季連結指向同組別的另一季', async ({ page }) => {
 	);
 });
 
-test('每一頁的頁尾都有資料來源與非官方聲明', async ({ page }) => {
+test('每一頁的頁尾都有資料來源、非官方聲明與流量統計說明', async ({ page }) => {
 	for (const path of [`${BASE}/`, `${BASE}/${current}/men/teams/`]) {
 		await page.goto(path);
 		const footer = page.getByRole('contentinfo');
 		await expect(footer).toContainText('資料來源');
 		await expect(footer).toContainText('非官方');
 		await expect(footer).toContainText('商標');
+		await expect(footer).toContainText('本站用 Cloudflare Web Analytics 統計造訪次數');
 	}
 });
 
