@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { formatTaipeiHourMinute } from '../src/lib/datetime.js';
-import { isPlayed, WIN_PROB_NOTE } from '../src/lib/match.js';
+import { unplayedMatches, WIN_PROB_NOTE } from '../src/lib/match.js';
 import { BASE, currentMatches, currentSeason, expect, setVisibility, skipIf, test } from './helpers.js';
 
 const SCORE_ENDPOINT = 'https://score.vstat.tw/scores';
@@ -16,8 +16,23 @@ type RawMatch = {
 };
 
 const menMatches = currentMatches('men') as RawMatch[];
-const allUnplayedMen = menMatches.filter((m) => !isPlayed(m));
-const unplayedMen = allUnplayedMen.filter((m) => m.start_time !== null);
+const orderedUnplayed = {
+	men: unplayedMatches(menMatches),
+	women: unplayedMatches(currentMatches('women') as RawMatch[])
+};
+const unplayedMen = orderedUnplayed.men.filter((m) => m.start_time !== null);
+const homeFirst = orderedUnplayed.men[0] ?? null;
+
+// 同組別同一天接連兩場未開打賽事（比分服務只回當天的賽事）
+const homePair = (() => {
+	for (const group of ['men', 'women'] as const) {
+		const [first, second] = orderedUnplayed[group];
+		if (first?.start_time && second?.start_time && first.date === second.date) {
+			return { group, first, second, timeMs: atOffsetMs(second.date, second.start_time, 5) };
+		}
+	}
+	return null;
+})();
 
 // 挑最早那場有開賽時間且同日沒有更早場次的未開打賽事，方便同時測開賽前與進行中
 const target = (() => {
@@ -88,6 +103,10 @@ function makePayload(
 	};
 }
 
+function cardOnHome(page: Page, gameId: number) {
+	return page.locator(`section.next a.card-link[href$="/matches/${gameId}/"]`);
+}
+
 function cardOnList(page: Page, gameId: number) {
 	return page.locator(`a.card-link[href$="/matches/${gameId}/"]`);
 }
@@ -100,6 +119,7 @@ function fulfillScores(route: Route, json: unknown, status = 200) {
 
 type ScoreContext = { route: Route; count: number; match: RawMatch; t0: number };
 type SetupOptions = {
+	match?: RawMatch | null;
 	url?: (m: RawMatch) => string;
 	offsetMinutes?: number;
 	offsetSeconds?: number;
@@ -109,10 +129,11 @@ type SetupOptions = {
 };
 
 async function setupScorePage(page: Page, options: SetupOptions) {
+	const picked = options.match === undefined ? target : options.match;
 	if (options.requireTarget !== false) {
-		skipIf(!target, '季節', '現行賽季男子組沒有帶開賽時間的未開打賽事');
+		skipIf(!picked || !picked.start_time, '季節', '現行賽季沒有帶開賽時間的未開打賽事');
 	}
-	const match = target!;
+	const match = picked!;
 	const t0 =
 		options.timeMs ??
 		atOffsetMs(match.date, match.start_time!, options.offsetMinutes ?? 10) + (options.offsetSeconds ?? 0) * 1000;
@@ -336,18 +357,286 @@ for (const kind of ['賽事列表', '單場頁'] as const) {
 	});
 }
 
-for (const pageKind of ['首頁', '球隊頁'] as const) {
-	test(`${pageKind}在比賽日不讀即時比分，卡片維持原樣`, async ({ page }) => {
-		const { errors, count } = await setupScorePage(page, {
-			url: (m) =>
-				pageKind === '首頁'
-					? `${BASE}/${currentSeason}/men/`
-					: `${BASE}/${currentSeason}/men/teams/${m.home_team_id}/`,
+test('球隊頁在比賽日不讀即時比分，卡片維持原樣', async ({ page }) => {
+	const { errors, count } = await setupScorePage(page, {
+		url: (m) => `${BASE}/${currentSeason}/men/teams/${m.home_team_id}/`,
+		respond: ({ route, match: m, t0 }) =>
+			fulfillScores(route, makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[10, 5]], 0, 0, t0)]))
+	});
+	await page.clock.fastForward(60_000);
+	expect(count()).toBe(0);
+	await expect(page.locator('main')).not.toContainText('進行中');
+	await expect(page.locator('main')).not.toContainText('比分取自官網');
+	expect(errors).toEqual([]);
+});
+
+test('首頁在比賽日顯示進行中標題與各局比分、收起賽前勝率說明，照回應秒數換新且與賽事列表一致', async ({ page }) => {
+	const { match, t0, errors, count } = await setupScorePage(page, {
+		match: homeFirst,
+		url: () => `${BASE}/${currentSeason}/men/`,
+		respond: ({ route, count: c, match: m, t0: start }) => {
+			const payload =
+				c === 1
+					? makePayload(start, 20, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [10, 8]], 1, 0, start)])
+					: makePayload(start + 20_000, 20, [
+							makeScoreItem(m.game_id, 'ongoing', [[25, 20], [21, 18]], 1, 0, start + 20_000)
+						]);
+			return fulfillScores(route, payload);
+		}
+	});
+	await expect.poll(count).toBe(1);
+
+	await expect(page.getByRole('region', { name: '進行中' })).toBeVisible();
+	await expect(page.getByRole('region', { name: '下一場' })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: '今日賽事' })).toHaveCount(0);
+
+	const card = cardOnHome(page, match.game_id);
+	await expect(card).toContainText('進行中');
+	await expect(card).toContainText('第 2 局');
+	await expect(card).toContainText('10-8');
+	await expect(card).toContainText('比分取自官網');
+	await expect(card.getByRole('group', { name: '賽前勝率' })).toHaveCount(0);
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+
+	await page.clock.fastForward(20_000);
+	await expect.poll(count).toBe(2);
+	await expect(card).toContainText('21-18');
+
+	const homeCardText = ((await card.locator('article.card').textContent()) ?? '').replace(/\s+/g, ' ').trim();
+	await page.clock.setFixedTime(t0 + 20_000);
+	await page.goto(`${BASE}/${currentSeason}/men/matches/`);
+	await expect.poll(count).toBe(3);
+	const listCard = cardOnList(page, match.game_id).locator('article.card');
+	await expect(listCard).toContainText('21-18');
+	const listCardText = ((await listCard.textContent()) ?? '').replace(/\s+/g, ' ').trim();
+	expect(homeCardText).toBe(listCardText);
+	expect(errors).toEqual([]);
+});
+
+test('首頁標題隨卡片狀態在「下一場」、「進行中」、「今日賽事」切換，停住時仍隱藏賽前勝率說明', async ({ page }) => {
+	const { match, t0, errors, count } = await setupScorePage(page, {
+		match: homeFirst,
+		offsetMinutes: 0,
+		offsetSeconds: -30,
+		url: () => `${BASE}/${currentSeason}/men/`,
+		respond: ({ route, count: c, match: m, t0: base }) => {
+			if (c === 1) {
+				const start = base + 35_000;
+				return fulfillScores(
+					route,
+					makePayload(start, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 19], [16, 14]], 1, 0, start)])
+				);
+			}
+			return fulfillScores(route, null, 500);
+		}
+	});
+	const hhmm = formatTaipeiHourMinute(taipeiIso(t0 + 35_000));
+
+	expect(count()).toBe(0);
+	await expect(page.getByRole('region', { name: '下一場' })).toBeVisible();
+	const card = cardOnHome(page, match.game_id);
+	await expect(card).toContainText('未開打');
+	await expect(card.getByRole('group', { name: '賽前勝率' })).toBeVisible();
+	await expect(page.getByText(WIN_PROB_NOTE)).toBeVisible();
+
+	await page.clock.fastForward(35_000);
+	await expect.poll(count).toBe(1);
+	await expect(page.getByRole('region', { name: '進行中' })).toBeVisible();
+	await expect(page.getByRole('region', { name: '下一場' })).toHaveCount(0);
+	await expect(card).toContainText('進行中');
+	await expect(card).toContainText('16-14');
+	await expect(card.getByRole('group', { name: '賽前勝率' })).toHaveCount(0);
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+
+	await page.clock.fastForward(240_000);
+	await expect.poll(count).toBe(2);
+	await expect(page.getByRole('region', { name: '進行中' })).toBeVisible();
+
+	await page.clock.fastForward(60_000);
+	await expect(page.getByRole('region', { name: '今日賽事' })).toBeVisible();
+	await expect(page.getByRole('region', { name: '進行中' })).toHaveCount(0);
+	await expect(page.getByRole('region', { name: '下一場' })).toHaveCount(0);
+	await expect(card).toContainText(`${hhmm} 的比分`);
+	await expect(card).toContainText(`比分取自官網，${hhmm} 之後沒有新的比分`);
+	await expect(card.getByRole('group', { name: '賽前勝率' })).toHaveCount(0);
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('首頁即時比分表示打完後換成同組別的下一場；全部打完時那一塊不顯示', async ({ page }) => {
+	skipIf(
+		orderedUnplayed.men.length < 2 || !orderedUnplayed.men[0]?.start_time,
+		'季節',
+		'現行賽季男子組未開打賽事不足兩場或首場無開賽時間'
+	);
+	const [first, second] = orderedUnplayed.men;
+	const { errors, count } = await setupScorePage(page, {
+		match: first,
+		url: () => `${BASE}/${currentSeason}/men/`,
+		respond: ({ route, count: c, t0 }) => {
+			if (c === 1) {
+				return fulfillScores(
+					route,
+					makePayload(t0, 15, [makeScoreItem(first.game_id, 'ongoing', [[25, 20], [24, 22]], 1, 0, t0)])
+				);
+			}
+			if (c === 2) {
+				return fulfillScores(
+					route,
+					makePayload(t0 + 15_000, 15, [
+						makeScoreItem(first.game_id, 'finished', [[25, 20], [25, 22], [25, 19]], 3, 0, t0 + 15_000)
+					])
+				);
+			}
+			return fulfillScores(
+				route,
+				makePayload(
+					t0 + 30_000,
+					null,
+					orderedUnplayed.men.map((item) =>
+						makeScoreItem(item.game_id, 'finished', [[25, 20], [25, 18], [25, 21]], 3, 0, t0 + 30_000)
+					)
+				)
+			);
+		}
+	});
+	await expect.poll(count).toBe(1);
+	await expect(page.getByRole('region', { name: '進行中' })).toBeVisible();
+	await expect(cardOnHome(page, first.game_id)).toBeVisible();
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+
+	await page.clock.fastForward(15_000);
+	await expect.poll(count).toBe(2);
+	await expect(page.getByRole('region', { name: '下一場' })).toBeVisible();
+	const nextCard = cardOnHome(page, second.game_id);
+	await expect(nextCard).toBeVisible();
+	await expect(nextCard).toContainText('未開打');
+	await expect(nextCard.getByRole('group', { name: '賽前勝率' })).toBeVisible();
+	await expect(page.getByText(WIN_PROB_NOTE)).toBeVisible();
+	await expect(page.locator(`a.card-link[href$="/matches/${first.game_id}/"]`)).toHaveCount(0);
+
+	await page.clock.fastForward(15_000);
+	await expect.poll(count).toBe(3);
+	await expect(page.locator('section.next')).toHaveCount(0);
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('首頁前一場比分停住、後一場已有即時比分時顯示後一場', async ({ page }) => {
+	skipIf(!homePair, '季節', '現行賽季沒有同組別同一天兩場未開打賽事');
+	const { group, first, second, timeMs } = homePair!;
+	const staleFetchedMs = timeMs - 6 * 60_000;
+	const hhmm = formatTaipeiHourMinute(taipeiIso(staleFetchedMs));
+	const { errors, count } = await setupScorePage(page, {
+		match: first,
+		timeMs,
+		url: () => `${BASE}/${currentSeason}/${group}/`,
+		respond: ({ route, count: c }) => {
+			if (c === 1) {
+				return fulfillScores(
+					route,
+					makePayload(timeMs, 15, [
+						makeScoreItem(first.game_id, 'ongoing', [[25, 22], [18, 16]], 1, 0, staleFetchedMs, group)
+					])
+				);
+			}
+			const now = timeMs + 15_000;
+			return fulfillScores(
+				route,
+				makePayload(now, 15, [
+					makeScoreItem(first.game_id, 'ongoing', [[25, 22], [18, 16]], 1, 0, staleFetchedMs, group),
+					makeScoreItem(second.game_id, 'ongoing', [[12, 9]], 0, 0, now, group)
+				])
+			);
+		}
+	});
+
+	await expect.poll(count).toBe(1);
+	await expect(page.getByRole('region', { name: '今日賽事' })).toBeVisible();
+	const firstCard = cardOnHome(page, first.game_id);
+	await expect(firstCard).toContainText(`${hhmm} 的比分`);
+	await expect(page.getByText(WIN_PROB_NOTE)).toHaveCount(0);
+
+	await page.clock.fastForward(15_000);
+	await expect.poll(count).toBe(2);
+	await expect(page.getByRole('region', { name: '進行中' })).toBeVisible();
+	await expect(page.getByRole('region', { name: '今日賽事' })).toHaveCount(0);
+	const secondCard = cardOnHome(page, second.game_id);
+	await expect(secondCard).toContainText('進行中');
+	await expect(secondCard).toContainText('12-9');
+	await expect(cardOnHome(page, first.game_id)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('沒有賽事的日子首頁完全不讀比分服務', async ({ page }) => {
+	const { errors, count } = await setupScorePage(page, {
+		requireTarget: false,
+		timeMs: Date.parse(`${nonMatchDate}T15:00:00+08:00`),
+		url: () => `${BASE}/${currentSeason}/men/`,
+		respond: ({ route, t0 }) => fulfillScores(route, makePayload(t0, 15, []))
+	});
+	await page.clock.fastForward(120_000);
+	expect(count()).toBe(0);
+	expect(errors).toEqual([]);
+});
+
+test('首頁讀取失敗時卡片保留上一次的比分、畫面沒有錯誤訊息，60 秒後再試', async ({ page }) => {
+	const { match, errors, count } = await setupScorePage(page, {
+		match: homeFirst,
+		url: () => `${BASE}/${currentSeason}/men/`,
+		respond: ({ route, count: c, match: m, t0 }) => {
+			if (c === 1) {
+				return fulfillScores(
+					route,
+					makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 22], [8, 6]], 1, 0, t0)])
+				);
+			}
+			if (c === 2) return fulfillScores(route, null, 500);
+			return fulfillScores(
+				route,
+				makePayload(t0 + 75_000, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 22], [19, 17]], 1, 0, t0 + 75_000)])
+			);
+		}
+	});
+	await expect.poll(count).toBe(1);
+	const card = cardOnHome(page, match.game_id);
+	await expect(card).toContainText('8-6');
+
+	await page.clock.fastForward(15_000);
+	await expect.poll(count).toBe(2);
+	await expect(card).toContainText('8-6');
+	await expect(page.locator('main')).not.toContainText(/錯誤|失敗/);
+	await expect(page.locator('section.next')).not.toContainText(/錯誤|失敗|500/);
+	await expect(page.getByRole('alert')).toHaveCount(0);
+
+	await page.clock.fastForward(60_000);
+	await expect.poll(count).toBe(3);
+	await expect(card).toContainText('19-17');
+	expect(errors).toEqual([]);
+});
+
+for (const [group, label] of [
+	['men', '男子組'],
+	['women', '女子組']
+] as const) {
+	test(`${label}首頁不因另一組別的即時比分而改變`, async ({ page }) => {
+		const otherGroup = group === 'men' ? 'women' : 'men';
+		const first = orderedUnplayed[group][0] ?? null;
+		const { match, errors, count } = await setupScorePage(page, {
+			match: first,
+			url: () => `${BASE}/${currentSeason}/${group}/`,
 			respond: ({ route, match: m, t0 }) =>
-				fulfillScores(route, makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[10, 5]], 0, 0, t0)]))
+				fulfillScores(
+					route,
+					makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[15, 12]], 0, 0, t0, otherGroup)])
+				)
 		});
-		await page.clock.fastForward(60_000);
-		expect(count()).toBe(0);
+		await expect.poll(count).toBe(1);
+		await expect(page.getByRole('region', { name: '下一場' })).toBeVisible();
+		const card = cardOnHome(page, match.game_id);
+		await expect(card).toContainText('未開打');
+		await expect(card.getByRole('group', { name: '賽前勝率' })).toBeVisible();
+		await expect(page.getByText(WIN_PROB_NOTE)).toBeVisible();
 		await expect(page.locator('main')).not.toContainText('進行中');
 		await expect(page.locator('main')).not.toContainText('比分取自官網');
 		expect(errors).toEqual([]);
@@ -413,7 +702,7 @@ test('賽事列表沒有其他未開打賽事時，進行中的卡片不顯示�
 				makePayload(
 					t0,
 					null,
-					allUnplayedMen.map((item) => makeScoreItem(item.game_id, 'ongoing', [[10, 8]], 0, 0, t0))
+					orderedUnplayed.men.map((item) => makeScoreItem(item.game_id, 'ongoing', [[10, 8]], 0, 0, t0))
 				)
 			)
 	});

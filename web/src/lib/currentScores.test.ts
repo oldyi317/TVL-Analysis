@@ -6,6 +6,7 @@ import type { CurrentScore } from '#lib/data/types.js';
 import {
 	parseCurrentScores,
 	readPlan,
+	resolveHomeMatch,
 	resolveMatchCard,
 	scoreKey,
 	staleAtMs,
@@ -462,6 +463,200 @@ describe('staleAtMs', () => {
 		expect(
 			staleAtMs('2026-12-19 19:41:40+08:00', '2026-12-19 19:45:40+08:00', 1_000_000)
 		).toBe(1_060_000);
+	});
+});
+
+function homeMatchFixture(
+	game_id: number,
+	overrides: Partial<CardMatchInput & { game_id: number }> = {}
+): CardMatchInput & { game_id: number } {
+	return {
+		game_id,
+		group: 'men',
+		date: '2026-12-19',
+		start_time: '13:00',
+		sets: [],
+		golden_set: null,
+		...overrides
+	};
+}
+
+function scoresOf(table: Record<number, CardScore>) {
+	return (gameId: number): CardScore | undefined => table[gameId];
+}
+
+describe('resolveHomeMatch', () => {
+	it('沒有即時比分時挑最早的未開打賽事，標題為「下一場」且顯示賽前勝率；無未開打時回 null', () => {
+		const played = homeMatchFixture(350, { date: '2026-12-12', sets: [[25, 20], [25, 18], [25, 21]] });
+		const laterDay = homeMatchFixture(353, { date: '2026-12-20', start_time: '13:00' });
+		const noTime = homeMatchFixture(354, { date: '2026-12-19', start_time: null });
+		const secondToday = homeMatchFixture(352, { date: '2026-12-19', start_time: '15:00' });
+		const firstToday = homeMatchFixture(351, { date: '2026-12-19', start_time: '13:00' });
+
+		expect(
+			resolveHomeMatch([played, laterDay, noTime, secondToday, firstToday], scoresOf({}))
+		).toEqual({
+			match: firstToday,
+			heading: '下一場',
+			showWinProb: true
+		});
+		expect(resolveHomeMatch([noTime, secondToday], scoresOf({}))?.match).toBe(secondToday);
+		expect(resolveHomeMatch([played], scoresOf({}))).toBeNull();
+		expect(resolveHomeMatch([], scoresOf({}))).toBeNull();
+	});
+
+	it('最早的未開打賽事進行中時，標題為「進行中」、帶上即時比分且不顯示賽前勝率；另一組別的比分不影響', () => {
+		const first = homeMatchFixture(351, { start_time: '13:00' });
+		const second = homeMatchFixture(352, { start_time: '15:00' });
+		const ongoing = sampleScore({ game_id: 351, status: 'ongoing', stale: false });
+
+		expect(resolveHomeMatch([first, second], scoresOf({ 351: ongoing }))).toEqual({
+			match: first,
+			heading: '進行中',
+			showWinProb: false
+		});
+
+		const wrongGroup = sampleScore({ game_id: 351, group: 'women', status: 'ongoing' });
+		expect(resolveHomeMatch([first, second], scoresOf({ 351: wrongGroup }))).toEqual({
+			match: first,
+			heading: '下一場',
+			showWinProb: true
+		});
+	});
+
+	it('即時比分表示打完後換成同組別的下一場；後面沒有下一場時回 null', () => {
+		const first = homeMatchFixture(351, { start_time: '13:00' });
+		const second = homeMatchFixture(352, { start_time: '15:00' });
+		const nextWeek = homeMatchFixture(353, { date: '2026-12-26', start_time: '13:00' });
+		const firstDone = sampleScore({
+			game_id: 351,
+			status: 'finished',
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 22]
+			],
+			home_sets_won: 3,
+			away_sets_won: 0
+		});
+		const secondOngoing = sampleScore({ game_id: 352, status: 'ongoing' });
+		const secondDone = sampleScore({
+			...firstDone,
+			game_id: 352
+		});
+
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone }))).toEqual({
+			match: second,
+			heading: '下一場',
+			showWinProb: true
+		});
+
+		expect(
+			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone, 352: secondOngoing }))
+		).toEqual({
+			match: second,
+			heading: '進行中',
+			showWinProb: false
+		});
+
+		expect(
+			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone, 352: secondDone }))
+		).toEqual({
+			match: nextWeek,
+			heading: '下一場',
+			showWinProb: true
+		});
+
+		expect(resolveHomeMatch([first], scoresOf({ 351: firstDone }))).toBeNull();
+		expect(
+			resolveHomeMatch([first, second], scoresOf({ 351: firstDone, 352: secondDone }))
+		).toBeNull();
+	});
+
+	it('比分停住但後面場次還沒有即時比分（或停住的是當天最後一場）時留在該場，標題為「今日賽事」且不顯示賽前勝率', () => {
+		const first = homeMatchFixture(351, { start_time: '13:00' });
+		const second = homeMatchFixture(352, { start_time: '15:00' });
+		const nextWeek = homeMatchFixture(353, { date: '2026-12-26', start_time: '13:00' });
+		const firstStale = sampleScore({ game_id: 351, status: 'ongoing', stale: true });
+		const secondStale = sampleScore({ game_id: 352, status: 'ongoing', stale: true });
+		const secondWrongGroup = sampleScore({ game_id: 352, group: 'women', status: 'ongoing' });
+
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale }))).toEqual({
+			match: first,
+			heading: '今日賽事',
+			showWinProb: false
+		});
+
+		expect(
+			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondWrongGroup }))
+		).toEqual({
+			match: first,
+			heading: '今日賽事',
+			showWinProb: false
+		});
+
+		expect(resolveHomeMatch([second, nextWeek], scoresOf({ 352: secondStale }))).toEqual({
+			match: second,
+			heading: '今日賽事',
+			showWinProb: false
+		});
+	});
+
+	it('前一場比分停住、同組別後面場次已有即時比分時換到後面；進行中未停住的不跳過', () => {
+		const first = homeMatchFixture(351, { start_time: '13:00' });
+		const second = homeMatchFixture(352, { start_time: '15:00' });
+		const nextWeek = homeMatchFixture(353, { date: '2026-12-26', start_time: '13:00' });
+		const firstStale = sampleScore({ game_id: 351, status: 'ongoing', stale: true });
+		const firstOngoing = sampleScore({ game_id: 351, status: 'ongoing', stale: false });
+		const secondOngoing = sampleScore({ game_id: 352, status: 'ongoing', stale: false });
+		const secondStale = sampleScore({ game_id: 352, status: 'ongoing', stale: true });
+		const secondDone = sampleScore({
+			game_id: 352,
+			status: 'finished',
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 22]
+			],
+			home_sets_won: 3,
+			away_sets_won: 0
+		});
+
+		expect(
+			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondOngoing }))
+		).toEqual({
+			match: second,
+			heading: '進行中',
+			showWinProb: false
+		});
+
+		expect(
+			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondStale }))
+		).toEqual({
+			match: second,
+			heading: '今日賽事',
+			showWinProb: false
+		});
+
+		expect(
+			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondDone }))
+		).toEqual({
+			match: nextWeek,
+			heading: '下一場',
+			showWinProb: true
+		});
+
+		expect(
+			resolveHomeMatch([first, second], scoresOf({ 351: firstStale, 352: secondDone }))
+		).toBeNull();
+
+		expect(
+			resolveHomeMatch([first, second], scoresOf({ 351: firstOngoing, 352: secondOngoing }))
+		).toEqual({
+			match: first,
+			heading: '進行中',
+			showWinProb: false
+		});
 	});
 });
 

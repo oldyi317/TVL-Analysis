@@ -1,4 +1,4 @@
-import { latestMatchDay, nextMatch } from '#lib/match.js';
+import { latestMatchDay, unplayedMatches } from '#lib/match.js';
 import { requireSeasonGroup } from '#lib/route.js';
 import {
 	matchesFor,
@@ -18,7 +18,7 @@ export const load: PageLoad = ({ params }) => {
 		season,
 		group,
 		latest: latestMatchDay(matches),
-		next: nextMatch(matches),
+		unplayed: unplayedMatches(matches),
 		note: standings?.note ?? null,
 		rows: (standings?.rows ?? []).map((entry) => toStandingsRow(entry, group, season.cup_id))
 	};

@@ -1,6 +1,6 @@
 import type { CurrentScore, CurrentScores, SetScore } from '#lib/data/types.js';
 import { formatTaipeiDate, formatTaipeiHourMinute } from '#lib/datetime.js';
-import { isPlayed, setsWon, winnerSide, type Side } from '#lib/match.js';
+import { isPlayed, setsWon, unplayedMatches, winnerSide, type Side } from '#lib/match.js';
 import type { Group } from '#lib/site.js';
 
 // 與 score/wrangler.json 的 SCORES_WINDOW_HOURS 一致，currentScores.test.ts 會對照
@@ -114,6 +114,34 @@ export function resolveMatchCard(
 		goldenScore: score.golden_set ? score.sets[0] : null,
 		updatedAt
 	};
+}
+
+const HOME_HEADING = {
+	pending: '下一場',
+	ongoing: '進行中',
+	stale: '今日賽事',
+	finished: null,
+	played: null
+} as const;
+
+export function resolveHomeMatch<T extends CardMatchInput & { game_id: number }>(
+	matches: readonly T[],
+	scoreOf: (gameId: number) => CardScore | undefined
+) {
+	const cards = unplayedMatches(matches).map((match) => ({
+		match,
+		card: resolveMatchCard(match, scoreOf(match.game_id))
+	}));
+
+	for (const [i, { match, card }] of cards.entries()) {
+		const heading = HOME_HEADING[card.kind];
+		if (!heading) continue;
+		if (card.kind === 'stale' && cards.slice(i + 1).some((later) => later.card.kind !== 'pending')) {
+			continue;
+		}
+		return { match, heading, showWinProb: card.showWinProb };
+	}
+	return null;
 }
 
 export type ReadPlan = { kind: 'read' } | { kind: 'wait'; delayMs: number } | { kind: 'none' };

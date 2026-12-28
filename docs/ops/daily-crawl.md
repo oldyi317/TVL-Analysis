@@ -61,7 +61,7 @@ node_modules/.bin/wrangler deploy --var SLIM_TIMES:HH:MM --var FEED_URL:https://
 
 **資料從哪裡來**
 
-比賽日，賽事列表與單場頁的賽事卡片會在執行時向 `https://score.vstat.tw/scores` 讀進行中賽事的即時比分，其他頁面不讀（決定與來歷見 `docs/adr/0020-live-score-fetched-on-demand-by-score-service.md`）。對外只有 `GET /scores`，只回應來源為 `https://vstat.tw` 或 `https://tommyyi0317.github.io` 的讀取，其他來源、缺少來源、其他路徑或方法都回 404。
+比賽日，首頁、賽事列表與單場頁的賽事卡片會在執行時向 `https://score.vstat.tw/scores` 讀進行中賽事的即時比分，其他頁面不讀（決定與來歷見 `docs/adr/0020-live-score-fetched-on-demand-by-score-service.md`）。對外只有 `GET /scores`，只回應來源為 `https://vstat.tw` 或 `https://tommyyi0317.github.io` 的讀取，其他來源、缺少來源、其他路徑或方法都回 404。
 
 有人讀的時候，比分服務才向官網 `tvl.ctvba.org.tw` 抓賽事頁（男子組 `game/<編號>`、女子組 `wgame/<編號>`）。只抓推播賽事檔（`FEED_URL`，預設 `https://vstat.tw/push/matches.json`）裡符合這些條件的賽事：日期是台北今天、已到表定開賽時間、距表定開賽不超過 `SCORES_WINDOW_HOURS`（5）小時、推播賽事檔裡還沒有勝局數。同一場在 `SCORES_FETCH_SECONDS`（15）秒內只抓一次；官網顯示打完之後不再抓。官網比分表有任何一局有數字（包含剛開局的 0–0）就算進行中；比分表全空白時回應裡沒有這一場，賽事卡片維持未開打的樣子。比分只放在 Cloudflare 的短暫快取（每個機房各一份，留到台北午夜），不進資料庫、不進 git。
 

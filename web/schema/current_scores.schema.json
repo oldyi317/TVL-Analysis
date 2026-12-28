@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "current_scores.schema.json",
   "title": "CurrentScores",
-  "description": "即時比分：比分服務對外回應的當天賽事比分。比分服務在有人讀取時向官網取得，不寫資料庫、不進 git；網站的賽事列表與單場頁在執行時讀取（ADR 0020）",
+  "description": "即時比分：比分服務對外回應的當天賽事比分。比分服務在有人讀取時向官網取得，不寫資料庫、不進 git；網站的首頁、賽事列表與單場頁在執行時讀取（ADR 0020）",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "generated_at", "next_read_seconds", "matches"],
