@@ -9,6 +9,7 @@ import {
 	latestMatchDay,
 	nextMatch,
 	setsWon,
+	unplayedMatches,
 	winnerSide,
 	winProbPercent,
 	WIN_PROB_NOTE
@@ -127,6 +128,22 @@ describe('nextMatch', () => {
 	it('沒有未開打回 null', () => {
 		expect(nextMatch([{ date: '2026-03-01', sets: [[25, 20]] }])).toBeNull();
 		expect(nextMatch([])).toBeNull();
+	});
+});
+
+describe('unplayedMatches', () => {
+	it('只留未開打，依日期再依開賽時間排，沒有開賽時間的排在同日最後，不改動輸入', () => {
+		const list = [
+			{ date: '2026-04-08', id: 5, start_time: '14:00', sets: [] },
+			{ date: '2026-04-01', id: 1, start_time: null, sets: [] },
+			{ date: '2026-03-01', id: 9, start_time: '14:00', sets: [[25, 20]] },
+			{ date: '2026-04-01', id: 2, start_time: '19:00', sets: [] },
+			{ date: '2026-04-01', id: 3, start_time: '14:00', sets: [] }
+		];
+		const input = [...list];
+		expect(unplayedMatches(list).map((m) => m.id)).toEqual([3, 2, 1, 5]);
+		expect(list).toEqual(input);
+		expect(unplayedMatches([])).toEqual([]);
 	});
 });
 

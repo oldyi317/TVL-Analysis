@@ -5,6 +5,8 @@
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import StandingsTable from '#lib/components/StandingsTable.svelte';
+	import { resolveHomeMatch } from '#lib/currentScores.js';
+	import { createCurrentScores } from '#lib/currentScores.svelte.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
 	import { stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { GROUP_LABEL } from '#lib/site.js';
@@ -13,6 +15,8 @@
 	let { data }: PageProps = $props();
 
 	const params = $derived({ season: data.season.name, group: data.group });
+	const currentScores = createCurrentScores(() => ({ group: data.group, matches: data.unplayed }));
+	const homeMatch = $derived(resolveHomeMatch(data.unplayed, currentScores.of));
 	const matchHref = (game: number) => detailLink(params, 'matches', game);
 </script>
 
@@ -59,15 +63,23 @@
 		{/if}
 	</section>
 
-	{#if data.next}
+	{#if homeMatch}
 		<section class="next" aria-labelledby="h-next">
 			<div class="section-head">
-				<h2 id="h-next">下一場</h2>
+				<h2 id="h-next">{homeMatch.heading}</h2>
 			</div>
 			<div class="rise" style="--i:{Math.min((data.latest?.matches.length ?? 0) + 2, 6)}">
-				<MatchLink href={matchHref(data.next.game_id)} match={data.next} stage={stageLabel(data.next.stage, data.next.week)} size="lg" />
+				<MatchLink
+					href={matchHref(homeMatch.match.game_id)}
+					match={homeMatch.match}
+					stage={stageLabel(homeMatch.match.stage, homeMatch.match.week)}
+					size="lg"
+					currentScore={currentScores.of(homeMatch.match.game_id)}
+				/>
 			</div>
-			<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
+			{#if homeMatch.showWinProb}
+				<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
+			{/if}
 		</section>
 	{/if}
 </div>

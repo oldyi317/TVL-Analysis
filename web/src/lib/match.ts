@@ -135,10 +135,14 @@ function startsBefore(a: Dated, b: Dated): boolean {
 	return !b.start_time || a.start_time < b.start_time;
 }
 
+export function unplayedMatches<T extends Dated>(matches: readonly T[]): T[] {
+	return matches
+		.filter((m) => !isPlayed(m))
+		.sort((a, b) => (startsBefore(a, b) ? -1 : startsBefore(b, a) ? 1 : 0));
+}
+
 export function nextMatch<T extends Dated>(matches: readonly T[]): T | null {
-	const unplayed = matches.filter((m) => !isPlayed(m));
-	if (unplayed.length === 0) return null;
-	return unplayed.reduce((min, m) => (startsBefore(m, min) ? m : min));
+	return unplayedMatches(matches)[0] ?? null;
 }
 
 // 主隊賽前勝率 (0–1) → 兩隊整數百分比，相加必為 100；算不出回 null
