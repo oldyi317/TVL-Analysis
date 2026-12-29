@@ -10,6 +10,7 @@ type Params = Partial<Record<string, string>>;
 type RecordKindPath = Exclude<RecordKindInfo['path'], ''>;
 
 export const notificationsLink = `${resolve('/notifications')}/`;
+export const aboutLink = `${resolve('/about')}/`;
 
 function placeParams(place: Place) {
 	return { season: encodeURIComponent(place.season), group: encodeURIComponent(place.group) };

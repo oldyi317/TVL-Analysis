@@ -11,6 +11,7 @@ import {
 	seasonSheet,
 	seasonsData,
 	switchGroup,
+	topBar,
 	expect,
 	test
 } from './helpers.js';
@@ -62,8 +63,26 @@ test('每一頁的頁尾都有資料來源、非官方聲明與流量統計說�
 		await expect(footer).toContainText('資料來源');
 		await expect(footer).toContainText('非官方');
 		await expect(footer).toContainText('商標');
+		await expect(footer).toContainText('中華民國排球協會、企業排球聯賽及各球團');
 		await expect(footer).toContainText('本站用 Cloudflare Web Analytics 統計造訪次數');
+		await expect(footer).toContainText('© 2026');
+		await expect(footer.getByRole('link', { name: '關於本站' })).toHaveAttribute('href', `${BASE}/about/`);
 	}
+});
+
+test('從頁尾「關於本站」點進 /about/，顯示頁名、聯絡信箱與通知頁連結', async ({ page }) => {
+	await page.goto(`${BASE}/${current}/men/teams/`);
+	await page.getByRole('contentinfo').getByRole('link', { name: '關於本站' }).click();
+	await expect(page).toHaveURL(`${BASE}/about/`);
+	await expect(page).toHaveTitle('關於本站｜VStat 企排');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('關於本站');
+	await expect(topBar(page).getByText('關於本站', { exact: true })).toBeVisible();
+	const contactLink = page.getByRole('link', { name: 'contact@vstat.tw' }).first();
+	await expect(contactLink).toBeVisible();
+	await expect(contactLink).toHaveAttribute('href', 'mailto:contact@vstat.tw');
+	const notificationsLink = page.getByRole('link', { name: '通知頁' });
+	await expect(notificationsLink).toBeVisible();
+	await expect(notificationsLink).toHaveAttribute('href', `${BASE}/notifications/`);
 });
 
 test('404 頁顯示「找不到這頁」並可回首頁', async ({ page }) => {
@@ -93,6 +112,7 @@ const everyPageKind: [string, string][] = [
 	['球員頁', `${oldGroup}/players/${oldPlayer.player_id}/`],
 	['排行榜', `${oldGroup}/leaders/`],
 	['歷史紀錄', `${BASE}/records/men/`],
+	['關於本站', `${BASE}/about/`],
 	['styleguide', `${BASE}/styleguide/`],
 	['404 頁', `${BASE}/404`],
 	['不存在的網址', `${oldGroup}/teams/999/`]

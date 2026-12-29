@@ -18,7 +18,7 @@ describe('sectionOf', () => {
 		expect(sectionOf(routeId)).toBe(section);
 	});
 
-	it.each(['/', '/matches', '/404', '/styleguide', null])('%s 沒有區段', (routeId) => {
+	it.each(['/', '/matches', '/404', '/styleguide', '/about', null])('%s 沒有區段', (routeId) => {
 		expect(sectionOf(routeId)).toBeNull();
 	});
 });
@@ -39,6 +39,7 @@ describe('tabOf', () => {
 
 	it('沒有區段時沒有目前分頁', () => {
 		expect(tabOf('/404')).toBeNull();
+		expect(tabOf('/about')).toBeNull();
 		expect(tabOf(null)).toBeNull();
 	});
 });

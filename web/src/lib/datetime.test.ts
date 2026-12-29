@@ -3,7 +3,8 @@ import {
 	formatTaipeiDate,
 	formatTaipeiHourMinute,
 	formatTaipeiMinute,
-	formatTaipeiMonthDay
+	formatTaipeiMonthDay,
+	taipeiYear
 } from './datetime.js';
 
 describe('formatTaipeiMonthDay', () => {
@@ -53,5 +54,17 @@ describe('formatTaipeiHourMinute', () => {
 	it('以 24 小時制顯示台北 HH:MM', () => {
 		expect(formatTaipeiHourMinute('2026-12-12T07:05:00Z')).toBe('15:05');
 		expect(formatTaipeiHourMinute(new Date('2026-12-12T16:09:00Z'))).toBe('00:09');
+	});
+});
+
+describe('taipeiYear', () => {
+	it('一般年份與 Date 物件皆回傳台北時間年份', () => {
+		expect(taipeiYear('2026-06-15T12:00:00+08:00')).toBe(2026);
+		expect(taipeiYear(new Date('2028-05-01T00:00:00+08:00'))).toBe(2028);
+	});
+
+	it('跨年：UTC 16:00 起在台北已進入隔年', () => {
+		expect(taipeiYear('2026-12-31T15:59:59Z')).toBe(2026);
+		expect(taipeiYear('2026-12-31T16:00:00Z')).toBe(2027);
 	});
 });
