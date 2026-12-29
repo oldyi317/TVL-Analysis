@@ -56,16 +56,15 @@ test('賽季連結指向同組別的另一季', async ({ page }) => {
 	);
 });
 
-test('每一頁的頁尾都有資料來源、非官方聲明與流量統計說明', async ({ page }) => {
+test('每一頁的頁尾都有更新時間、非官方聲明與關於本站連結', async ({ page }) => {
 	for (const path of [`${BASE}/`, `${BASE}/${current}/men/teams/`]) {
 		await page.goto(path);
 		const footer = page.getByRole('contentinfo');
-		await expect(footer).toContainText('資料來源');
+		await expect(footer).toContainText('資料更新時間');
 		await expect(footer).toContainText('非官方');
-		await expect(footer).toContainText('商標');
-		await expect(footer).toContainText('中華民國排球協會、企業排球聯賽及各球團');
-		await expect(footer).toContainText('本站用 Cloudflare Web Analytics 統計造訪次數');
 		await expect(footer).toContainText('© 2026');
+		await expect(footer).not.toContainText('商標');
+		await expect(footer).not.toContainText('Cloudflare Web Analytics');
 		await expect(footer.getByRole('link', { name: '關於本站' })).toHaveAttribute('href', `${BASE}/about/`);
 	}
 });
