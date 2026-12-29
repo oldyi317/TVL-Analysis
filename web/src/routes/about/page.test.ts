@@ -78,19 +78,19 @@ describe('/about/ 頁', () => {
 
 	it('與 SiteFooter 共用同一法律常數來源', () => {
 		const footerHtml = render(SiteFooter).body;
-		for (const notice of [TRADEMARK_NOTICE, ANALYTICS_NOTICE, COPYRIGHT_NOTICE]) {
-			expect(footerHtml).toContain(notice);
+		expect(footerHtml).toContain(COPYRIGHT_NOTICE);
+		expect(body).toContain(COPYRIGHT_NOTICE);
+
+		for (const notice of [TRADEMARK_NOTICE, ANALYTICS_NOTICE]) {
 			expect(body).toContain(notice);
+			expect(footerHtml).not.toContain(notice);
 		}
+
 		const footerParagraphs = [...footerHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => stripTags(m[1]));
-		const footerTrademark = footerParagraphs.find((p) => p.includes('商標'))!;
-		const footerAnalytics = footerParagraphs.find((p) => p.includes('Cloudflare Web Analytics'))!;
-		const footerCopyright = footerParagraphs.at(-1)!;
-		const aboutTrademark = stripTags(body.match(/<h2[^>]*>商標<\/h2>\s*<p[^>]*>([\s\S]*?)<\/p>/)![1]);
-		const aboutAnalytics = stripTags(body.match(/<h2[^>]*>隱私<\/h2>\s*<p[^>]*>([\s\S]*?)<\/p>/)![1]);
+		const footerCopyright = (footerParagraphs.at(-1) ?? '').split(' · ')[0];
 		const aboutMeta = stripTags(body.match(/<p[^>]*class="[^"]*\bmeta\b[^"]*"[^>]*>([\s\S]*?)<\/p>/)![1]);
-		expect(footerTrademark.startsWith(aboutTrademark)).toBe(true);
-		expect(footerAnalytics).toBe(aboutAnalytics);
+		expect(footerCopyright).toBe(COPYRIGHT_NOTICE);
+		expect(footerCopyright).toBe(aboutMeta.split('　')[0]);
 		expect(aboutMeta.startsWith(`${footerCopyright}　`)).toBe(true);
 	});
 });
