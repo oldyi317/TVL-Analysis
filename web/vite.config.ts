@@ -7,6 +7,10 @@ import { SHELL } from './src/lib/offline.ts';
 const base = '';
 
 export default defineConfig({
+	define: {
+		// 建置、預覽與測試共用靜態注入時間，避免 SSR 與 client hydration 不一致或受訪客時鐘影響
+		__BUILD_TIME__: JSON.stringify(new Date().toISOString())
+	},
 	plugins: [
 		{
 			// vite preview 只提供 .svelte-kit/output 的檔，不含 adapter 寫進 build/ 的空殼頁；少了它，service worker 在預覽與 e2e 裡裝不起來

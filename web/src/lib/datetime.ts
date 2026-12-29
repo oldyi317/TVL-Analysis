@@ -32,3 +32,8 @@ export function formatTaipeiMinute(iso: string): string {
 	const parts = taipeiPartsOf(iso);
 	return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
+
+export function taipeiYear(value: string | Date): number {
+	const parts = taipeiPartsOf(value);
+	return Number(parts.year);
+}

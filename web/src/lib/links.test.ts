@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { detailLink, listLinkOf, notificationsLink, recordsLink, seasonPagePaths, sectionLink, switchLink } from '#lib/links.js';
+import { aboutLink, detailLink, listLinkOf, notificationsLink, recordsLink, seasonPagePaths, sectionLink, switchLink } from '#lib/links.js';
 
 const place = { season: '2025-26', group: 'men' } as const;
 const home = '/[season]/[group]';
@@ -32,8 +32,9 @@ describe('sectionLink', () => {
 	});
 });
 
-it('通知頁連結不需要賽季與組別', () => {
+it('通知頁與關於本站連結不需要賽季與組別', () => {
 	expect(notificationsLink).toBe('/notifications/');
+	expect(aboutLink).toBe('/about/');
 });
 
 describe('detailLink', () => {
@@ -114,6 +115,11 @@ describe('switchLink', () => {
 	it('通知頁沒有賽季或組別可以切換', () => {
 		expect(switchLink('/notifications', {}, { group: 'women' }, vi.fn())).toBeUndefined();
 		expect(switchLink('/notifications', {}, { season: '2026-27' }, vi.fn())).toBeUndefined();
+	});
+
+	it('關於本站沒有賽季或組別可以切換', () => {
+		expect(switchLink('/about', {}, { group: 'women' }, vi.fn())).toBeUndefined();
+		expect(switchLink('/about', {}, { season: '2026-27' }, vi.fn())).toBeUndefined();
 	});
 
 	it('切換後編碼目標賽季名', () => {

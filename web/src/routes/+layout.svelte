@@ -13,6 +13,7 @@
 	import { startAnalytics } from '#lib/analytics.js';
 	import { browserStorage, writeGroup } from '#lib/groupMemory.js';
 	import { startInstall } from '#lib/installPrompt.svelte.js';
+	import { ABOUT_TITLE } from '#lib/legal.js';
 	import { listLinkOf, switchLink } from '#lib/links.js';
 	import { detailListOf, NOTIFICATIONS_TITLE, nextDepth } from '#lib/nav.js';
 	import { reregisterDaily } from '#lib/push.svelte.js';
@@ -43,8 +44,10 @@
 	const onRecords = $derived(page.route.id?.startsWith('/records/') ?? false);
 	const season = $derived(page.params.season ?? (onRecords ? currentSeason.name : undefined));
 
-	// 這一頁不含賽季與組別：頂部列只有返回鈕與頁名，桌面側欄只留導覽
-	const onNotifications = $derived(page.route.id === '/notifications');
+	// 不含賽季與組別的功能／說明頁：頂部列只有返回鈕與頁名，桌面側欄只留導覽
+	const standaloneTitle = $derived(
+		page.route.id === '/notifications' ? NOTIFICATIONS_TITLE : page.route.id === '/about' ? ABOUT_TITLE : undefined
+	);
 
 	// 站內瀏覽深度只留在記憶體：進站歸零，重新整理後也歸零
 	let depth = $state(0);
@@ -61,7 +64,7 @@
 	});
 
 	const back = $derived.by(() => {
-		if (onNotifications) return { href: resolve('/'), canGoBack: depth > 0 };
+		if (standaloneTitle) return { href: resolve('/'), canGoBack: depth > 0 };
 		if (!group || !page.params.season) return undefined;
 		const date = detailListOf(page.route.id) === 'matches' ? (page.data as MatchPageData).match.date : undefined;
 		const href = listLinkOf(page.route.id, page.params, date);
@@ -87,8 +90,8 @@
 	<link rel="apple-touch-icon" href={asset('icons/apple-touch-icon.png')} />
 </svelte:head>
 
-<TopBar {season} {group} records={onRecords} {back} title={onNotifications ? NOTIFICATIONS_TITLE : undefined} hrefFor={switchHref} />
-<SiteHeader {season} {group} records={onRecords} navOnly={onNotifications} hrefFor={switchHref} />
+<TopBar {season} {group} records={onRecords} {back} title={standaloneTitle} hrefFor={switchHref} />
+<SiteHeader {season} {group} records={onRecords} navOnly={standaloneTitle !== undefined} hrefFor={switchHref} />
 
 <div class="wrap">
 	<main>
