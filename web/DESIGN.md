@@ -321,7 +321,7 @@ components:
 
 ## Layout
 
-手機優先、單欄。內容欄（`.wrap`，含 `<main>` 與頁尾 `SiteFooter`）內距 16px（加安全區）、底部 48px 加分頁列高度與底部安全區，頁尾與主內容間距 48px；頁面內容由 h1 起頭，區塊 h2 在卡片外，列表卡片用 grid、間距 12px（`.cards`）。間距以 4px 為基準的七階（`--space-1..7`：4／8／12／16／24／32／48px），最常用的是 12px（元素間）、8px（內部）、16px（卡片內距）。`SiteFooter`（`<footer>`）每頁都有，上方以 1px `--line` 分隔、`--text-muted` 16px、連結帶底線；不收 props、自行 import `site.json`，顯示台北時間到分的資料更新時間（`<time datetime>`）、資料來源、非官方與商標聲明、流量統計說明（文字定案在 ADR 0021，不改寫）、MIT／GitHub／回報／官網等外部連結（開新分頁帶 `rel="noopener"`）以及「通知」連結。
+手機優先、單欄。內容欄（`.wrap`，含 `<main>` 與頁尾 `SiteFooter`）內距 16px（加安全區）、底部 48px 加分頁列高度與底部安全區，頁尾與主內容間距 48px；頁面內容由 h1 起頭，區塊 h2 在卡片外，列表卡片用 grid、間距 12px（`.cards`）。間距以 4px 為基準的七階（`--space-1..7`：4／8／12／16／24／32／48px），最常用的是 12px（元素間）、8px（內部）、16px（卡片內距）。`SiteFooter`（`<footer>`）每頁都有，上方以 1px `--line` 分隔、`--text-muted` 16px、連結帶底線；不收 props、自行 import `site.json`，固定三行（ADR 0022）：第一行是台北時間到分的資料更新時間（`<time datetime>`），後面接「版本」加建置時那個 commit 的 7 碼短碼（純文字、不做連結，整段不拆行；`npm run dev` 與拿不到 git 的本機建置顯示 `dev`，值由 `vite.config.ts` 注入成 `__BUILD_VERSION__`）；第二行是一句非官方與資料來源聲明；第三行是版權行加「關於本站」「通知」「TVL 官網」「回報錯誤或許願」四個連結（外部兩個開新分頁帶 `rel="noopener"`）。商標、授權與流量統計的完整說明在「關於本站」頁。
 
 斷點只有三個：
 - **≥40rem**：球隊列表變兩欄；數據磚內距從 12px 升到 16px、數字從 `--num-md` 升到 `--num-lg`。

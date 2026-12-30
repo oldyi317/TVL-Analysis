@@ -56,17 +56,31 @@ test('賽季連結指向同組別的另一季', async ({ page }) => {
 	);
 });
 
-test('每一頁的頁尾都有更新時間、非官方聲明與關於本站連結', async ({ page }) => {
+test('每一頁的頁尾都有更新時間、版本號、非官方聲明與關於本站連結', async ({ page }) => {
 	for (const path of [`${BASE}/`, `${BASE}/${current}/men/teams/`]) {
 		await page.goto(path);
 		const footer = page.getByRole('contentinfo');
-		await expect(footer).toContainText('資料更新時間');
+		// 只驗格式：e2e.sh 不重新建置，建置當時的 commit 不一定是現在這個
+		await expect(footer.locator('p').first()).toHaveText(
+			/^資料更新時間 \d{4}-\d{2}-\d{2} \d{2}:\d{2} · 版本 [0-9a-f]{7}$/
+		);
 		await expect(footer).toContainText('非官方');
 		await expect(footer).toContainText('© 2026');
 		await expect(footer).not.toContainText('商標');
 		await expect(footer).not.toContainText('Cloudflare Web Analytics');
 		await expect(footer.getByRole('link', { name: '關於本站' })).toHaveAttribute('href', `${BASE}/about/`);
 	}
+});
+
+test('頁尾窄到放不下時，「版本 <短碼>」整段不拆行', async ({ page }) => {
+	await page.goto(`${BASE}/${current}/men/teams/`);
+	const firstLine = page.getByRole('contentinfo').locator('p').first();
+	const version = firstLine.getByText(/^版本 /);
+	await expect(version).toBeVisible();
+	await firstLine.evaluate((el) => {
+		el.style.inlineSize = '1px';
+	});
+	expect(await version.evaluate((el) => el.getClientRects().length)).toBe(1);
 });
 
 test('從頁尾「關於本站」點進 /about/，顯示頁名、聯絡信箱與通知頁連結', async ({ page }) => {

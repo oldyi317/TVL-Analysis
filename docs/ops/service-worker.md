@@ -9,6 +9,7 @@
 - **版本怎麼來**：版本字串是 SvelteKit 每次建置產生的時間戳，同一個值寫在 `_app/version.json` 與 `service-worker.js` 裡。每次部署（含每日更新觸發的重新建置）都是一個新版本。預存的 cache 叫 `precache-<版本>`；看過的頁面資料放在 `data`，名稱不帶版本、換版不清。
   線上是哪一版：`curl -s https://vstat.tw/_app/version.json`。
   `service-worker.js` 是不是同一版：`curl -s https://vstat.tw/service-worker.js | grep -c "$(curl -s https://vstat.tw/_app/version.json | grep -o '[0-9]\{6,\}')"`，印出 1 以上就是。
+  訪客卡在舊版時，請他看頁尾第一行的「版本」，跟最新部署的 commit 比對：`gh run list --workflow pages.yml --status success --limit 1 --json headSha --jq '.[0].headSha[:7]'`。頁尾那個值是建置時 commit 的 7 碼短碼，只用來認是哪一次部署，和上面的時間戳是兩回事；同一個 commit 重新部署時短碼不變，這時再看頁尾的資料更新時間。短碼對得上只代表這一頁的程式是新的，不代表 service worker 已經換版：線上時頁面先向網路要，預存的那一份可能還是舊的（見下一節的兩個例外）。
 - **什麼時候檢查新版**：只有兩個時機，頁面啟動（整頁載入、註冊完成之後）與回到前景（`visibilitychange` 變成可見）。不定時輪詢。檢查是 `registration.update()`，註冊時設了 `updateViaCache: 'none'`，所以抓 `service-worker.js` 不經瀏覽器的 HTTP 快取。規則在 `web/src/lib/serviceWorkerState.svelte.ts`，`web/src/lib/serviceWorker.svelte.ts` 只負責把瀏覽器接上去。
 - **發現新版之後**：瀏覽器在背景把新版的預存整批抓完，新版停在等待狀態，畫面跳出更新條「有新資料，點此更新」。瀏覽到一半不會自動換。
 - **什麼時候換上**，三種：

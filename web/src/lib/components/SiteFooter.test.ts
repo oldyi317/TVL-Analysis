@@ -16,10 +16,12 @@ describe('SiteFooter', () => {
 		expect(paragraphs).toHaveLength(3);
 	});
 
-	it('第一行顯示資料更新時間（台北時間到分）', () => {
-		const text = stripTags(paragraphs[0] ?? '');
-		expect(text).toContain('資料更新時間');
-		expect(text).toContain(formatTaipeiMinute(siteJson.generated_at));
+	it('第一行是資料更新時間（台北時間到分）接版本號，純文字不做連結（測試不是建置，版本是 dev）', () => {
+		const first = paragraphs[0] ?? '';
+		expect(stripTags(first)).toBe(
+			`資料更新時間 ${formatTaipeiMinute(siteJson.generated_at)} · 版本 dev`
+		);
+		expect(first).not.toContain('<a');
 	});
 
 	it('第二行為精簡非官方與資料來源聲明', () => {
