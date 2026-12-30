@@ -21,5 +21,6 @@ date: 2026-11-12
 - 舊網址 `oldyi317.github.io/TVL-Analysis/…` 的轉址沒有官方保證：實測其他掛了自訂網域的專案站，深層路徑都回 301 且保留路徑，但 GitHub 的文件沒有寫。沒轉也接受，不另外架轉址，別處貼過的連結不追。
 - 搬家當天不做零停機：`paths.base` 是寫死的，不為一次性的搬家加切換機制。新版部署完成到 repo 填好網域、憑證簽發之間，站會短暫打不開，以一小時內為目標；退回的做法是拿掉 repo 的網域設定，再 revert 搬家的 commit 重新部署。
 - `_github-pages-challenge-oldyi317` 那筆 TXT 紀錄要一直留著：它是 `oldyi317` 帳號的網域驗證，拿掉之後別人可以把這個網域掛到自己的 Pages 站。
+- 根網域另有一筆 `google-site-verification=` 開頭的 TXT 也要留著：它是 Google Search Console 的網域驗證（#451），用途與誤刪的救法見 `docs/ops/web-analytics.md`。
 - 正式站在網域根目錄，預覽站仍在子路徑：站內連結、manifest 與 service worker 的範圍一律從 `base` 推導，不因為正式站的 `base` 是空字串就寫死 `/`。
 - 發送服務之後放在自己的子網域（`push.vstat.tw`，經 Cloudflare），不掛在網站的路徑下；網站本體的紀錄維持不經代理。
