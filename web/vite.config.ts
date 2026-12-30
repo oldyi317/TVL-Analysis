@@ -1,15 +1,28 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vitest/config';
+import { resolveBuildVersion } from './src/lib/buildVersion.ts';
 import { SHELL } from './src/lib/offline.ts';
 
 const base = '';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	define: {
 		// 建置、預覽與測試共用靜態注入時間，避免 SSR 與 client hydration 不一致或受訪客時鐘影響
-		__BUILD_TIME__: JSON.stringify(new Date().toISOString())
+		__BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+		__BUILD_VERSION__: JSON.stringify(
+			resolveBuildVersion({
+				command,
+				ci: Boolean(process.env.CI),
+				readHead: () =>
+					execFileSync('git', ['rev-parse', 'HEAD'], {
+						encoding: 'utf8',
+						stdio: ['ignore', 'pipe', 'ignore']
+					})
+			})
+		)
 	},
 	plugins: [
 		{
@@ -39,4 +52,4 @@ export default defineConfig({
 		include: ['src/**/*.test.ts', 'e2e/**/*.test.ts'],
 		environment: 'node'
 	}
-});
+}));

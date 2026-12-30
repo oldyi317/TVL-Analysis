@@ -10,6 +10,8 @@
 <footer>
 	<p>
 		資料更新時間 <time datetime={siteJson.generated_at}>{generatedAt}</time>
+		·
+		<span class="version">版本 {__BUILD_VERSION__}</span>
 	</p>
 	<p>球迷自製非官方網站，數據整理自 TVL 官網，與聯賽及各球隊無關。</p>
 	<p>
@@ -37,6 +39,10 @@
 
 	p {
 		margin: 0;
+	}
+
+	.version {
+		white-space: nowrap;
 	}
 
 	a {
