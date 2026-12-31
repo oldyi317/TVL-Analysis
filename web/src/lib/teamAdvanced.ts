@@ -1,6 +1,6 @@
-import type { TeamAdvanced, TeamAdvancedData, TeamMetrics, TeamTrendGame } from '#lib/data/types.js';
+import type { TeamAdvanced, TeamAdvancedData, TeamMetric, TeamMetrics, TeamScoring, TeamTrendGame } from '#lib/data/types.js';
 import { chartOption, type ChartOption } from '#lib/chart/spec.js';
-import { formatMetricValue, trendDetail, trendLineOption } from '#lib/advanced.js';
+import { formatMetricValue, METRIC_LABELS, trendDetail, trendLineOption } from '#lib/advanced.js';
 import { teamPalette } from '#lib/color.js';
 import type { Group } from '#lib/site.js';
 import { STAT_LABELS } from '#lib/statLabels.js';
@@ -33,12 +33,20 @@ export function teamComparison(
 
 export const metricLabel = (key: TeamMetricKey): string => STAT_LABELS[key];
 
-export function rankText(teams: readonly TeamAdvanced[], team: TeamAdvanced, key: TeamMetricKey): string {
-	const rank = team.metrics[key].rank;
+function formatMetricRank(
+	teams: readonly TeamAdvanced[],
+	pick: (t: TeamAdvanced) => TeamMetric,
+	team: TeamAdvanced
+): string {
+	const rank = pick(team).rank;
 	if (rank === null) return '—';
-	const ranks = teams.map((t) => t.metrics[key].rank).filter((r) => r !== null);
+	const ranks = teams.map((t) => pick(t).rank).filter((r) => r !== null);
 	const tied = ranks.filter((r) => r === rank).length > 1;
 	return `${tied ? '並列' : ''}第 ${rank} / ${ranks.length}`;
+}
+
+export function rankText(teams: readonly TeamAdvanced[], team: TeamAdvanced, key: TeamMetricKey): string {
+	return formatMetricRank(teams, (t) => t.metrics[key], team);
 }
 
 export function metricsConclusion(c: TeamComparison): string | null {
@@ -62,18 +70,31 @@ type DotPoint = {
 	itemStyle: { opacity: number };
 };
 
-function rowPoints(c: TeamComparison, key: TeamMetricKey, row: number, teamName: (id: number) => string): DotPoint[] {
-	const valued = c.teams.filter((t) => t.metrics[key].value !== null);
-	const values = valued.map((t) => t.metrics[key].value as number);
+function orderedTeams(c: TeamComparison): TeamAdvanced[] {
+	return [c.team, ...c.teams.filter((t) => t.team_id !== c.team.team_id)];
+}
+
+function dotRowPoints<K extends string>(
+	c: TeamComparison,
+	key: K,
+	row: number,
+	pick: (t: TeamAdvanced, key: K) => TeamMetric,
+	label: (key: K) => string,
+	rank: (teams: readonly TeamAdvanced[], team: TeamAdvanced, key: K) => string,
+	teamName: (id: number) => string
+): DotPoint[] {
+	const valued = c.teams.filter((t) => pick(t, key).value !== null);
+	if (valued.length === 0) return [];
+	const values = valued.map((t) => pick(t, key).value as number);
 	const min = Math.min(...values);
 	const span = Math.max(...values) - min;
 	return valued.map((t) => {
-		const value = t.metrics[key].value as number;
+		const value = pick(t, key).value as number;
 		const isTeam = t.team_id === c.team.team_id;
 		return {
 			value: [span === 0 ? 50 : Math.round(((value - min) / span) * 100), row],
 			name: teamName(t.team_id),
-			detail: `${metricLabel(key)}：${formatMetricValue(key, value)}（${rankText(c.teams, t, key)}）`,
+			detail: `${label(key)}：${formatMetricValue(key, value)}（${rank(c.teams, t, key)}）`,
 			isTeam,
 			symbolSize: isTeam ? 16 : 10,
 			itemStyle: { opacity: isTeam ? 1 : 0.35 }
@@ -81,8 +102,7 @@ function rowPoints(c: TeamComparison, key: TeamMetricKey, row: number, teamName:
 	});
 }
 
-export function metricsDotOption(c: TeamComparison, teamName: (id: number) => string): ChartOption {
-	const points = TEAM_METRIC_KEYS.flatMap((key, row) => rowPoints(c, key, row, teamName));
+function dotChartOption(yLabels: readonly string[], seriesName: string, points: DotPoint[]): ChartOption {
 	return chartOption<DotPoint>({
 		grid: { top: 8 },
 		tooltip: { trigger: 'item', lines: ({ data }) => [data.name, data.detail] },
@@ -93,15 +113,22 @@ export function metricsDotOption(c: TeamComparison, teamName: (id: number) => st
 			interval: 100,
 			axisLabel: { formatter: (v: number) => (v === 0 ? '組內最低' : '組內最高'), alignMinLabel: 'left', alignMaxLabel: 'right' }
 		},
-		yAxis: { type: 'category', data: TEAM_METRIC_KEYS.map(metricLabel), inverse: true },
+		yAxis: { type: 'category', data: [...yLabels], inverse: true },
 		series: [
 			{
 				type: 'scatter',
-				name: '球隊指標',
+				name: seriesName,
 				data: [...points.filter((p) => !p.isTeam), ...points.filter((p) => p.isTeam)]
 			}
 		]
 	});
+}
+
+export function metricsDotOption(c: TeamComparison, teamName: (id: number) => string): ChartOption {
+	const points = TEAM_METRIC_KEYS.flatMap((key, row) =>
+		dotRowPoints(c, key, row, (t, k) => t.metrics[k], metricLabel, rankText, teamName)
+	);
+	return dotChartOption(TEAM_METRIC_KEYS.map(metricLabel), '球隊指標', points);
 }
 
 export type MetricsTableRow = {
@@ -112,8 +139,7 @@ export type MetricsTableRow = {
 };
 
 export function metricsTable(c: TeamComparison, teamName: (id: number) => string): MetricsTableRow[] {
-	const ordered = [c.team, ...c.teams.filter((t) => t.team_id !== c.team.team_id)];
-	return ordered.map((t) => ({
+	return orderedTeams(c).map((t) => ({
 		team_id: t.team_id,
 		name: teamName(t.team_id),
 		isTeam: t.team_id === c.team.team_id,
@@ -121,6 +147,83 @@ export function metricsTable(c: TeamComparison, teamName: (id: number) => string
 			key,
 			value: formatMetricValue(key, t.metrics[key].value),
 			rank: rankText(c.teams, t, key)
+		}))
+	}));
+}
+
+export type ScoringMode = 'per_set' | 'per_game';
+export type TeamScoringKey = keyof TeamScoring;
+
+export const SCORING_ROWS: readonly {
+	readonly rowLabel: string;
+	readonly per_set: TeamScoringKey;
+	readonly per_game: TeamScoringKey;
+}[] = [
+	{ rowLabel: '得分', per_set: 'points_per_set', per_game: 'points_per_game' },
+	{ rowLabel: '攻擊得分', per_set: 'attack_points_per_set', per_game: 'attack_points_per_game' },
+	{ rowLabel: '攔網', per_set: 'blocks_per_set', per_game: 'blocks_per_game' },
+	{ rowLabel: '發球得分', per_set: 'serve_points_per_set', per_game: 'serve_points_per_game' },
+	{ rowLabel: '對手失誤得分', per_set: 'opponent_error_points_per_set', per_game: 'opponent_error_points_per_game' }
+];
+
+export const SCORING_LABELS: Record<TeamScoringKey, string> = {
+	points_per_set: STAT_LABELS.points_per_set,
+	attack_points_per_set: STAT_LABELS.attack_points_per_set,
+	blocks_per_set: STAT_LABELS.blocks_per_set,
+	serve_points_per_set: STAT_LABELS.serve_points_per_set,
+	opponent_error_points_per_set: '每局對手失誤得分',
+	points_per_game: STAT_LABELS.points_per_game,
+	attack_points_per_game: '場均攻擊得分',
+	blocks_per_game: METRIC_LABELS.blocks_per_game,
+	serve_points_per_game: '場均發球得分',
+	opponent_error_points_per_game: '場均對手失誤得分'
+};
+
+export const scoringKeys = (mode: ScoringMode): readonly TeamScoringKey[] =>
+	SCORING_ROWS.map((r) => r[mode]);
+
+export const scoringLabel = (key: TeamScoringKey): string => SCORING_LABELS[key];
+
+export function scoringRankText(teams: readonly TeamAdvanced[], team: TeamAdvanced, key: TeamScoringKey): string {
+	return formatMetricRank(teams, (t) => t.scoring[key], team);
+}
+
+export function scoringConclusion(c: TeamComparison, mode: ScoringMode): string | null {
+	if (c.team.games < MIN_CONCLUSION_GAMES) return null;
+	const key: TeamScoringKey = mode === 'per_set' ? 'points_per_set' : 'points_per_game';
+	const { value, rank } = c.team.scoring[key];
+	if (value === null || rank === null) return null;
+	return `${scoringLabel(key)} ${value} 分，組內${scoringRankText(c.teams, c.team, key)}`;
+}
+
+export function scoringDotOption(c: TeamComparison, mode: ScoringMode, teamName: (id: number) => string): ChartOption {
+	const points = scoringKeys(mode).flatMap((key, row) =>
+		dotRowPoints(c, key, row, (t, k) => t.scoring[k], scoringLabel, scoringRankText, teamName)
+	);
+	return dotChartOption(
+		SCORING_ROWS.map((r) => r.rowLabel),
+		mode === 'per_set' ? '每局得分' : '場均得分',
+		points
+	);
+}
+
+export type ScoringTableRow = {
+	team_id: number;
+	name: string;
+	isTeam: boolean;
+	cells: { key: TeamScoringKey; value: string; rank: string }[];
+};
+
+export function scoringTable(c: TeamComparison, mode: ScoringMode, teamName: (id: number) => string): ScoringTableRow[] {
+	const keys = scoringKeys(mode);
+	return orderedTeams(c).map((t) => ({
+		team_id: t.team_id,
+		name: teamName(t.team_id),
+		isTeam: t.team_id === c.team.team_id,
+		cells: keys.map((key) => ({
+			key,
+			value: formatMetricValue(key, t.scoring[key].value),
+			rank: scoringRankText(c.teams, t, key)
 		}))
 	}));
 }

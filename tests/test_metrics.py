@@ -13,9 +13,34 @@ def test_percentage_divides_before_scaling(points, total):
     ("serve_point_rate", {"serve_points": 0, "serve_total": 0}, 0),
     ("points_per_game", {"total_points": 0, "games": 0}, 0),
     ("blocks_per_set", {"block_points": 0}, 0),
+    ("opponent_error_points_per_set", {"opponent_error_points": 0}, 0),
+    ("attack_points_per_game", {"attack_points": 0, "games": 0}, 0),
+    ("serve_points_per_game", {"serve_points": 0, "games": 0}, 0),
+    ("opponent_error_points_per_game", {"opponent_error_points": 0, "games": 0}, 0),
 ])
 def test_zero_denominator(key, totals, denominator):
     assert measure(key, totals, sets=0) == Measure(0, denominator, None)
+
+
+@pytest.mark.parametrize("sets,expected", [(None, None), (0, None), (4, 2.5)])
+def test_opponent_error_per_set_only_uses_explicit_sets(sets, expected):
+    result = measure("opponent_error_points_per_set", {"opponent_error_points": 10, "sets": 99}, sets=sets)
+    assert result == Measure(10, sets, expected)
+
+
+@pytest.mark.parametrize("key,field", [
+    ("attack_points_per_game", "attack_points"),
+    ("serve_points_per_game", "serve_points"),
+    ("opponent_error_points_per_game", "opponent_error_points"),
+])
+def test_scoring_per_game_uses_games_and_ignores_sets(key, field):
+    result = measure(key, {field: 9, "games": 4}, sets=None)
+    assert result == Measure(9, 4, 2.25)
+
+
+def test_negative_opponent_error_points_divides_without_clamping():
+    assert measure("opponent_error_points_per_set", {"opponent_error_points": -5}, sets=4) == Measure(-5, 4, -1.25)
+    assert measure("opponent_error_points_per_game", {"opponent_error_points": -5, "games": 2}, sets=0) == Measure(-5, 2, -2.5)
 
 
 @pytest.mark.parametrize("sets,expected", [(None, None), (0, None), (4, 1.5)])

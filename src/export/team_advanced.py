@@ -14,6 +14,12 @@ METRICS = (
     "attack_success_rate", "serve_point_rate", "receive_excellent_rate",
     "dig_excellent_rate", "set_excellent_rate", "blocks_per_set",
 )
+SCORING_METRICS = (
+    "points_per_set", "attack_points_per_set", "blocks_per_set",
+    "serve_points_per_set", "opponent_error_points_per_set",
+    "points_per_game", "attack_points_per_game", "blocks_per_game",
+    "serve_points_per_game", "opponent_error_points_per_game",
+)
 TOTAL_FIELDS = columns(METRICS)
 
 
@@ -65,19 +71,39 @@ def _metric(totals: Mapping, key: str, sets: int) -> dict:
             "value": None if result.value is None else round(result.value, 2)}
 
 
+def _assign_ranks(teams: list[dict], section: str, keys: Iterable[str]) -> None:
+    for key in keys:
+        values = [t[section][key]["value"] for t in teams if t[section][key]["value"] is not None]
+        for t in teams:
+            metric = t[section][key]
+            metric["rank"] = None if metric["value"] is None else 1 + sum(v > metric["value"] for v in values)
+
+
+def _scoring_totals(t: Mapping) -> dict[str, int]:
+    return {
+        "total_points": t["total"],
+        "attack_points": t["attack_points"],
+        "block_points": t["block_points"],
+        "serve_points": t["serve_points"],
+        "opponent_error_points": t["opponent_error"],
+        "games": t["games"],
+    }
+
+
 def compute_team_advanced(games: Iterable[Game]) -> list[dict]:
     """名次規則同排行榜：同值同名次、下一名跳號；沒有值的名次為 None。"""
-    teams = [
-        {"team_id": t["team_id"], "games": t["games"],
-         "points": {"attack": t["attack_points"], "block": t["block_points"], "serve": t["serve_points"],
-                    "opponent_error": t["opponent_error"], "total": t["total"]},
-         "metrics": {key: _metric(t, key, sets=t["sets"]) for key in METRICS},
-         "trend": t["trend"]}
-        for t in _team_totals(games)
-    ]
-    for key in METRICS:
-        values = [t["metrics"][key]["value"] for t in teams if t["metrics"][key]["value"] is not None]
-        for t in teams:
-            metric = t["metrics"][key]
-            metric["rank"] = None if metric["value"] is None else 1 + sum(v > metric["value"] for v in values)
+    teams = []
+    for t in _team_totals(games):
+        scoring_totals = _scoring_totals(t)
+        teams.append({
+            "team_id": t["team_id"],
+            "games": t["games"],
+            "points": {"attack": t["attack_points"], "block": t["block_points"], "serve": t["serve_points"],
+                       "opponent_error": t["opponent_error"], "total": t["total"]},
+            "metrics": {key: _metric(t, key, sets=t["sets"]) for key in METRICS},
+            "scoring": {key: _metric(scoring_totals, key, sets=t["sets"]) for key in SCORING_METRICS},
+            "trend": t["trend"],
+        })
+    _assign_ranks(teams, "metrics", METRICS)
+    _assign_ranks(teams, "scoring", SCORING_METRICS)
     return teams

@@ -1,5 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import type { TeamAdvanced, TeamMetric, TeamScoring } from '#lib/data/types.js';
 import { seasons, seasonTeam, teams } from '#lib/site.js';
 import TeamPage from './+page.svelte';
 import type { PageProps } from './$types';
@@ -62,14 +63,78 @@ describe('球隊頁稀有狀態', () => {
 		expect(list).toContain('陳大華');
 	});
 
-	it('該季沒有單場數據時，三個進階圖都顯示空狀態且不畫圖', () => {
+	it('該季沒有單場數據時，四個進階圖都顯示空狀態且不畫圖', () => {
 		const html = renderPage({ comparison: undefined });
-		for (const title of ['得分來源組成', '球隊指標對照組內各隊', '球隊逐場趨勢']) {
+		for (const title of ['得分來源組成', '每局與場均得分對照組內各隊', '球隊指標對照組內各隊', '球隊逐場趨勢']) {
 			const section = sectionOf(html, title);
 			expect(section).not.toBe('');
 			expect(section).toContain('本季尚無單場數據');
 			expect(section).not.toContain('role="img"');
 			expect(section).not.toContain('以表格檢視');
 		}
+		const scoringSection = sectionOf(html, '每局與場均得分對照組內各隊');
+		expect(scoringSection).not.toContain('<button');
+		expect(scoringSection).not.toContain('<table');
+	});
+});
+
+describe('球隊得分量區塊', () => {
+	const metric = (value: number | null, rank: number | null): TeamMetric => ({
+		numerator: 0,
+		denominator: value === null ? 0 : 10,
+		value,
+		rank
+	});
+
+	const makeScoring = (perSet: number, perGame: number, rank: number): TeamScoring => ({
+		points_per_set: metric(perSet, rank),
+		attack_points_per_set: metric(14, rank),
+		blocks_per_set: metric(2.5, rank),
+		serve_points_per_set: metric(1.5, rank),
+		opponent_error_points_per_set: metric(5.15, rank),
+		points_per_game: metric(perGame, rank),
+		attack_points_per_game: metric(48, rank),
+		blocks_per_game: metric(9, rank),
+		serve_points_per_game: metric(5, rank),
+		opponent_error_points_per_game: metric(19.2, rank)
+	});
+
+	const makeTeam = (team_id: number, perSet: number, perGame: number, rank: number): TeamAdvanced => ({
+		team_id,
+		games: 5,
+		points: { attack: 240, block: 45, serve: 25, opponent_error: 96, total: 406 },
+		metrics: {
+			attack_success_rate: metric(45, rank),
+			serve_point_rate: metric(8, rank),
+			receive_excellent_rate: metric(50, rank),
+			dig_excellent_rate: metric(48, rank),
+			set_excellent_rate: metric(40, rank),
+			blocks_per_set: metric(2.5, rank)
+		},
+		scoring: makeScoring(perSet, perGame, rank),
+		trend: []
+	});
+
+	it('位於得分來源組成下方與球隊指標對照組內各隊上方，預設每局並顯示結論與說明', () => {
+		const self = makeTeam(team.team_id, 23.15, 81.2, 1);
+		const other = makeTeam(team.team_id + 1, 20.5, 75.0, 2);
+		const html = renderPage({
+			comparison: { team: self, teams: [self, other] },
+			teamNames: { [self.team_id]: st.short_name, [other.team_id]: '對手隊' }
+		});
+
+		const sourcesIdx = html.indexOf('aria-label="得分來源組成"');
+		const scoringIdx = html.indexOf('aria-label="每局與場均得分對照組內各隊"');
+		const metricsIdx = html.indexOf('aria-label="球隊指標對照組內各隊"');
+		expect(sourcesIdx).toBeGreaterThan(-1);
+		expect(scoringIdx).toBeGreaterThan(sourcesIdx);
+		expect(metricsIdx).toBeGreaterThan(scoringIdx);
+
+		const section = sectionOf(html, '每局與場均得分對照組內各隊');
+		expect(section).toContain('aria-label="得分量基準"');
+		expect(section).toMatch(/<button[^>]*aria-pressed="true"[^>]*>每局<\/button>/);
+		expect(section).toMatch(/<button[^>]*aria-pressed="false"[^>]*>場均<\/button>/);
+		expect(section).toContain('每局得分 23.15 分，組內第 1 / 2');
+		expect(section).toContain('場均會受一場打幾局影響，跨隊比以每局為準');
 	});
 });
