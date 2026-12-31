@@ -19,6 +19,8 @@
 		"FEED_URL": "https://vstat.tw/push/matches.json",
 		"GITHUB_REPO": "oldyi317/TVL-Analysis",
 		"GITHUB_WORKFLOW": "daily-crawl.yml",
+		"TRACE_TIME": "10:30",
+		"TRACE_WORKFLOW": "score-trace.yml",
 		"DRY_RUN": false
 	}
 }

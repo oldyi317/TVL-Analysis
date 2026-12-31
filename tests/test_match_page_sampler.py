@@ -16,22 +16,11 @@ from src.etl.match_page_sampler import (
     summarize_samples,
 )
 from src.utils.db_config import get_connection
-from tests.conftest import connect_seeded, http_error, match_page_with_sets
+from tests.conftest import FakeClock, connect_seeded, http_error, match_page_with_sets
 
 TAIPEI = timezone(timedelta(hours=8))
 ROOT = Path(__file__).resolve().parents[1]
 UNPLAYED_HTML = (ROOT / "tests" / "fixtures" / "match_game_unplayed_sample.html").read_text(encoding="utf-8")
-
-
-class FakeClock:
-    def __init__(self, start: datetime) -> None:
-        self.current = start
-
-    def now(self) -> datetime:
-        return self.current
-
-    def sleep(self, seconds: float) -> None:
-        self.current += timedelta(seconds=seconds)
 
 
 def make_page(home_sets: list[int], away_sets: list[int], badge: str | None = None, golden: bool = False) -> str:

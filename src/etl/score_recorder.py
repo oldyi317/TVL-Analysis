@@ -17,8 +17,8 @@ from src.etl.match_page_sampler import (
     DEFAULT_MAX_MINUTES,
     TAIPEI,
     MatchSpec,
-    _extract_set_cells,
-    _parse_int,
+    extract_set_cells,
+    parse_int,
     load_matches_for_date,
     parse_match_page,
     taipei_now,
@@ -41,10 +41,10 @@ def read_official(key: str, fetch: Callable[[str], str]) -> dict:
         page = parse_match_page(fetch(f"{TVL_BASE_URL}/{key}"))
     except requests.RequestException as exc:
         return {"error": str(getattr(exc.response, "status_code", None) or type(exc).__name__)}
-    cells = _extract_set_cells(page.cells)
+    cells = extract_set_cells(page.cells)
     if cells is None:
         return {"error": "沒有比分表"}
-    pairs = [(_parse_int(h), _parse_int(a)) for h, a in zip(*cells)]
+    pairs = [(parse_int(h), parse_int(a)) for h, a in zip(*cells)]
     return {"badge": page.badge, "sets": [p for p in pairs if None not in p], "finished": is_finished(pairs, page.is_golden)}
 
 

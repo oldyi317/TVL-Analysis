@@ -51,6 +51,8 @@ npm 一律在 `web/` 執行：shell 呼叫明確指定 workdir 為 `web/`，檔�
   改爬蟲前先實際抓一頁看回應。
 - **週登錄每週會變動**：企業排球每週登錄球員可能不同。改「把單場數據對到球員、寫週登錄或統計列」的程式之前，讀 `src/etl/player_stats_store.py` 的檔頭：那是三個寫入者共用的寫入端，寫入結果由 `tests/test_write_path_lock.py` 整表鎖住。補登錄（`source='backfill'`）的背號與位置可能是 NULL，下游計算要對缺值防禦。
 - **daily-crawl 失敗或排程異常先讀 `docs/ops/daily-crawl.md`**：每日更新跑在 GitHub 雲端 runner，先看 run log 哪一步失敗、官網是否回封鎖頁；備援期可手動改用筆電 runner。
+- **比分變化紀錄沒錄到、要讀紀錄或統計、要手動啟動錄製，先讀 `docs/ops/score-trace.md`**：紀錄在 repo 的 `score-trace` 分支，
+  不在 `main`、不在資料庫；由 `score-trace` workflow 在比賽日錄（ADR 0023）。
 - **要撤掉 service worker、訪客卡在舊版，或要回答更新多久到使用者手上，先讀 `docs/ops/service-worker.md`**：裝進訪客瀏覽器的
   service worker 靠 revert 撤不掉，要部署自我移除版（建置時設 `VITE_SW_REMOVE=1`）。
 - **換季前必跑 `docs/ops/season-switch.md` checklist**：cup_id 已進

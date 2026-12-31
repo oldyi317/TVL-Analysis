@@ -17,7 +17,7 @@
 
 ## 比分服務（`tvl-score`）
 
-程式、判斷規則與設定值在 `score/`，設定值的表見 `score/README.md`。服務不存狀態，有對外網址 `score.vstat.tw`（`workers_dev: false`），只提供 `GET /scores`（見下方「即時比分」）；cron 每分鐘呼叫一次，由程式依台北時間決定要不要呼叫 GitHub 啟動這個 workflow（帶 `mode`；`DRY_RUN` 為真時另帶 `dry_run: true`）。
+程式、判斷規則與設定值在 `score/`，設定值的表見 `score/README.md`。服務不存狀態，有對外網址 `score.vstat.tw`（`workers_dev: false`），只提供 `GET /scores`（見下方「即時比分」）；cron 每分鐘呼叫一次，由程式依台北時間決定要不要呼叫 GitHub 啟動這個 workflow（帶 `mode`；`DRY_RUN` 為真時另帶 `dry_run: true`）。比賽日另在 `TRACE_TIME`（`10:30`）啟動一次 `TRACE_WORKFLOW`（`score-trace.yml`，把比分變化錄到 `score-trace` 分支；不帶 `mode`，`DRY_RUN` 為真時帶 `dry_run: true`）。
 
 ### 部署
 
