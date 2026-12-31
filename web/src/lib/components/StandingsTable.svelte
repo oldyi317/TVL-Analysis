@@ -4,7 +4,7 @@
 
 	const RECORD_KEYS: SetRecordKey[] = ['3-0', '3-1', '3-2', '2-3', '1-3', '0-3'];
 
-	const COLUMNS: ExpandColumn[] = [
+	const columnsFor = (extendedSets: boolean): ExpandColumn[] => [
 		{ label: '名次', class: 'rank' },
 		{ label: '隊伍', class: 'team' },
 		{ label: '勝', class: 'num' },
@@ -15,6 +15,7 @@
 		{ label: '勝局', class: 'num', wide: true },
 		{ label: '敗局', class: 'num', wide: true },
 		{ label: '局數比', class: 'num', wide: true },
+		...(extendedSets ? [{ label: '延長局', class: 'num', wide: true }] : []),
 		{ label: '得分', class: 'num', wide: true },
 		{ label: '失分', class: 'num', wide: true },
 		{ label: '得失分比', class: 'num', wide: true },
@@ -25,15 +26,22 @@
 		return value === null ? '—' : value.toFixed(3);
 	}
 
+	const extendedRecord = (row: StandingsRow) => `${row.extended_sets_won}-${row.extended_sets_lost}`;
+
 	const keyOf = (row: StandingsRow) => `${row.team.group}-${row.team.team_id}`;
 </script>
 
 <script lang="ts">
+	import { EXTENDED_SET_NOTE } from '#lib/site.js';
 	import DataNote from './DataNote.svelte';
 	import ExpandTable from './ExpandTable.svelte';
 	import TeamBadge from './TeamBadge.svelte';
 
-	let { rows, note }: { rows: StandingsRow[]; note?: string } = $props();
+	let {
+		rows,
+		note,
+		extendedSets = false
+	}: { rows: StandingsRow[]; note?: string; extendedSets?: boolean } = $props();
 </script>
 
 {#snippet last5Tags(row: StandingsRow)}
@@ -58,7 +66,7 @@
 <div class="card">
 <div class="scroll">
 	<ExpandTable
-		columns={COLUMNS}
+		columns={columnsFor(extendedSets)}
 		{rows}
 		key={keyOf}
 		toggleLabel={(row) => `${row.team.short_name}詳細數據`}
@@ -81,6 +89,9 @@
 			<td class="num wide small">{row.sets_won}</td>
 			<td class="num wide small">{row.sets_lost}</td>
 			<td class="num wide small">{ratio(row.set_ratio)}</td>
+			{#if extendedSets}
+				<td class="num wide small">{extendedRecord(row)}</td>
+			{/if}
 			<td class="num wide small">{row.points_for}</td>
 			<td class="num wide small">{row.points_against}</td>
 			<td class="num wide small">{ratio(row.point_ratio)}</td>
@@ -104,6 +115,12 @@
 					<dt>局數比</dt>
 					<dd><b>{ratio(row.set_ratio)}</b></dd>
 				</div>
+				{#if extendedSets}
+					<div>
+						<dt>延長局</dt>
+						<dd><b>{extendedRecord(row)}</b></dd>
+					</div>
+				{/if}
 				<div>
 					<dt>勝局／敗局</dt>
 					<dd><b>{row.sets_won}／{row.sets_lost}</b></dd>
@@ -125,11 +142,18 @@
 	</ExpandTable>
 </div>
 </div>
+{#if extendedSets}
+	<div class="foot-note"><DataNote text={EXTENDED_SET_NOTE} /></div>
+{/if}
 </div>
 
 <style>
 	.note {
 		margin-block-end: var(--space-3);
+	}
+
+	.foot-note {
+		margin-block-start: var(--space-3);
 	}
 
 	.card {

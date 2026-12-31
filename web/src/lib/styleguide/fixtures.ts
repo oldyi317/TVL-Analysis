@@ -66,6 +66,8 @@ function standingsRows(list: SeasonTeam[]): StandingsRow[] {
 			points: wins * 3 - i,
 			sets_won,
 			sets_lost,
+			extended_sets_won: Math.max(wins - 1, 0),
+			extended_sets_lost: i,
 			points_for,
 			points_against,
 			set_ratio: i === list.length - 1 ? null : Number((sets_won / sets_lost).toFixed(3)),

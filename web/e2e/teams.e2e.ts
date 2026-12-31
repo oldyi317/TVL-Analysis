@@ -47,7 +47,15 @@ const TREND_CHART = '球隊逐場趨勢';
 
 type Week = { week_label: string; week_start_date: string | null; players: RosterPlayer[] };
 type RosterPlayer = { player_id: number; jersey_number: number | null; position: string | null };
-type Standing = { team_id: number; rank: number; wins: number; losses: number; points: number };
+type Standing = {
+	team_id: number;
+	rank: number;
+	wins: number;
+	losses: number;
+	points: number;
+	extended_sets_won: number;
+	extended_sets_lost: number;
+};
 
 const menIn = (cup: number) => teams.filter((t) => t.group === 'men' && t.cup_ids.includes(cup));
 const latestWeekOf = (cup: number, group: string, teamId: number): Week | undefined => {
@@ -136,6 +144,13 @@ test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
 		await expect(stats.getByText(label, { exact: true })).toBeVisible();
 		await expect(stats.getByText(String(value), { exact: true }).first()).toBeVisible();
 	}
+	const main = page.getByRole('main');
+	await expect(
+		main.getByText(`延長局 ${standing.extended_sets_won} 勝 ${standing.extended_sets_lost} 敗`)
+	).toBeVisible();
+	await expect(
+		main.getByText('延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。')
+	).toBeVisible();
 
 	const latest = latestWeekOf(cupId, 'men', teamId);
 	assert.ok(latest, '該隊在該季沒有週登錄');

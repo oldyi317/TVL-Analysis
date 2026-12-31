@@ -47,6 +47,8 @@ const entry: StandingsEntry = {
 	sets_won: 16,
 	sets_lost: 7,
 	set_ratio: null,
+	extended_sets_won: 7,
+	extended_sets_lost: 1,
 	points_for: 400,
 	points_against: 350,
 	point_ratio: 1.143,

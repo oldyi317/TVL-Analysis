@@ -257,3 +257,27 @@ def test_real_db_2024_25_keeps_legacy_teams_and_is_complete(real_standings):
     assert group(p, 20, "men")["note"] is None
     assert group(p, 20, "women")["note"] is None
     assert group(p, 21, "men")["note"] is None
+
+
+def extended_totals(rows):
+    return (sum(r["extended_sets_won"] for r in rows), sum(r["extended_sets_lost"] for r in rows))
+
+
+def test_extended_sets_exclude_playoffs_and_golden_set(export_matches):
+    p = export_matches([
+        match(1, 1, 2, 3, 0, pts=(26, 24)),
+        match(2, 1, 2, 3, 0, date="2025-11-02", round_name="挑戰賽", pts=(26, 24)),
+        match(3, 2, 1, 1, 0, golden=1, pts=(26, 24)),
+    ])
+    assert (row(p, 1)["extended_sets_won"], row(p, 1)["extended_sets_lost"]) == (3, 0)
+    assert (row(p, 2)["extended_sets_won"], row(p, 2)["extended_sets_lost"]) == (0, 3)
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(p)
+
+
+def test_real_db_extended_sets_balance_per_group(real_standings):
+    p, _ = real_standings
+    for g in p["standings"]:
+        won, lost = extended_totals(g["rows"])
+        assert won == lost, (g["cup_id"], g["group"])
+    assert sum(extended_totals(g["rows"])[0] for g in p["standings"] if g["cup_id"] == 21) == 55

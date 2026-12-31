@@ -12,7 +12,7 @@
 	import PlayerLink from '#lib/components/PlayerLink.svelte';
 	import { foldedMatches, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
-	import { GROUP_LABEL } from '#lib/site.js';
+	import { EXTENDED_SET_NOTE, GROUP_LABEL } from '#lib/site.js';
 	import {
 		metricLabel,
 		metricsConclusion,
@@ -162,6 +162,10 @@
 			</div>
 		{/if}
 	</div>
+	<p class="extended">
+		延長局 <b>{data.standing.extended_sets_won}</b> 勝 <b>{data.standing.extended_sets_lost}</b> 敗
+	</p>
+	<div class="note"><DataNote text={EXTENDED_SET_NOTE} /></div>
 {:else}
 	<EmptyState title="本季尚無戰績" />
 {/if}
@@ -418,6 +422,10 @@
 	}
 
 	.note {
+		margin-block: var(--space-3) 0;
+	}
+
+	.extended {
 		margin-block: var(--space-3) 0;
 	}
 

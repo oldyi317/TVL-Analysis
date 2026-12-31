@@ -26,7 +26,8 @@
               "additionalProperties": false,
               "required": [
                 "rank", "team_id", "wins", "losses", "win_pct", "set_record", "points",
-                "sets_won", "sets_lost", "set_ratio", "points_for", "points_against", "point_ratio", "last5"
+                "sets_won", "sets_lost", "set_ratio", "extended_sets_won", "extended_sets_lost",
+                "points_for", "points_against", "point_ratio", "last5"
               ],
               "properties": {
                 "rank": { "type": "integer", "minimum": 1 },
@@ -51,6 +52,8 @@
                 "sets_won": { "type": "integer", "minimum": 0 },
                 "sets_lost": { "type": "integer", "minimum": 0 },
                 "set_ratio": { "type": ["number", "null"], "description": "勝局／敗局；敗局為 0 則 null" },
+                "extended_sets_won": { "type": "integer", "minimum": 0, "description": "例行賽延長局勝局數" },
+                "extended_sets_lost": { "type": "integer", "minimum": 0, "description": "例行賽延長局敗局數" },
                 "points_for": { "type": "integer", "minimum": 0 },
                 "points_against": { "type": "integer", "minimum": 0 },
                 "point_ratio": { "type": ["number", "null"], "description": "得分／失分；失分為 0 則 null" },
