@@ -70,3 +70,44 @@ def test_none_scores_sum_as_zero_and_none_team_is_skipped():
     row = by_team(compute_standings([1, 2], results))[1]
     assert (row["points_for"], row["points_against"]) == (50, 20)
     assert row["wins"] == 1
+
+
+def extended(row):
+    return (row["extended_sets_won"], row["extended_sets_lost"])
+
+
+def test_extended_set_past_25_counts_for_winner_and_loser():
+    rows = by_team(compute_standings([1, 2], [game(1, 2, 3, 0, (26, 25, 25), (24, 20, 20))]))
+    assert extended(rows[1]) == (1, 0)
+    assert extended(rows[2]) == (0, 1)
+
+
+def test_fifth_set_is_extended_past_15():
+    results = [game(1, 2, 3, 2, (25, 25, 20, 20, 16), (20, 20, 25, 25, 14))]
+    rows = by_team(compute_standings([1, 2], results))
+    assert extended(rows[1]) == (1, 0)
+    assert extended(rows[2]) == (0, 1)
+
+
+def test_undecided_set_past_target_is_not_counted():
+    results = [game(1, 2, 0, 0, (26, 25, 25, 25, 16), (25, 26, 26, 26, 15))]
+    rows = by_team(compute_standings([1, 2], results))
+    assert extended(rows[1]) == (0, 0)
+    assert extended(rows[2]) == (0, 0)
+
+
+def test_set_decided_at_target_is_not_extended():
+    results = [game(1, 2, 3, 2, (25, 23, 25, 23, 15), (23, 25, 23, 25, 13))]
+    rows = by_team(compute_standings([1, 2], results))
+    assert extended(rows[1]) == (0, 0)
+    assert extended(rows[2]) == (0, 0)
+
+
+def test_extended_sets_go_to_whichever_side_won_them():
+    results = [
+        game(1, 2, 3, 1, (26, 29, 25, 27), (24, 31, 20, 25)),
+        game(2, 1, 0, 3, (24, 29, 20), (26, 31, 25)),
+    ]
+    rows = by_team(compute_standings([1, 2], results))
+    assert extended(rows[1]) == (4, 1)
+    assert extended(rows[2]) == (1, 4)

@@ -334,7 +334,7 @@
 <section>
 	<h2>戰績表</h2>
 	<h3 class="sub">{demoSeason.name} {GROUP_LABEL.men}</h3>
-	<StandingsTable rows={menStandings} />
+	<StandingsTable rows={menStandings} extendedSets />
 	<h3 class="sub">2024-25 {GROUP_LABEL.women}</h3>
 	<StandingsTable
 		rows={womenStandings2024}

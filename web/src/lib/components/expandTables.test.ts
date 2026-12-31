@@ -2,7 +2,7 @@ import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { PlayerGame } from '#lib/advanced.js';
 import type { BoxRow } from '#lib/boxScore.js';
-import { currentSeason, teamsIn, type StandingsRow } from '#lib/site.js';
+import { currentSeason, EXTENDED_SET_NOTE, teamsIn, type StandingsRow } from '#lib/site.js';
 import BoxScoreTable from './BoxScoreTable.svelte';
 import PlayerGameLog from './PlayerGameLog.svelte';
 import StandingsTable from './StandingsTable.svelte';
@@ -213,6 +213,8 @@ const standingsRows: StandingsRow[] = [
 		points: 15,
 		sets_won: 16,
 		sets_lost: 6,
+		extended_sets_won: 7,
+		extended_sets_lost: 1,
 		points_for: 510,
 		points_against: 440,
 		set_ratio: 2.667,
@@ -229,6 +231,8 @@ const standingsRows: StandingsRow[] = [
 		points: 12,
 		sets_won: 14,
 		sets_lost: 9,
+		extended_sets_won: 2,
+		extended_sets_lost: 4,
 		points_for: 495,
 		points_against: 470,
 		set_ratio: 1.556,
@@ -315,6 +319,33 @@ describeExpandTable(
 	() => render(StandingsTable, { props: { rows: standingsRows } }).body,
 	standingsRows.length
 );
+
+describe('StandingsTable 延長局', () => {
+	const renderStandings = (extendedSets?: boolean) =>
+		render(StandingsTable, { props: { rows: standingsRows, extendedSets } }).body.replace(/<!--[\s\S]*?-->/g, '');
+
+	it('extendedSets 為 true 時有延長局欄、展開明細與小註', () => {
+		const html = renderStandings(true);
+		const table = parseTable(html);
+
+		expect(html).toMatch(/局數比<\/th>\s*<th[^>]*class="[^"]*wide[^"]*"[^>]*>延長局<\/th>/);
+		for (const row of table.mainRows) expect(row.cells).toHaveLength(table.headers.length);
+		expect(html).toMatch(/<td[^>]*wide[^>]*>7-1<\/td>/);
+		expect(html).toMatch(/<dt[^>]*>延長局<\/dt>\s*<dd[^>]*><b[^>]*>2-4<\/b>/);
+		expect(html).toContain(EXTENDED_SET_NOTE);
+	});
+
+	it('不傳 extendedSets 時沒有延長局欄、值與小註', () => {
+		const html = renderStandings();
+		expect(parseTable(html).mainRows).toHaveLength(standingsRows.length);
+		expect(html).toContain('局數比</th>');
+		expect(html).toContain('2.667');
+
+		expect(html).not.toContain('延長局');
+		expect(html).not.toContain('7-1');
+		expect(html).not.toContain('2-4');
+	});
+});
 
 describe('同一次 render 出現兩張 BoxScoreTable', () => {
 	it('BoxScoreTable：兩張表使用相同球員列時展開列 id 不撞，且各自按鈕對回自己的展開列', () => {

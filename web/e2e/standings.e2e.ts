@@ -1,6 +1,7 @@
 import { BASE, currentSeason as current, expect, test } from './helpers.js';
 
 const URL = `${BASE}/${current}/men/standings/`;
+const EXTENDED_NOTE = '延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。';
 
 test.describe('手機', () => {
 	test('精簡五欄、可展開、無橫向捲動', async ({ page }) => {
@@ -25,6 +26,21 @@ test.describe('手機', () => {
 		);
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
+
+	test('延長局欄不出現，小註看得到，展開明細有延長局', async ({ page }) => {
+		await page.goto(URL);
+		await expect(page.getByRole('columnheader', { name: '勝', exact: true })).toBeVisible();
+		await expect(page.getByRole('columnheader', { name: '敗', exact: true })).toBeVisible();
+		const header = page.locator('thead th', { hasText: '延長局' });
+		await expect(header).toHaveCount(1);
+		await expect(header).toBeHidden();
+		await expect(page.getByRole('main').getByText(EXTENDED_NOTE)).toBeVisible();
+
+		const button = page.getByRole('button', { name: /詳細數據/ }).first();
+		const detailId = await button.getAttribute('aria-controls');
+		await button.click();
+		await expect(page.locator(`#${detailId}`).getByText('延長局', { exact: true })).toBeVisible();
+	});
 });
 
 test.describe('桌機', () => {
@@ -36,6 +52,23 @@ test.describe('桌機', () => {
 			await expect(page.getByRole('columnheader', { name, exact: true })).toBeVisible();
 		}
 		await expect(page.getByRole('button', { name: /詳細數據/ }).first()).toBeHidden();
+	});
+
+	test('有延長局欄與小註', async ({ page }) => {
+		await page.goto(URL);
+		await expect(page.getByRole('columnheader', { name: '延長局', exact: true })).toBeVisible();
+		await expect(page.getByRole('main').getByText(EXTENDED_NOTE)).toBeVisible();
+	});
+});
+
+test.describe('首頁前四名小表', () => {
+	test.use({ viewport: { width: 900, height: 800 } });
+
+	test('寬欄位出現時也沒有延長局欄與小註', async ({ page }) => {
+		await page.goto(`${BASE}/${current}/men/`);
+		await expect(page.getByRole('columnheader', { name: '局數比', exact: true })).toBeVisible();
+		await expect(page.locator('thead th', { hasText: '延長局' })).toHaveCount(0);
+		await expect(page.getByText(EXTENDED_NOTE)).toHaveCount(0);
 	});
 });
 

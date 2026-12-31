@@ -52,6 +52,9 @@ export function findSeason(name: string): Season | undefined {
 
 export type SeasonTeam = Team & { cup_id: number; logo: string | null };
 
+export const EXTENDED_SET_NOTE =
+	'延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。';
+
 export type SetRecordKey = '3-0' | '3-1' | '3-2' | '2-3' | '1-3' | '0-3';
 export type StandingsRow = {
 	rank: number;
@@ -65,6 +68,8 @@ export type StandingsRow = {
 	points_for: number;
 	points_against: number;
 	set_ratio: number | null;
+	extended_sets_won: number;
+	extended_sets_lost: number;
 	point_ratio: number | null;
 	set_record: Record<SetRecordKey, number>;
 	last5: ('W' | 'L')[];

@@ -15,7 +15,7 @@
 {#if data.rows.length === 0}
 	<EmptyState title="尚無戰績" hint="這一季開打後就會出現" />
 {:else}
-	<StandingsTable rows={data.rows} note={data.note ?? undefined} />
+	<StandingsTable rows={data.rows} note={data.note ?? undefined} extendedSets />
 	<p class="basis">只計例行賽；黃金決勝局不計入</p>
 {/if}
 
