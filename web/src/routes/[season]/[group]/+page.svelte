@@ -9,6 +9,11 @@
 	import { createCurrentScores } from '#lib/currentScores.svelte.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
 	import { stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
+	import { createVenueModel } from '#lib/venue-map-prototype/model.svelte.js';
+	import PrototypeBar from '#lib/venue-map-prototype/PrototypeBar.svelte';
+	import VariantA from '#lib/venue-map-prototype/VariantA.svelte';
+	import VariantB from '#lib/venue-map-prototype/VariantB.svelte';
+	import VariantC from '#lib/venue-map-prototype/VariantC.svelte';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
@@ -18,6 +23,12 @@
 	const currentScores = createCurrentScores(() => ({ group: data.group, matches: data.unplayed }));
 	const homeMatch = $derived(resolveHomeMatch(data.unplayed, currentScores.of));
 	const matchHref = (game: number) => detailLink(params, 'matches', game);
+
+	// 拋棄式原型（issue #470）：只有 VITE_VENUE_PROTO=1 的建置看得到
+	const proto =
+		import.meta.env.VITE_VENUE_PROTO === '1'
+			? createVenueModel(() => ({ cupId: data.season.cup_id, group: data.group }))
+			: null;
 </script>
 
 <SiteHead title="{data.season.name} {GROUP_LABEL[data.group]}｜VStat 企排" />
@@ -61,6 +72,13 @@
 				<StandingsTable rows={data.rows.slice(0, 4)} note={data.note ?? undefined} />
 			</div>
 		{/if}
+		{#if import.meta.env.VITE_VENUE_PROTO === '1' && proto?.ready && proto.variant === 'A'}
+			<div class="proto-a">
+				{#key `${data.season.name}/${data.group}`}
+					<VariantA model={proto} season={data.season.name} />
+				{/key}
+			</div>
+		{/if}
 	</section>
 
 	{#if homeMatch}
@@ -80,9 +98,34 @@
 			{#if homeMatch.showWinProb}
 				<div class="note"><DataNote text={WIN_PROB_NOTE} /></div>
 			{/if}
+			{#if import.meta.env.VITE_VENUE_PROTO === '1' && proto?.ready && proto.variant === 'C'}
+				<div class="note">
+					{#key `${data.season.name}/${data.group}`}
+						<VariantC model={proto} season={data.season.name} />
+					{/key}
+				</div>
+			{/if}
 		</section>
 	{/if}
+
+	{#if import.meta.env.VITE_VENUE_PROTO === '1' && proto?.ready}
+		{#if proto.variant === 'B' || (proto.variant === 'C' && !homeMatch)}
+			<div class="proto-wide">
+				{#key `${data.season.name}/${data.group}`}
+					{#if proto.variant === 'B'}
+						<VariantB model={proto} season={data.season.name} />
+					{:else}
+						<VariantC model={proto} season={data.season.name} />
+					{/if}
+				{/key}
+			</div>
+		{/if}
+	{/if}
 </div>
+
+{#if import.meta.env.VITE_VENUE_PROTO === '1' && proto?.ready}
+	<PrototypeBar model={proto} />
+{/if}
 
 <style>
 	h1 {
@@ -114,6 +157,23 @@
 		order: 1;
 	}
 
+	/* 原型 A：手機排在戰績標題之上（最新比分與戰績之間），桌機排在戰績下面 */
+	.standings:has(> .proto-a) {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.proto-a {
+		order: -1;
+		margin-block-end: var(--space-6);
+	}
+
+	.proto-wide {
+		grid-column: 1 / -1;
+		order: 2;
+		min-width: 0;
+	}
+
 	@media (min-width: 64rem) {
 		.home {
 			grid-template-columns: minmax(0, 1fr) 22rem;
@@ -141,6 +201,11 @@
 
 		.next {
 			grid-area: next;
+		}
+
+		.proto-a {
+			order: 0;
+			margin-block: var(--space-6) 0;
 		}
 	}
 </style>
