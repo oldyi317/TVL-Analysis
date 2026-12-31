@@ -23,7 +23,7 @@
               "title": "TeamAdvanced",
               "type": "object",
               "additionalProperties": false,
-              "required": ["team_id", "games", "points", "metrics", "trend"],
+              "required": ["team_id", "games", "points", "metrics", "scoring", "trend"],
               "properties": {
                 "team_id": { "type": "integer" },
                 "games": { "type": "integer", "minimum": 1, "description": "已有單場數據且對得回賽事的場數" },
@@ -43,6 +43,29 @@
                     "dig_excellent_rate": { "$ref": "#/$defs/metric" },
                     "set_excellent_rate": { "$ref": "#/$defs/metric" },
                     "blocks_per_set": { "$ref": "#/$defs/metric", "description": "分母為該隊在比分中實際打的局數" }
+                  }
+                },
+                "scoring": {
+                  "title": "TeamScoring",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "points_per_set", "attack_points_per_set", "blocks_per_set",
+                    "serve_points_per_set", "opponent_error_points_per_set",
+                    "points_per_game", "attack_points_per_game", "blocks_per_game",
+                    "serve_points_per_game", "opponent_error_points_per_game"
+                  ],
+                  "properties": {
+                    "points_per_set": { "$ref": "#/$defs/metric" },
+                    "attack_points_per_set": { "$ref": "#/$defs/metric" },
+                    "blocks_per_set": { "$ref": "#/$defs/metric" },
+                    "serve_points_per_set": { "$ref": "#/$defs/metric" },
+                    "opponent_error_points_per_set": { "$ref": "#/$defs/metric" },
+                    "points_per_game": { "$ref": "#/$defs/metric" },
+                    "attack_points_per_game": { "$ref": "#/$defs/metric" },
+                    "blocks_per_game": { "$ref": "#/$defs/metric" },
+                    "serve_points_per_game": { "$ref": "#/$defs/metric" },
+                    "opponent_error_points_per_game": { "$ref": "#/$defs/metric" }
                   }
                 },
                 "trend": {
@@ -117,9 +140,9 @@
       "additionalProperties": false,
       "required": ["numerator", "denominator", "value", "rank"],
       "properties": {
-        "numerator": { "type": "integer", "minimum": 0 },
+        "numerator": { "type": "integer", "description": "分子總和；對手失誤得分為推算值，可能為負" },
         "denominator": { "type": "integer", "minimum": 0 },
-        "value": { "type": ["number", "null"], "description": "率類為百分比、每局攔網為每局次數，四捨五入到小數 2 位；分母為 0 時為 null" },
+        "value": { "type": ["number", "null"], "description": "率類為百分比、每局／場均得分與攔網為平均次數或分數，四捨五入到小數 2 位；分母為 0 時為 null" },
         "rank": { "type": ["integer", "null"], "minimum": 1, "description": "組別內名次，同值並列同名次、下一名跳號；value 為 null 時為 null" }
       }
     }

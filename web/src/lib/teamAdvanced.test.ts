@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chartOption } from '#lib/chart/spec.js';
 import { teamPalette } from '#lib/color.js';
-import type { TeamAdvanced, TeamAdvancedData, TeamGameMetrics, TeamMetric, TeamMetrics, TeamTrendGame } from '#lib/data/types.js';
+import type {
+	TeamAdvanced,
+	TeamAdvancedData,
+	TeamGameMetrics,
+	TeamMetric,
+	TeamMetrics,
+	TeamScoring,
+	TeamTrendGame
+} from '#lib/data/types.js';
 import {
 	metricsConclusion,
 	metricsDotOption,
@@ -14,6 +22,12 @@ import {
 	pregameConclusion,
 	pregameTable,
 	SCORE_SOURCES,
+	SCORING_ROWS,
+	scoringConclusion,
+	scoringDotOption,
+	scoringKeys,
+	scoringLabel,
+	scoringTable,
 	sourcesBarOption,
 	sourcesConclusion,
 	sourcesHeight,
@@ -44,7 +58,25 @@ const metric = (value: number | null, rank: number | null): TeamMetric => ({
 	rank
 });
 
-const team = (team_id: number, ranks: Partial<Record<keyof TeamMetrics, number | null>>, games = 3): TeamAdvanced => {
+const emptyScoring = (): TeamScoring => ({
+	points_per_set: metric(null, null),
+	attack_points_per_set: metric(null, null),
+	blocks_per_set: metric(null, null),
+	serve_points_per_set: metric(null, null),
+	opponent_error_points_per_set: metric(null, null),
+	points_per_game: metric(null, null),
+	attack_points_per_game: metric(null, null),
+	blocks_per_game: metric(null, null),
+	serve_points_per_game: metric(null, null),
+	opponent_error_points_per_game: metric(null, null)
+});
+
+const team = (
+	team_id: number,
+	ranks: Partial<Record<keyof TeamMetrics, number | null>>,
+	games = 3,
+	scoring: Partial<TeamScoring> = {}
+): TeamAdvanced => {
 	const m = (key: keyof TeamMetrics) => {
 		const rank = ranks[key] === undefined ? 1 : ranks[key];
 		return metric(rank === null ? null : 60 - rank * 10, rank);
@@ -61,6 +93,7 @@ const team = (team_id: number, ranks: Partial<Record<keyof TeamMetrics, number |
 			set_excellent_rate: m('set_excellent_rate'),
 			blocks_per_set: m('blocks_per_set')
 		},
+		scoring: { ...emptyScoring(), ...scoring },
 		trend: []
 	};
 };
@@ -700,5 +733,189 @@ describe('賽後對戰比較', () => {
 		]);
 		const trendRow = trendTable(homeTeam, () => '對手')[0];
 		expect(rows.map((r) => r.home)).toEqual(trendRow.cells.map((c) => c.value));
+	});
+});
+
+describe('球隊得分量', () => {
+	const scoringSet = (
+		pts: [number | null, number | null],
+		atk: [number | null, number | null] = [14, 1],
+		blk: [number | null, number | null] = [2.5, 1],
+		srv: [number | null, number | null] = [1.5, 1],
+		opp: [number | null, number | null] = [5.15, 1],
+		ptsGame: [number | null, number | null] = [81.2, 2],
+		atkGame: [number | null, number | null] = [48, 1],
+		blkGame: [number | null, number | null] = [9, 1],
+		srvGame: [number | null, number | null] = [5, 1],
+		oppGame: [number | null, number | null] = [19.2, 1]
+	): TeamScoring => ({
+		points_per_set: metric(...pts),
+		attack_points_per_set: metric(...atk),
+		blocks_per_set: metric(...blk),
+		serve_points_per_set: metric(...srv),
+		opponent_error_points_per_set: metric(...opp),
+		points_per_game: metric(...ptsGame),
+		attack_points_per_game: metric(...atkGame),
+		blocks_per_game: metric(...blkGame),
+		serve_points_per_game: metric(...srvGame),
+		opponent_error_points_per_game: metric(...oppGame)
+	});
+
+	it('五列順序與每局／場均十項正式名稱固定', () => {
+		expect(SCORING_ROWS.map((r) => r.rowLabel)).toEqual([
+			'得分', '攻擊得分', '攔網', '發球得分', '對手失誤得分'
+		]);
+		expect(scoringKeys('per_set')).toEqual([
+			'points_per_set',
+			'attack_points_per_set',
+			'blocks_per_set',
+			'serve_points_per_set',
+			'opponent_error_points_per_set'
+		]);
+		expect(scoringKeys('per_game')).toEqual([
+			'points_per_game',
+			'attack_points_per_game',
+			'blocks_per_game',
+			'serve_points_per_game',
+			'opponent_error_points_per_game'
+		]);
+		expect(scoringKeys('per_set').map(scoringLabel)).toEqual([
+			'每局得分', '每局攻擊得分', '每局攔網', '每局發球得分', '每局對手失誤得分'
+		]);
+		expect(scoringKeys('per_game').map(scoringLabel)).toEqual([
+			'場均得分', '場均攻擊得分', '場均攔網', '場均發球得分', '場均對手失誤得分'
+		]);
+	});
+
+	it('scoringConclusion：依模式顯示每局或場均得分與名次，含並列', () => {
+		const self = team(4, {}, 5, scoringSet([23.15, 1], [14, 1], [2.5, 1], [1.5, 1], [5.15, 1], [81.2, 2]));
+		const tied = team(1, {}, 5, scoringSet([21.5, 2], [13, 2], [2.0, 2], [1.5, 1], [5.0, 2], [81.2, 2]));
+		const leaderGame = team(2, {}, 5, scoringSet([21.0, 3], [12, 3], [2.0, 2], [1.0, 3], [6.0, 3], [84.0, 1]));
+		const others3 = [3, 5, 6].map((id, idx) =>
+			team(id, {}, 5, scoringSet([19 - idx, 4 + idx], [11, 4], [1.5, 4], [1, 4], [4, 4], [75 - idx, 4 + idx]))
+		);
+		const c = teamComparison(data([self, tied, leaderGame, ...others3]), 21, 'men', 4)!;
+
+		expect(scoringConclusion(c, 'per_set')).toBe('每局得分 23.15 分，組內第 1 / 6');
+		expect(scoringConclusion(c, 'per_game')).toBe('場均得分 81.2 分，組內並列第 2 / 6');
+	});
+
+	it('scoringConclusion：已賽未滿 3 場或分母為 0 缺值時回傳 null', () => {
+		const fewGames = team(4, {}, 2, scoringSet([23.15, 1]));
+		expect(scoringConclusion(teamComparison(data([fewGames]), 21, 'men', 4)!, 'per_set')).toBeNull();
+
+		const missing = team(4, {}, 5, scoringSet([null, null], [14, 1], [2.5, 1], [1.5, 1], [5.15, 1], [null, null]));
+		const c = teamComparison(data([missing]), 21, 'men', 4)!;
+		expect(scoringConclusion(c, 'per_set')).toBeNull();
+		expect(scoringConclusion(c, 'per_game')).toBeNull();
+	});
+
+	type ScoringDotPoint = {
+		value: [number, number];
+		name: string;
+		detail: string;
+		isTeam: boolean;
+		symbolSize: number;
+		itemStyle: { opacity: number };
+	};
+	type ScoringDotOption = {
+		xAxis: { min: number; max: number; interval: number };
+		yAxis: { type: string; data: string[]; inverse: boolean };
+		series: { type: string; name: string; data: ScoringDotPoint[] }[];
+		tooltip: { formatter: (p: { data: ScoringDotPoint }) => string };
+	};
+
+	it('scoringDotOption：五列順序、低到高換算、缺值不畫、同值置中、本隊上層淡化與切換', () => {
+		const names: Record<number, string> = { 4: '臺北鳳凰', 1: '屏東台電', 2: '雲林美津濃', 5: '龍邁建設' };
+		const self = team(4, {}, 4, scoringSet([22, 2], [12, 1], [2, 1], [1, 1], [7, 1], [80, 2], [44, 1]));
+		const t1 = team(1, {}, 4, scoringSet([24, 1], [12, 1], [2, 1], [1, 1], [9, 1], [88, 1], [44, 1]));
+		const t2 = team(2, {}, 4, scoringSet([20, 3], [12, 1], [2, 1], [1, 1], [5, 1], [72, 3], [44, 1]));
+		const t5 = team(5, {}, 4, scoringSet([null, null], [null, null], [null, null], [null, null], [null, null], [null, null]));
+
+		const c = teamComparison(data([t1, self, t2, t5]), 21, 'men', 4)!;
+		const perSet = scoringDotOption(c, 'per_set', (id) => names[id]).option as ScoringDotOption;
+		expect(perSet.xAxis).toMatchObject({ min: 0, max: 100, interval: 100 });
+		expect(perSet.yAxis).toEqual({
+			type: 'category',
+			data: ['得分', '攻擊得分', '攔網', '發球得分', '對手失誤得分'],
+			inverse: true
+		});
+		expect(perSet.series[0].name).toBe('每局得分');
+
+		const row0 = perSet.series[0].data.filter((p) => p.value[1] === 0);
+		expect(Object.fromEntries(row0.map((p) => [p.name, p.value[0]]))).toEqual({
+			臺北鳳凰: 50,
+			屏東台電: 100,
+			雲林美津濃: 0
+		});
+		expect(row0.map((p) => [p.name, p.symbolSize, p.itemStyle.opacity])).toEqual([
+			['屏東台電', 10, 0.35],
+			['雲林美津濃', 10, 0.35],
+			['臺北鳳凰', 16, 1]
+		]);
+
+		// 同值置中 50
+		const row1 = perSet.series[0].data.filter((p) => p.value[1] === 1);
+		expect(row1.map((p) => p.value[0])).toEqual([50, 50, 50]);
+
+		const phoenixPoint = row0.find((p) => p.name === '臺北鳳凰')!;
+		expect(perSet.tooltip.formatter({ data: phoenixPoint })).toBe('臺北鳳凰<br/>每局得分：22（第 2 / 3）');
+
+		const perGame = scoringDotOption(c, 'per_game', (id) => names[id]).option as ScoringDotOption;
+		expect(perGame.series[0].name).toBe('場均得分');
+		const gamePhoenix = perGame.series[0].data.find((p) => p.value[1] === 0 && p.name === '臺北鳳凰')!;
+		expect(perGame.tooltip.formatter({ data: gamePhoenix })).toBe('臺北鳳凰<br/>場均得分：80（第 2 / 3）');
+	});
+
+	it('scoringDotOption：tooltip 提示行保留隊名原文', () => {
+		const self = team(4, {}, 3, scoringSet([23, 1]));
+		const c = teamComparison(data([self]), 21, 'men', 4)!;
+		const o = scoringDotOption(c, 'per_set', () => '<img src=x onerror=alert(1)>').option as ScoringDotOption;
+		const tip = lastSpec().tooltip;
+		if (tip.trigger !== 'item') throw new Error('得分量點圖應使用 item');
+		const point = o.series[0].data[0];
+		expect(tip.lines({ name: point.name, value: point.value, data: point })).toEqual([
+			'<img src=x onerror=alert(1)>',
+			'每局得分：23（第 1 / 1）'
+		]);
+	});
+
+	it('scoringTable：本隊在最前，依模式切換五格數值與名次，缺值顯示 —', () => {
+		const names: Record<number, string> = { 4: '臺北鳳凰', 1: '屏東台電', 2: '雲林美津濃' };
+		const self = team(4, {}, 3, scoringSet([23.15, 1], [14, 1], [2.5, 1], [1.5, 1], [null, null], [81.2, 2]));
+		const t1 = team(1, {}, 3, scoringSet([22.0, 2], [13, 2], [2.0, 2], [1.5, 1], [5.5, 1], [84.0, 1]));
+		const t2 = team(2, {}, 3, scoringSet([20.0, 3], [12, 3], [1.5, 3], [1.0, 3], [5.5, 1], [78.0, 3]));
+		const c = teamComparison(data([t1, self, t2]), 21, 'men', 4)!;
+
+		const setRows = scoringTable(c, 'per_set', (id) => names[id]);
+		expect(setRows.map((r) => [r.name, r.isTeam])).toEqual([
+			['臺北鳳凰', true],
+			['屏東台電', false],
+			['雲林美津濃', false]
+		]);
+		expect(setRows[0].cells).toEqual([
+			{ key: 'points_per_set', value: '23.15', rank: '第 1 / 3' },
+			{ key: 'attack_points_per_set', value: '14', rank: '第 1 / 3' },
+			{ key: 'blocks_per_set', value: '2.5', rank: '第 1 / 3' },
+			{ key: 'serve_points_per_set', value: '1.5', rank: '並列第 1 / 3' },
+			{ key: 'opponent_error_points_per_set', value: '—', rank: '—' }
+		]);
+		expect(setRows[1].cells[4]).toEqual({
+			key: 'opponent_error_points_per_set',
+			value: '5.5',
+			rank: '並列第 1 / 2'
+		});
+
+		const gameRows = scoringTable(c, 'per_game', (id) => names[id]);
+		expect(gameRows[0].cells[0]).toEqual({
+			key: 'points_per_game',
+			value: '81.2',
+			rank: '第 2 / 3'
+		});
+		expect(gameRows[1].cells[0]).toEqual({
+			key: 'points_per_game',
+			value: '84',
+			rank: '第 1 / 3'
+		});
 	});
 });

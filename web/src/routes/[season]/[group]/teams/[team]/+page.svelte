@@ -20,6 +20,11 @@
 		metricsTable,
 		OPPONENT_ERROR_NOTE,
 		SCORE_SOURCES,
+		scoringConclusion,
+		scoringDotOption,
+		scoringKeys,
+		scoringLabel,
+		scoringTable,
 		sourcesBarOption,
 		sourcesConclusion,
 		sourcesHeight,
@@ -28,6 +33,7 @@
 		teamTrendOption,
 		trendConclusion,
 		trendTable,
+		type ScoringMode,
 		type TeamMetricKey
 	} from '#lib/teamAdvanced.js';
 	import type { PageProps } from './$types';
@@ -45,6 +51,8 @@
 	const teamName = (id: number) => data.teamNames[id] ?? `球隊 ${id}`;
 	const metricsOption = $derived(comparison ? metricsDotOption(comparison, teamName) : null);
 	const sourcesOption = $derived(comparison ? sourcesBarOption(comparison, teamName) : null);
+	let scoringMode = $state<ScoringMode>('per_set');
+	const scoringOption = $derived(comparison ? scoringDotOption(comparison, scoringMode, teamName) : null);
 	let trendMetric = $state<TeamMetricKey>('attack_success_rate');
 	const trendOption = $derived(comparison ? teamTrendOption(comparison.team, trendMetric, teamName) : null);
 
@@ -224,6 +232,48 @@
 	{/snippet}
 </ChartFrame>
 <ChartFrame
+	title="每局與場均得分對照組內各隊"
+	games={comparison?.team.games ?? 0}
+	conclusion={comparison ? scoringConclusion(comparison, scoringMode) : null}
+	option={scoringOption}
+	emptyTitle="本季尚無單場數據"
+	note="每列由左到右是組內最低到最高；大而實心的點是本隊，小而半透明的點是組內其他隊。場均會受一場打幾局影響，跨隊比以每局為準。{OPPONENT_ERROR_NOTE}。"
+	height="17rem"
+>
+	{#snippet controls()}
+		{#if comparison}
+			<div class="segments" role="group" aria-label="得分量基準">
+				<button type="button" aria-pressed={scoringMode === 'per_set' ? 'true' : 'false'} onclick={() => (scoringMode = 'per_set')}>每局</button>
+				<button type="button" aria-pressed={scoringMode === 'per_game' ? 'true' : 'false'} onclick={() => (scoringMode = 'per_game')}>場均</button>
+			</div>
+		{/if}
+	{/snippet}
+	{#snippet table()}
+		{#if comparison}
+			<table aria-label="每局與場均得分對照組內各隊">
+				<thead>
+					<tr>
+						<th scope="col">球隊</th>
+						{#each scoringKeys(scoringMode) as key (key)}
+							<th scope="col" class="num">{scoringLabel(key)}</th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					{#each scoringTable(comparison, scoringMode, teamName) as row (row.team_id)}
+						<tr>
+							<th scope="row">{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}</th>
+							{#each row.cells as cell (cell.key)}
+								<td class="num">{cell.value}<span class="rank">{cell.rank}</span></td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+	{/snippet}
+</ChartFrame>
+<ChartFrame
 	title="球隊指標對照組內各隊"
 	games={comparison?.team.games ?? 0}
 	conclusion={comparison ? metricsConclusion(comparison) : null}
@@ -326,6 +376,40 @@
 {/if}
 
 <style>
+	.segments {
+		display: flex;
+		gap: var(--space-1);
+		padding: var(--space-1);
+		margin-block-end: var(--space-3);
+		background: var(--surface-2);
+		border-radius: var(--radius-full);
+	}
+	.segments button {
+		flex: 1;
+		min-block-size: var(--tap);
+		border: 0;
+		border-radius: var(--radius-full);
+		background: transparent;
+		color: var(--text-muted);
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.segments button:hover {
+		color: var(--text);
+	}
+	.segments button[aria-pressed='true'] {
+		background: var(--surface);
+		color: var(--accent);
+		box-shadow: var(--shadow-card);
+		outline: 1px solid var(--card-edge);
+		outline-offset: -1px;
+	}
+	.segments button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+
 	.metrics {
 		display: flex;
 		flex-wrap: wrap;

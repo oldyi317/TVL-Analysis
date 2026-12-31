@@ -41,6 +41,7 @@ const teamAdvanced: GroupTeamAdvanced[] = readJson('team_advanced').team_advance
 const seasonName = (cup: number): string =>
 	seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
 const METRICS_CHART = '球隊指標對照組內各隊';
+const SCORING_CHART = '每局與場均得分對照組內各隊';
 const SOURCES_CHART = '得分來源組成';
 const TREND_CHART = '球隊逐場趨勢';
 
@@ -232,6 +233,118 @@ for (const [label, cup, group] of [
 	['女子組最近有單場數據的賽季', findSeason('teamadvanced', 'women')?.cupId, 'women'],
 	[`男子組 ${OLD_SEASON}`, OLD_CUP, 'men']
 ] as const) {
+	test(`球隊頁進階數據（${label}）：每局與場均得分對照與以表格檢視`, async ({ page }) => {
+		const scope = teamAdvanced.find((s) => s.cup_id === cup && s.group === group);
+		assert.ok(cup, '該組沒有用於比對的賽季');
+		assert.ok(scope?.teams.length, '該季該組沒有單場數據');
+		const team = scope.teams[0];
+		await page.goto(`${BASE}/${seasonName(scope.cup_id)}/${group}/teams/${team.team_id}/`);
+
+		const sourcesFrame = page.getByRole('region', { name: SOURCES_CHART });
+		const frame = page.getByRole('region', { name: SCORING_CHART });
+		const metricsFrame = page.getByRole('region', { name: METRICS_CHART });
+		await expect(frame).toBeVisible();
+		const [sourcesBox, scoringBox, metricsBox] = await Promise.all([
+			sourcesFrame.boundingBox(),
+			frame.boundingBox(),
+			metricsFrame.boundingBox()
+		]);
+		assert.ok(sourcesBox && scoringBox && metricsBox, '進階數據區塊缺少 boundingBox');
+		expect(scoringBox.y).toBeGreaterThan(sourcesBox.y);
+		expect(metricsBox.y).toBeGreaterThan(scoringBox.y);
+
+		const chart = frame.locator('[role="img"]');
+		await expect(chart).toBeVisible();
+		await expect(frame.getByText(`已賽 ${team.games} 場`)).toBeVisible();
+		await expect(frame.getByText('場均會受一場打幾局影響，跨隊比以每局為準')).toBeVisible();
+
+		const perSetBtn = frame.getByRole('button', { name: '每局', exact: true });
+		const perGameBtn = frame.getByRole('button', { name: '場均', exact: true });
+		await expect(perSetBtn).toHaveAttribute('aria-pressed', 'true');
+		await expect(perGameBtn).toHaveAttribute('aria-pressed', 'false');
+
+		const toggle = frame.getByRole('button', { name: '以表格檢視' });
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await toggle.click();
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+		const table = frame.getByRole('table', { name: SCORING_CHART });
+		const perSetHeaders = ['每局得分', '每局攻擊得分', '每局攔網', '每局發球得分', '每局對手失誤得分'];
+		for (const header of perSetHeaders) {
+			await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+		}
+		await expect(table.getByRole('row')).toHaveCount(scope.teams.length + 1);
+		await expect(table.getByRole('rowheader').first()).toContainText('（本隊）');
+		const perSetFirstRowValues = await table.locator('tbody tr').first().locator('td').allInnerTexts();
+
+		const canvas = chart.locator('canvas').first();
+		await expect(canvas).toBeVisible();
+		const snapshot = () => canvas.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+		// 等入場動畫結束再切換，才能穩定比對重畫前後的 canvas
+		let before = await snapshot();
+		await expect(async () => {
+			await page.waitForTimeout(300);
+			const prev = before;
+			before = await snapshot();
+			expect(before).toBe(prev);
+		}).toPass({ timeout: 10000 });
+
+		const urlBefore = page.url();
+		await perGameBtn.focus();
+		await page.keyboard.press('Enter');
+
+		await expect(perGameBtn).toHaveAttribute('aria-pressed', 'true');
+		await expect(perSetBtn).toHaveAttribute('aria-pressed', 'false');
+		expect(page.url()).toBe(urlBefore);
+
+		const perGameHeaders = ['場均得分', '場均攻擊得分', '場均攔網', '場均發球得分', '場均對手失誤得分'];
+		for (const header of perGameHeaders) {
+			await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+		}
+		for (const header of perSetHeaders) {
+			await expect(table.getByRole('columnheader', { name: header, exact: true })).toHaveCount(0);
+		}
+		const perGameFirstRowValues = await table.locator('tbody tr').first().locator('td').allInnerTexts();
+		expect(perGameFirstRowValues).not.toEqual(perSetFirstRowValues);
+
+		await expect(async () => {
+			expect(await snapshot()).not.toBe(before);
+		}).toPass({ timeout: 5000 });
+
+		await perSetBtn.click();
+		await expect(perSetBtn).toHaveAttribute('aria-pressed', 'true');
+		await expect(perGameBtn).toHaveAttribute('aria-pressed', 'false');
+		for (const header of perSetHeaders) {
+			await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
+		}
+		expect(await table.locator('tbody tr').first().locator('td').allInnerTexts()).toEqual(perSetFirstRowValues);
+		expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	});
+
+	test(`球隊頁進階數據（${label}）：每局與場均得分結論隨切換更新`, async ({ page }) => {
+		const scope = teamAdvanced.find((s) => s.cup_id === cup && s.group === group);
+		assert.ok(cup, '該組沒有用於比對的賽季');
+		assert.ok(scope?.teams.length, '該季該組沒有單場數據');
+		const team = scope.teams.reduce((a, b) => (b.games > a.games ? b : a));
+		skipIf(team.games < 3, '季節', '球隊還沒有滿三場出賽紀錄');
+		await page.goto(`${BASE}/${seasonName(scope.cup_id)}/${group}/teams/${team.team_id}/`);
+
+		const frame = page.getByRole('region', { name: SCORING_CHART });
+		const chart = frame.locator('[role="img"]');
+		const perSetBtn = frame.getByRole('button', { name: '每局', exact: true });
+		const perGameBtn = frame.getByRole('button', { name: '場均', exact: true });
+		await expect(frame.locator('p.conclusion')).toHaveText(/^每局得分/);
+		await expect(chart).toHaveAttribute('aria-label', new RegExp(`${SCORING_CHART}：每局得分`));
+
+		await perGameBtn.focus();
+		await page.keyboard.press('Enter');
+		await expect(frame.locator('p.conclusion')).toHaveText(/^場均得分/);
+		await expect(chart).toHaveAttribute('aria-label', new RegExp(`${SCORING_CHART}：場均得分`));
+
+		await perSetBtn.click();
+		await expect(frame.locator('p.conclusion')).toHaveText(/^每局得分/);
+	});
+
 	test(`球隊頁進階數據（${label}）：球隊指標點圖與以表格檢視`, async ({ page }) => {
 		const scope = teamAdvanced.find((s) => s.cup_id === cup && s.group === group);
 		assert.ok(cup, '該組沒有用於比對的賽季');

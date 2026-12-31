@@ -282,3 +282,116 @@ def test_trend_points_exclude_golden_set(export):
     phoenix = team(export(build), 21, "men", 4)
     assert phoenix["trend"][0]["points"] == {
         "attack": 5, "block": 3, "serve": 1, "opponent_error": 66, "total": 75}
+
+
+SCORING_PER_SET = (
+    "points_per_set", "attack_points_per_set", "blocks_per_set",
+    "serve_points_per_set", "opponent_error_points_per_set",
+)
+SCORING_PER_GAME = (
+    "points_per_game", "attack_points_per_game", "blocks_per_game",
+    "serve_points_per_game", "opponent_error_points_per_game",
+)
+EXPECTED_SCORING_KEYS = set(SCORING_PER_SET + SCORING_PER_GAME)
+EXPECTED_METRICS_KEYS = {
+    "attack_success_rate", "serve_point_rate", "receive_excellent_rate",
+    "dig_excellent_rate", "set_excellent_rate", "blocks_per_set",
+}
+
+
+def test_scoring_contains_all_ten_metrics_sums_sources_and_matches_blocks_per_set(export):
+    def build(conn):
+        # 7 局 2 場：鳳凰總分 75 + 62 = 137；攻擊 29、攔網 7、發球 4、對手失誤 97
+        match(conn, 1, PHOENIX, TAIPOWER, THREE_SETS, date="2025-11-01")
+        match(conn, 2, MIZUNO, PHOENIX, FOUR_SETS, date="2025-11-08")
+        player(conn, 1, 4)
+        seed_stat(conn, 1, stat(attack=(16, 30), block=4, serve=(3, 10)), match_date="2025-11-01", opponent="屏東台電")
+        seed_stat(conn, 1, stat(attack=(13, 25), block=3, serve=(1, 8)), match_date="2025-11-08", opponent="雲林美津濃")
+
+    phoenix = team(export(build), 21, "men", 4)
+    assert set(phoenix["metrics"]) == EXPECTED_METRICS_KEYS
+    scoring = phoenix["scoring"]
+    assert set(scoring) == EXPECTED_SCORING_KEYS
+    assert scoring["blocks_per_set"] == phoenix["metrics"]["blocks_per_set"]
+
+    per_set_sources = SCORING_PER_SET[1:]
+    per_game_sources = SCORING_PER_GAME[1:]
+    assert sum(scoring[k]["numerator"] for k in per_set_sources) == scoring["points_per_set"]["numerator"]
+    assert sum(scoring[k]["numerator"] for k in per_game_sources) == scoring["points_per_game"]["numerator"]
+    assert abs(sum(scoring[k]["value"] for k in per_set_sources) - scoring["points_per_set"]["value"]) <= 0.02
+    assert abs(sum(scoring[k]["value"] for k in per_game_sources) - scoring["points_per_game"]["value"]) <= 0.02
+
+
+def test_scoring_without_set_scores_has_null_per_set_and_valid_per_game(export):
+    def build(conn):
+        match(conn, 1, PHOENIX, TAIPOWER, sets=(None,) * 8)
+        player(conn, 1, 4)
+        seed_stat(conn, 1, stat(attack=(10, 20), block=3, serve=(2, 5)), opponent="屏東台電")
+
+    scoring = team(export(build), 21, "men", 4)["scoring"]
+    for key in SCORING_PER_SET:
+        assert scoring[key]["denominator"] == 0
+        assert scoring[key]["value"] is None
+        assert scoring[key]["rank"] is None
+    assert scoring["points_per_game"] == {"numerator": 0, "denominator": 1, "value": 0.0, "rank": 1}
+    assert scoring["attack_points_per_game"] == {"numerator": 10, "denominator": 1, "value": 10.0, "rank": 1}
+    assert scoring["blocks_per_game"] == {"numerator": 3, "denominator": 1, "value": 3.0, "rank": 1}
+    assert scoring["serve_points_per_game"] == {"numerator": 2, "denominator": 1, "value": 2.0, "rank": 1}
+    assert scoring["opponent_error_points_per_game"] == {"numerator": -15, "denominator": 1, "value": -15.0, "rank": 1}
+
+
+def test_scoring_ranks_tie_and_skip_and_null_has_no_rank(export):
+    def build(conn):
+        # 4 隊：鳳凰(4) 與 台電(1) 各 3 局、攔網 3 (1.0)；美津濃(2) 3 局、攔網 1 (0.33)；龍邁(5) 無局分 → 每局為 None，場均有值
+        match(conn, 1, PHOENIX, TAIPOWER, THREE_SETS)
+        match(conn, 2, MIZUNO, LONGMAI, THREE_SETS)
+        match(conn, 3, LONGMAI, MIZUNO, sets=(None,) * 8, date="2025-11-08")
+        # 龍邁只打第 3 場（無局分），鳳凰、台電、美津濃只打第 1、2 場
+        for pid, tid, block, match_date, opponent in (
+            (1, 4, 3, "2025-11-01", "屏東台電"),
+            (2, 1, 3, "2025-11-01", "臺北鳳凰"),
+            (3, 2, 1, "2025-11-01", "龍邁建設"),
+            (4, 5, 2, "2025-11-08", "雲林美津濃"),
+        ):
+            player(conn, pid, tid)
+            seed_stat(conn, pid, stat(block=block), match_date=match_date, opponent=opponent)
+
+    payload = export(build)
+    set_ranks = {tid: team(payload, 21, "men", tid)["scoring"]["blocks_per_set"]["rank"] for tid in (4, 1, 2, 5)}
+    assert set_ranks == {4: 1, 1: 1, 2: 3, 5: None}
+    game_ranks = {tid: team(payload, 21, "men", tid)["scoring"]["blocks_per_game"]["rank"] for tid in (4, 1, 2, 5)}
+    assert game_ranks == {4: 1, 1: 1, 5: 3, 2: 4}
+
+
+def test_scoring_negative_opponent_error_is_preserved_and_sums_to_points(export):
+    def build(conn):
+        # 鳳凰 3 局得 75 分，攻擊 80 → 對手失誤 -5；場均 -5.0、每局 -1.67
+        match(conn, 1, PHOENIX, TAIPOWER, THREE_SETS)
+        player(conn, 1, 4)
+        seed_stat(conn, 1, stat(attack=(80, 100), block=0, serve=(0, 0)), opponent="屏東台電")
+
+    scoring = team(export(build), 21, "men", 4)["scoring"]
+    assert scoring["opponent_error_points_per_set"] == {"numerator": -5, "denominator": 3, "value": -1.67, "rank": 1}
+    assert scoring["opponent_error_points_per_game"] == {"numerator": -5, "denominator": 1, "value": -5.0, "rank": 1}
+    assert abs(sum(scoring[k]["value"] for k in SCORING_PER_SET[1:]) - scoring["points_per_set"]["value"]) <= 0.02
+    assert abs(sum(scoring[k]["value"] for k in SCORING_PER_GAME[1:]) - scoring["points_per_game"]["value"]) <= 0.02
+
+
+def test_scoring_excludes_golden_set_and_separates_men_and_women(export):
+    def build(conn):
+        match(conn, 1, PHOENIX, TAIPOWER, THREE_SETS)
+        match(conn, 2, PHOENIX, TAIPOWER, (15, None, None, None, 10, None, None, None), golden=1)
+        match(conn, 1, KAOHSIUNG, JINGHUA, FOUR_SETS, gender="F")
+        player(conn, 1, 4)
+        player(conn, 2, 4, gender="F")
+        seed_stat(conn, 1, stat(attack=(15, 30), block=3, serve=(3, 6)), opponent="屏東台電")
+        seed_stat(conn, 1, stat(attack=(9, 9), block=9, serve=(9, 9)), opponent="屏東台電", golden=1)
+        seed_stat(conn, 2, stat(attack=(12, 30), block=2, serve=(2, 8)), opponent="臺北鯨華")
+
+    payload = export(build)
+    men = team(payload, 21, "men", 4)["scoring"]
+    women = team(payload, 21, "women", 4)["scoring"]
+    assert men["points_per_set"] == {"numerator": 75, "denominator": 3, "value": 25.0, "rank": 1}
+    assert men["attack_points_per_game"] == {"numerator": 15, "denominator": 1, "value": 15.0, "rank": 1}
+    assert women["points_per_set"] == {"numerator": 95, "denominator": 4, "value": 23.75, "rank": 1}
+    assert women["attack_points_per_game"] == {"numerator": 12, "denominator": 1, "value": 12.0, "rank": 1}
