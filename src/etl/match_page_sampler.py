@@ -59,12 +59,12 @@ def taipei_now() -> datetime:
     return datetime.now(TAIPEI)
 
 
-def _parse_int(text: str) -> int | None:
+def parse_int(text: str) -> int | None:
     s = text.strip()
     return int(s) if s.isascii() and s.isdigit() else None
 
 
-def _extract_set_cells(cells: list[list[str]] | None) -> tuple[list[str], list[str]] | None:
+def extract_set_cells(cells: list[list[str]] | None) -> tuple[list[str], list[str]] | None:
     if cells is None or len(cells) < 3:
         return None
     home = [cells[1][i] if i < len(cells[1]) else "" for i in range(1, 6)]
@@ -99,7 +99,7 @@ def _record_sample(
     with jsonl_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
         f.flush()
-    extracted = _extract_set_cells(cells)
+    extracted = extract_set_cells(cells)
     scores = f"主[{' '.join(extracted[0])}] 客[{' '.join(extracted[1])}]" if extracted else "-"
     status_label = str(status) if status is not None else "ERR"
     err_note = f" {error}" if error else ""
@@ -167,8 +167,8 @@ def _sample_once(
         return True
 
     state.consecutive_errors = 0
-    extracted = _extract_set_cells(parsed.cells)
-    pairs = [(_parse_int(h), _parse_int(a)) for h, a in zip(*extracted)] if extracted else []
+    extracted = extract_set_cells(parsed.cells)
+    pairs = [(parse_int(h), parse_int(a)) for h, a in zip(*extracted)] if extracted else []
     finished_now = is_finished(pairs, parsed.is_golden)
     reasons = _collect_save_reasons(state, parsed, pairs, finished_now)
     saved = _save_page(pages_dir, key, sample_at, reasons, html) if reasons else None
@@ -245,7 +245,7 @@ def _summarize_match(match: str, items: list[dict]) -> MatchSummary:
     finish_to_badge_seconds: float | None = None
 
     for r in ok:
-        extracted = _extract_set_cells(r["cells"])
+        extracted = extract_set_cells(r["cells"])
         if extracted is None:
             continue
         home, away = extracted
@@ -255,7 +255,7 @@ def _summarize_match(match: str, items: list[dict]) -> MatchSummary:
             change_times.append(when)
         prev_snapshot = snapshot
 
-        pairs = [(_parse_int(h), _parse_int(a)) for h, a in zip(home, away)]
+        pairs = [(parse_int(h), parse_int(a)) for h, a in zip(home, away)]
         last_pos = max((i for i, (h, a) in enumerate(pairs) if (h or 0) > 0 or (a or 0) > 0), default=-1)
         if last_pos >= 0:
             unplayed.update(home[last_pos + 1:] + away[last_pos + 1:])
@@ -335,21 +335,24 @@ def run_summary(out_dir: Path) -> int:
     return 0
 
 
-def load_matches_for_date(target_date: str) -> list[MatchSpec]:
+def query_matches_on(target_date: str, columns: list[str]) -> list[tuple[str, list]]:
+    """當季、目標日期的賽事：賽事鍵配上指定欄位的值，依開賽時間排。"""
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT game_id, gender, start_time FROM matches "
+            f"SELECT game_id, gender, {', '.join(columns)} FROM matches "
             "WHERE cup_id = (SELECT MAX(cup_id) FROM seasons) AND match_date = ? "
             "ORDER BY start_time IS NULL, start_time, gender, game_id",
             (target_date,),
         ).fetchall()
     finally:
         conn.close()
+    return [(f"{GAME_PAGE_PREFIXES[gender]}/{game_id}", values) for game_id, gender, *values in rows]
 
+
+def load_matches_for_date(target_date: str) -> list[MatchSpec]:
     matches: list[MatchSpec] = []
-    for game_id, gender, start_time in rows:
-        key = f"{GAME_PAGE_PREFIXES[gender]}/{game_id}"
+    for key, (start_time,) in query_matches_on(target_date, ["start_time"]):
         if not start_time:
             print(f"略過 {key}：沒有表定開賽時間")
             continue
@@ -358,7 +361,7 @@ def load_matches_for_date(target_date: str) -> list[MatchSpec]:
     return sorted(matches, key=lambda m: (m.start_at, m.key))
 
 
-def _validate_date(raw: str | None, today: str) -> str:
+def validate_date(raw: str | None, today: str) -> str:
     if raw is None:
         return today
     try:
@@ -368,7 +371,7 @@ def _validate_date(raw: str | None, today: str) -> str:
     return raw
 
 
-def _validate_max_minutes(value: int) -> int:
+def validate_max_minutes(value: int) -> int:
     if value <= 0:
         raise ValueError(f"--max-minutes 必須大於 0：{value}")
     return value
@@ -418,8 +421,8 @@ def main(
     now = now or taipei_now
     today = now().strftime("%Y-%m-%d")
     try:
-        target_date = _validate_date(args.date, today)
-        max_minutes = _validate_max_minutes(args.max_minutes)
+        target_date = validate_date(args.date, today)
+        max_minutes = validate_max_minutes(args.max_minutes)
         available = load_matches_for_date(target_date)
         selected = _validate_only(args.only, available, target_date)
         fast_key = _validate_fast(args.fast, selected, target_date)

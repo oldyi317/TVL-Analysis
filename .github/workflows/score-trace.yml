@@ -1,0 +1,78 @@
+# #473 錄比賽日的比分變化（日後算關鍵時刻表現要知道一局裡比分怎麼走）。
+# 誰啟動：比分服務（score/）在比賽日以 workflow_dispatch 啟動，也能手動啟動；快到 job 時限時由上一棒啟動下一棒。
+# 做什麼：直接讀官網賽事頁，比分有變才記一筆（src/etl/score_trace.py），每場打完就 commit、push。
+# 紀錄在哪：獨立分支 score-trace 的 <日期>/<game|wgame>_<賽事編號>.jsonl；不寫 main 與資料庫。
+# 為什麼不會觸發其他 workflow：用 GITHUB_TOKEN push，GitHub 不會因此啟動任何 workflow。
+# 接續怎麼停：錄製步驟輸出 relay=true 才啟動下一棒，並帶同一個 date；要不要接續由 score_trace 判斷。
+name: score-trace
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 目標日期（YYYY-MM-DD，例 2027-01-02；留空則用台北今天）
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        description: 不寫入（不 commit、不 push、不啟動下一棒）
+        type: boolean
+        default: false
+
+# push score-trace 分支需要 contents 寫入權限；啟動下一棒需要 actions 寫入權限
+permissions:
+  contents: write
+  actions: write
+
+# 下一棒排在這一棒後面，不中斷正在錄的那一棒
+concurrency:
+  group: score-trace
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+      - name: 安裝 Python 依賴
+        run: pip install -r requirements.txt
+      - name: 備好 score-trace 分支的工作目錄
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: bash scripts/trace-worktree.sh "$RUNNER_TEMP/trace"
+      - name: 錄製比分變化
+        id: record
+        env:
+          TRACE_DATE: ${{ inputs.date }}
+          TRACE_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--out "$RUNNER_TEMP/trace" --max-minutes 320)
+          if [ -n "$TRACE_DATE" ]; then
+            args+=(--date "$TRACE_DATE")
+          fi
+          if [ "$TRACE_DRY_RUN" = true ]; then
+            args+=(--dry-run)
+          fi
+          python -m src.etl.score_trace run "${args[@]}"
+      - name: 產生執行摘要
+        if: always()
+        env:
+          TRACE_DATE: ${{ steps.record.outputs.date }}
+        run: |
+          args=(--out "$RUNNER_TEMP/trace")
+          if [ -n "$TRACE_DATE" ]; then
+            args+=(--date "$TRACE_DATE")
+          fi
+          python -m src.etl.score_trace summary "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
+      - name: 啟動下一棒
+        # 錄製步驟在紀錄沒推上去時以失敗結束，仍要接續；少了 !cancelled() 這一步會被跳過
+        if: ${{ !cancelled() && steps.record.outputs.relay == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACE_DATE: ${{ steps.record.outputs.date }}
+        run: gh workflow run score-trace.yml --ref main -f date="$TRACE_DATE"

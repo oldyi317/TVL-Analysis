@@ -1,6 +1,6 @@
 # 比分服務
 
-Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間換算台北日期。整包每天啟動；精簡版只在當天有賽事或賽事檔無法讀取、解析時啟動。其他分鐘不發請求。
+Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間換算台北日期。整包每天啟動；精簡版只在當天有賽事或賽事檔無法讀取、解析時啟動。其他分鐘不發請求。當天有賽事（或賽事檔無法讀取、解析）時，另在 `TRACE_TIME` 啟動一次比分紀錄（`TRACE_WORKFLOW`）。
 
 正式站與預覽站可用 `GET /scores` 讀台北今天的即時比分。對外網址是 `score.vstat.tw`，由 `wrangler.json` 的 `routes` 綁定。允許的來源可跨網域讀取 JSON，其他來源、缺少來源、其他路徑或方法都回 404。關閉讀取時回空清單，`next_read_seconds` 為 null。啟用時，這個欄位表示隔幾秒再讀，當天已經沒有賽事要抓時也是 null。
 
@@ -16,6 +16,8 @@ Cloudflare 每分鐘呼叫一次 `tvl-score`。排程使用事件的預定時間
 | `FEED_URL` | `https://vstat.tw/push/matches.json` | 網站已發佈的推播賽事檔 |
 | `GITHUB_REPO` | `oldyi317/TVL-Analysis` | 要啟動 workflow 的擁有者與 repo |
 | `GITHUB_WORKFLOW` | `daily-crawl.yml` | 在 main 分支上啟動的 workflow 檔名 |
+| `TRACE_TIME` | `10:30` | 比賽日啟動比分紀錄的台北時間，使用 HH:MM，要早於當季最早的表定開賽時間 |
+| `TRACE_WORKFLOW` | `score-trace.yml` | 在 main 分支上啟動的比分紀錄 workflow 檔名 |
 | `DRY_RUN` | `false` | 布林值。啟用時送出 `dry_run: true`；關閉時沿用 workflow 的寫入設定 |
 | `GITHUB_TOKEN` | secret（不放設定檔） | 呼叫 GitHub workflow dispatch 的 fine-grained token，限目標 repo，Actions 權限為 write |
 

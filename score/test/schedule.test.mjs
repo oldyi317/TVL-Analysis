@@ -6,9 +6,11 @@ import { runMinute } from '../src/schedule.ts';
 const env = {
 	FULL_TIME: '09:23', SLIM_TIMES: '15:30,18:30,21:15', DRY_RUN: true,
 	FEED_URL: 'https://site.invalid/feed.json', GITHUB_REPO: 'example/league',
-	GITHUB_WORKFLOW: 'update.yml', GITHUB_TOKEN: 'test-token'
+	GITHUB_WORKFLOW: 'update.yml', GITHUB_TOKEN: 'test-token',
+	TRACE_TIME: '10:30', TRACE_WORKFLOW: 'score-trace.yml'
 };
 const endpoint = 'https://api.github.com/repos/example/league/actions/workflows/update.yml/dispatches';
+const traceEndpoint = 'https://api.github.com/repos/example/league/actions/workflows/score-trace.yml/dispatches';
 
 test('台北 09:23 直接啟動整包並帶入不寫入設定', async () => {
 	const calls = [];
@@ -98,3 +100,61 @@ test('GitHub 第二次成功便停止重試', async () => {
 	});
 	assert.equal(attempts, 2);
 });
+
+async function traceCalls(utc, date, vars = {}, status = () => 204) {
+	const calls = [];
+	await runMinute(new Date(utc), { ...env, DRY_RUN: false, ...vars }, async (url, options) => {
+		if (url === env.FEED_URL) return Response.json(feed(date));
+		calls.push([url, JSON.parse(options.body)]);
+		return new Response(null, { status: status(url) });
+	});
+	return calls;
+}
+
+test('賽事日台北 10:30 啟動比分紀錄，不帶 inputs', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T02:30:00Z', '2026-11-20'),
+		[[traceEndpoint, { ref: 'main' }]]);
+});
+
+test('沒有賽事時不啟動比分紀錄', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T02:30:00Z', '2026-11-19'), []);
+});
+
+test('非 TRACE_TIME 的分鐘不啟動比分紀錄', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T02:31:00Z', '2026-11-20'), []);
+});
+
+test('DRY_RUN 啟動比分紀錄時帶 dry_run', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T02:30:00Z', '2026-11-20', { DRY_RUN: true }),
+		[[traceEndpoint, { ref: 'main', inputs: { dry_run: true } }]]);
+});
+
+test('同一分鐘兩支都啟動，先每日更新再比分紀錄', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T07:30:00Z', '2026-11-20', { TRACE_TIME: '15:30' }),
+		[[endpoint, { ref: 'main', inputs: { mode: 'slim' } }], [traceEndpoint, { ref: 'main' }]]);
+});
+
+test('整包與比分紀錄同一分鐘而當天沒有賽事時，只啟動整包', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T01:23:00Z', '2026-11-19', { TRACE_TIME: '09:23' }),
+		[[endpoint, { ref: 'main', inputs: { mode: 'full' } }]]);
+});
+
+test('整包與比分紀錄同一分鐘而當天有賽事時，兩支都啟動', async () => {
+	assert.deepEqual(await traceCalls('2026-11-20T01:23:00Z', '2026-11-20', { TRACE_TIME: '09:23' }),
+		[[endpoint, { ref: 'main', inputs: { mode: 'full' } }], [traceEndpoint, { ref: 'main' }]]);
+});
+
+for (const [name, failing, other] of [
+	['每日更新', endpoint, traceEndpoint],
+	['比分紀錄', traceEndpoint, endpoint]
+]) {
+	test(`同一分鐘${name}三次都失敗時另一支仍啟動，最後拋錯`, async () => {
+		const urls = [];
+		await assert.rejects(traceCalls('2026-11-20T07:30:00Z', '2026-11-20', { TRACE_TIME: '15:30' }, url => {
+			urls.push(url);
+			return url === failing ? 503 : 204;
+		}), /503/);
+		assert.equal(urls.filter(url => url === failing).length, 3);
+		assert.equal(urls.filter(url => url === other).length, 1);
+	});
+}

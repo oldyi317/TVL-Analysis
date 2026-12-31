@@ -3,6 +3,7 @@ import os
 import re
 import sqlite3
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,17 @@ def connect_seeded(db_path):
     conn.executescript(SCHEMA_SQL.read_text(encoding="utf-8"))
     apply_team_seed(conn)
     return conn
+
+
+class FakeClock:
+    def __init__(self, start: datetime) -> None:
+        self.current = start
+
+    def now(self) -> datetime:
+        return self.current
+
+    def sleep(self, seconds: float) -> None:
+        self.current += timedelta(seconds=seconds)
 
 
 def match_page_with_sets(home_sets, away_sets, golden=False) -> str:

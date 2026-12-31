@@ -16,6 +16,8 @@ export interface Env {
 	GITHUB_REPO: string;
 	GITHUB_WORKFLOW: string;
 	DRY_RUN: boolean;
+	TRACE_TIME: string;
+	TRACE_WORKFLOW: string;
 	GITHUB_TOKEN: string;
 }
 
@@ -30,16 +32,8 @@ async function hasMatches(date: string, url: string, request: typeof fetch): Pro
 	}
 }
 
-export async function runMinute(now: Date, env: Env, request = fetch): Promise<void> {
-	const { date, minutes } = taipeiTime(now);
-	const hhmm = [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
-	const mode = hhmm === env.FULL_TIME ? 'full' : 'slim';
-	if (mode === 'slim') {
-		if (!env.SLIM_TIMES.split(',').includes(hhmm)) return;
-		if (!await hasMatches(date, env.FEED_URL, request)) return;
-	}
-
-	const url = `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${env.GITHUB_WORKFLOW}/dispatches`;
+async function dispatch(workflow: string, inputs: object | undefined, env: Env, request: typeof fetch): Promise<void> {
+	const url = `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/${workflow}/dispatches`;
 	const options = {
 		method: 'POST',
 		headers: {
@@ -49,11 +43,39 @@ export async function runMinute(now: Date, env: Env, request = fetch): Promise<v
 			'User-Agent': 'tvl-score',
 			'X-GitHub-Api-Version': '2026-03-10'
 		},
-		body: JSON.stringify({ ref: 'main', inputs: { mode, ...(env.DRY_RUN && { dry_run: true }) } })
+		body: JSON.stringify({ ref: 'main', inputs })
 	};
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		const response = await request(url, options);
 		if (response.ok) return;
 		if (attempt === 3) throw new Error(`GitHub workflow dispatch 回應 ${response.status}`);
 	}
+}
+
+export async function runMinute(now: Date, env: Env, request = fetch): Promise<void> {
+	const { date, minutes } = taipeiTime(now);
+	const hhmm = [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
+	const full = hhmm === env.FULL_TIME;
+	const slim = !full && env.SLIM_TIMES.split(',').includes(hhmm);
+	const trace = hhmm === env.TRACE_TIME;
+	if (!full && !slim && !trace) return;
+	// 整包每天啟動，不看賽事；精簡版與比分紀錄只在比賽日
+	const matchDay = (slim || trace) && await hasMatches(date, env.FEED_URL, request);
+
+	const starts: [string, object | undefined][] = [];
+	if (full || (slim && matchDay)) {
+		starts.push([env.GITHUB_WORKFLOW, { mode: full ? 'full' : 'slim', ...(env.DRY_RUN && { dry_run: true }) }]);
+	}
+	if (trace && matchDay) starts.push([env.TRACE_WORKFLOW, env.DRY_RUN ? { dry_run: true } : undefined]);
+
+	// 一支啟動失敗不能擋住另一支，都試過才拋錯
+	const errors: unknown[] = [];
+	for (const [workflow, inputs] of starts) {
+		try {
+			await dispatch(workflow, inputs, env, request);
+		} catch (error) {
+			errors.push(error);
+		}
+	}
+	if (errors.length) throw errors[0];
 }
