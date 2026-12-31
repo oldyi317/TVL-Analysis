@@ -1,0 +1,193 @@
+{
+  "venues": [
+    {
+      "name": "臺北市立大學天母校區體育館",
+      "short_name": "天母體育館",
+      "county": "臺北市",
+      "lat": 25.116000,
+      "lon": 121.535083,
+      "aliases": ["台北市立大學體育館", "臺北市立大學體育館（天母）"],
+      "note": "座標出處：OSM way『體育館』 https://www.openstreetmap.org/way/262941451；維基條目座標 https://zh.wikipedia.org/wiki/%E8%87%BA%E5%8C%97%E5%B8%82%E7%AB%8B%E5%A4%A7%E5%AD%B8%E5%A4%A9%E6%AF%8D%E6%A0%A1%E5%8D%80%E9%AB%94%E8%82%B2%E9%A4%A8；北市大體育處(地址) https://pe.utaipei.edu.tw/p/405-1020-29708,c4359.php?Lang=zh-tw。第一、二個來源相距 37 公尺。不是詩欣館(25.11435,121.53713,相距約280m)。TVL news-detail/37(2021-11)、266/272(2023-03) 寫天母校區體育館；270 同一週末寫台北市立大學體育館。2020-10~2021 僅維基第16季地圖點在天母。維護者 2026-12-31 確認兩種寫法是同一棟。"
+    },
+    {
+      "name": "國立雲林科技大學體育館",
+      "short_name": "雲科大體育館",
+      "county": "雲林縣",
+      "lat": 23.691304,
+      "lon": 120.536856,
+      "aliases": ["雲科大體育館"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/234786949；維基第16季地圖點 https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E5%8D%81%E5%85%AD%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；雲科大官網(地址) https://www.yuntech.edu.tw/。第一、二個來源相距 94 公尺。"
+    },
+    {
+      "name": "國立成功大學中正堂",
+      "short_name": "成大中正堂",
+      "county": "臺南市",
+      "lat": 22.996821,
+      "lon": 120.217446,
+      "aliases": ["成功大學體育館", "國立成功大學體育館"],
+      "note": "座標出處：OSM way『中正堂』 https://www.openstreetmap.org/way/251597253；維基第19季地圖點(校園層級,僅供參考) https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E5%8D%81%E4%B9%9D%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；成大新聞(中正堂在光復校區) https://web.ncku.edu.tw/p/404-1000-249219.php?Lang=zh-tw。第一、二個來源相距 253 公尺。第二來源是校園層級點,距離不代表建物誤差；座標只有 OSM 一個建物層級來源。維護者 2026-12-31 確認「體育館」與「中正堂」是同一棟。"
+    },
+    {
+      "name": "新竹縣立體育館",
+      "short_name": "竹縣體育館",
+      "county": "新竹縣",
+      "lat": 24.820204,
+      "lon": 121.020120,
+      "aliases": ["新竹縣體育館", "新竹縣立體育館 (竹北)"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/323405061；Wikidata Q15924440 https://www.wikidata.org/wiki/Q15924440；維基(地址) https://zh.wikipedia.org/wiki/%E6%96%B0%E7%AB%B9%E7%B8%A3%E9%AB%94%E8%82%B2%E9%A4%A8。第一、二個來源相距 90 公尺。"
+    },
+    {
+      "name": "嘉義市港坪體育館",
+      "short_name": "港坪體育館",
+      "county": "嘉義市",
+      "lat": 23.477093,
+      "lon": 120.422208,
+      "aliases": [],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/263741419；嘉義市政府開放資料(體育場所轄場館) https://data.gov.tw/dataset/52389。第一、二個來源相距 10 公尺。官方資料列名『港坪運動公園』,設施含體育館1座。勿與東區體育路的市立體育場混淆(約4km)。"
+    },
+    {
+      "name": "屏東縣立體育館",
+      "short_name": "屏東體育館",
+      "county": "屏東縣",
+      "lat": 22.677592,
+      "lon": 120.493222,
+      "aliases": [],
+      "note": "座標出處：OSM way『屏東體育錧』 https://www.openstreetmap.org/way/558699093；Wikidata Q17024899 https://www.wikidata.org/wiki/Q17024899。第一、二個來源相距 56 公尺。"
+    },
+    {
+      "name": "國立臺灣大學綜合體育館",
+      "short_name": "臺大體育館",
+      "county": "臺北市",
+      "lat": 25.021608,
+      "lon": 121.535175,
+      "aliases": ["台灣大學綜合體育館"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/39240218；英文維基座標 https://en.wikipedia.org/wiki/National_Taiwan_University_Sports_Center；臺大官網(地址) https://www.ntu.edu.tw/。第一、二個來源相距 30 公尺。"
+    },
+    {
+      "name": "國立臺灣體育運動大學體育館",
+      "short_name": "臺體大體育館",
+      "county": "臺中市",
+      "lat": 24.149218,
+      "lon": 120.688114,
+      "aliases": ["台灣體育大學體育館", "國立臺灣體育運動大學體育館|臺灣體大"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/346473688；Wikidata Q48916891 https://www.wikidata.org/wiki/Q48916891；維基(地址) https://zh.wikipedia.org/wiki/%E5%9C%8B%E7%AB%8B%E8%87%BA%E7%81%A3%E9%AB%94%E8%82%B2%E9%81%8B%E5%8B%95%E5%A4%A7%E5%AD%B8%E9%AB%94%E8%82%B2%E9%A4%A8。第一、二個來源相距 11 公尺。"
+    },
+    {
+      "name": "國立彰化師範大學體育館",
+      "short_name": "彰師大體育館",
+      "county": "彰化縣",
+      "lat": 24.080625,
+      "lon": 120.559034,
+      "aliases": ["彰化師範大學體育館"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/177065637；維基第21季地圖點 https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E4%BA%8C%E5%8D%81%E4%B8%80%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；彰師大官網(地址) https://www.ncue.edu.tw/。第一、二個來源相距 61 公尺。進德校區(推論:依維基地圖點,非寶山校區)。"
+    },
+    {
+      "name": "輔仁大學中美堂",
+      "short_name": "輔大中美堂",
+      "county": "新北市",
+      "lat": 25.038135,
+      "lon": 121.431891,
+      "aliases": [],
+      "note": "座標出處：OSM way『中美堂』 https://www.openstreetmap.org/way/251590397；維基第17季地圖點 https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E5%8D%81%E4%B8%83%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；維基(校址) https://zh.wikipedia.org/wiki/%E8%BC%94%E4%BB%81%E5%A4%A7%E5%AD%B8。第一、二個來源相距 231 公尺。第二來源距 OSM 建物逾200m但未逾300m,較像校園中心附近的點。"
+    },
+    {
+      "name": "中原大學體育館",
+      "short_name": "中原體育館",
+      "county": "桃園市",
+      "lat": 24.960043,
+      "lon": 121.242361,
+      "aliases": [],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/392023437；維基第21季地圖點 https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E4%BA%8C%E5%8D%81%E4%B8%80%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；中原大學官網(地址) https://www.cycu.edu.tw/。第一、二個來源相距 27 公尺。"
+    },
+    {
+      "name": "高雄市鳳山體育館",
+      "short_name": "鳳山體育館",
+      "county": "高雄市",
+      "lat": 22.621158,
+      "lon": 120.354589,
+      "aliases": ["鳳山體育館"],
+      "note": "座標出處：OSM way(未命名 sports_hall) https://www.openstreetmap.org/way/125582041；Wikidata Q16929495 https://www.wikidata.org/wiki/Q16929495；維基(地址) https://zh.wikipedia.org/wiki/%E9%AB%98%E9%9B%84%E5%B8%82%E9%B3%B3%E5%B1%B1%E9%AB%94%E8%82%B2%E9%A4%A8。第一、二個來源相距 10 公尺。OSM 該建物沒有名稱,靠與 Wikidata 重合辨認。"
+    },
+    {
+      "name": "雲林縣立體育館",
+      "short_name": "雲林體育館",
+      "county": "雲林縣",
+      "lat": 23.695896,
+      "lon": 120.527057,
+      "aliases": [],
+      "note": "座標出處：OSM way『雲林縣立體育館』 https://www.openstreetmap.org/way/168283175；維基第21或22季地圖點 https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E4%BA%8C%E5%8D%81%E4%BA%8C%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD。第一、二個來源相距 83 公尺。門牌未確認；英文維基 Yunlin County Stadium 座標(23.69594,120.52706)與 OSM 幾乎相同,但條目講的是體育場。"
+    },
+    {
+      "name": "桃園市立綜合體育館",
+      "short_name": "桃園巨蛋",
+      "county": "桃園市",
+      "lat": 24.995174,
+      "lon": 121.323055,
+      "aliases": ["桃園體育館"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/18583899；Wikidata Q7684349 https://www.wikidata.org/wiki/Q7684349。第一、二個來源相距 20 公尺。2025-2026 有整修工程報導。維護者 2026-12-31 確認「桃園體育館」是這一棟（俗稱桃園巨蛋）。"
+    },
+    {
+      "name": "新北市立新莊體育館",
+      "short_name": "新莊體育館",
+      "county": "新北市",
+      "lat": 25.040767,
+      "lon": 121.451667,
+      "aliases": ["新莊體育館"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/230984631；Wikidata Q11084241 https://www.wikidata.org/wiki/Q11084241；維基(地址) https://zh.wikipedia.org/wiki/%E6%96%B0%E5%8C%97%E5%B8%82%E7%AB%8B%E6%96%B0%E8%8E%8A%E9%AB%94%E8%82%B2%E9%A4%A8。第一、二個來源相距 44 公尺。"
+    },
+    {
+      "name": "彰化縣立體育館",
+      "short_name": "彰縣體育館",
+      "county": "彰化縣",
+      "lat": 24.067265,
+      "lon": 120.552700,
+      "aliases": [],
+      "note": "座標出處：OSM way『縣立體育館』 https://www.openstreetmap.org/way/273229808；維基第21或22季地圖點(標『彰化體育場』) https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E5%8D%81%E4%B9%9D%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；維基彰化縣立體育場(地址) https://zh.wikipedia.org/wiki/%E5%BD%B0%E5%8C%96%E7%B8%A3%E7%AB%8B%E9%AB%94%E8%82%B2%E5%A0%B4。第一、二個來源相距 15 公尺。"
+    },
+    {
+      "name": "苗栗巨蛋體育館",
+      "short_name": "苗栗巨蛋",
+      "county": "苗栗縣",
+      "lat": 24.563479,
+      "lon": 120.814799,
+      "aliases": [],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/393327837；維基第20季地圖點 https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E4%BA%8C%E5%8D%81%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；維基(地址) https://zh.wikipedia.org/wiki/%E8%8B%97%E6%A0%97%E5%B7%A8%E8%9B%8B%E9%AB%94%E8%82%B2%E9%A4%A8。第一、二個來源相距 76 公尺。"
+    },
+    {
+      "name": "臺中市立東山高級中學體育館",
+      "short_name": "東山體育館",
+      "county": "臺中市",
+      "lat": 24.166352,
+      "lon": 120.712800,
+      "aliases": ["東山高中體育館"],
+      "note": "座標出處：OSM Nominatim 校園 https://www.openstreetmap.org/way/311892781；維基校園座標 https://zh.wikipedia.org/wiki/%E8%87%BA%E4%B8%AD%E5%B8%82%E7%AB%8B%E6%9D%B1%E5%B1%B1%E9%AB%98%E7%B4%9A%E4%B8%AD%E5%AD%B8。第一、二個來源相距 44 公尺。校園層級。OSM 只有『活動中心』(24.166811,120.712432),是否即比賽館未確認。座標只到校園。維護者 2026-12-31 確認比賽在臺中這一所的校內體育館。"
+    },
+    {
+      "name": "國立臺北教育大學體育館",
+      "short_name": "北教大體育館",
+      "county": "臺北市",
+      "lat": 25.022669,
+      "lon": 121.545125,
+      "aliases": ["國北教大體育館"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/324901035；維基第21季地圖點(校園層級) https://zh.wikipedia.org/wiki/%E4%BC%81%E6%A5%AD%E4%BA%8C%E5%8D%81%E4%B8%80%E5%B9%B4%E7%94%B2%E7%B4%9A%E7%94%B7%E5%A5%B3%E6%8E%92%E7%90%83%E8%81%AF%E8%B3%BD；維基(校址) https://zh.wikipedia.org/wiki/%E5%9C%8B%E7%AB%8B%E8%87%BA%E5%8C%97%E6%95%99%E8%82%B2%E5%A4%A7%E5%AD%B8。第一、二個來源相距 128 公尺。第二來源是校園層級點。"
+    },
+    {
+      "name": "北港鎮北辰國民小學體育館",
+      "short_name": "北辰體育館",
+      "county": "雲林縣",
+      "lat": 23.578082,
+      "lon": 120.302376,
+      "aliases": ["北辰國小體育館"],
+      "note": "座標出處：OSM Nominatim 校園 https://www.openstreetmap.org/way/344459857；Wikidata Q47500294 校園 https://www.wikidata.org/wiki/Q47500294。第一、二個來源相距 69 公尺。校園層級。勿與約300m外的『北港體育館』混淆。座標只到校園。維護者 2026-12-31 確認比賽在北辰國小的體育館。"
+    },
+    {
+      "name": "臺北體育館",
+      "short_name": "臺北體育館",
+      "county": "臺北市",
+      "lat": 25.051107,
+      "lon": 121.551938,
+      "aliases": ["臺北體育館（紅館）"],
+      "note": "座標出處：OSM 建物 https://www.openstreetmap.org/way/49186446；英文維基座標 https://en.wikipedia.org/wiki/Taipei_Gymnasium。第一、二個來源相距 27 公尺。"
+    }
+  ]
+}

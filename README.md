@@ -67,6 +67,8 @@ TVL-Analysis/
 │   ├── export/
 │   │   ├── games.py               # 正賽與黃金決勝局的單場數據
 │   │   ├── site_data.py           # 靜態站 JSON 匯出器（僅用 Python 標準庫）
+│   │   ├── venues.py              # 場館表比對：官網的寫法對回場館
+│   │   ├── venues.json            # 場館表（手寫）
 │   │   ├── standings.py           # 戰績排序與積分計算
 │   │   ├── player_seasons.py      # 球員跨季匯總與主要位置判定
 │   │   └── player_advanced.py     # 球員進階數據（PR 值、同位置分佈、逐場趨勢）
@@ -142,6 +144,7 @@ cd web && npm ci && cd ..
 ```bash
 # 靜態站（匯出器從 repo 根目錄跑）
 python -m src.export.site_data                   # 匯出 JSON 到 web/src/lib/data/
+python -m src.export.venues                      # 只列出場館表對不到的寫法（JSON，全部對到時是 []；補表見 docs/ops/venue-table.md）
 cd web && npm run dev                            # 以下 npm 指令都在 web/ 下執行
 npm run build                                    # 建置到 web/build/
 npm run check                                    # 型別檢查

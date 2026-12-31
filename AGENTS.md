@@ -7,6 +7,7 @@
 ```bash
 # 靜態站（匯出器從 repo 根目錄跑）
 python -m src.export.site_data                   # 匯出 JSON 到 web/src/lib/data/
+python -m src.export.venues                      # 只列出場館表對不到的寫法（JSON，全部對到時是 []；補表見 docs/ops/venue-table.md）
 cd web && npm run dev                            # 以下 npm 指令都在 web/ 下執行
 npm run build                                    # 建置到 web/build/
 npm run check                                    # 型別檢查

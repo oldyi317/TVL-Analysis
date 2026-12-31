@@ -18,6 +18,7 @@ from src.export.player_seasons import PLAY_FIELDS, STAT_FIELDS, Registration, Se
 from src.export.standings import compute_standings
 from src.export.team_advanced import compute_team_advanced
 from src.export.thresholds import RATIO_KEYS
+from src.export.venues import VENUES_PATH, load_venues, spelling_index, unmatched_venues
 from src.utils.db_config import DB_PATH, PROJECT_ROOT, get_connection
 from src.utils.match_lookup import Match, MatchLookup
 from src.utils.match_status import HAS_RESULT_WHERE, set_pairs
@@ -581,6 +582,27 @@ def _team_advanced_payload(games: dict[tuple[int, str], dict[int, Game]]) -> dic
     return {"team_advanced": team_advanced}
 
 
+def _use_official_venue_names(matches: dict, venue_by_spelling: dict[str, dict]) -> None:
+    for block in matches["matches"]:
+        for entry in block["matches"]:
+            venue = venue_by_spelling.get(entry["venue"])
+            if venue:
+                entry["venue"] = venue["name"]
+
+
+def _warn_unmatched_venues(conn: sqlite3.Connection, venue_by_spelling: dict[str, dict]) -> None:
+    for row in unmatched_venues(conn, venue_by_spelling):
+        logger.warning(
+            "場館表對不到：%s（%s，%s 場），請補 src/export/venues.json",
+            row["venue"], row["season"], row["matches"],
+        )
+
+
+def _venues_payload(venues: list[dict]) -> dict:
+    fields = ("name", "short_name", "county", "lat", "lon")
+    return {"venues": [{field: venue[field] for field in fields} for venue in venues]}
+
+
 def _generated_at() -> str:
     return datetime.now(TAIPEI).replace(microsecond=0).isoformat()
 
@@ -628,7 +650,11 @@ def _write_json(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def export_site_data(db_path: Path, out_dir: Path, push_dir: Path | None = None) -> None:
+def export_site_data(
+    db_path: Path, out_dir: Path, push_dir: Path | None = None, venues_path: Path = VENUES_PATH
+) -> None:
+    venues = load_venues(venues_path)
+    venue_by_spelling = spelling_index(venues)
     out_dir.mkdir(parents=True, exist_ok=True)
     conn = get_connection(db_path=db_path)
     try:
@@ -637,6 +663,8 @@ def export_site_data(db_path: Path, out_dir: Path, push_dir: Path | None = None)
         _write_json(out_dir / "teams.json", _teams_payload(conn))
         _write_json(out_dir / "standings.json", _standings_payload(conn))
         matches = _matches_payload(conn)
+        _use_official_venue_names(matches, venue_by_spelling)
+        _warn_unmatched_venues(conn, venue_by_spelling)
         _write_json(out_dir / "matches.json", matches)
         _write_json(out_dir / "players.json", _players_payload(conn))
         lookup = MatchLookup.load(conn)
@@ -647,6 +675,7 @@ def export_site_data(db_path: Path, out_dir: Path, push_dir: Path | None = None)
         _write_json(out_dir / "leaders.json", _leaders_payload(conn, games))
         _write_json(out_dir / "records.json", _records_payload(conn, lookup))
         _write_json(out_dir / "team_advanced.json", _team_advanced_payload(games))
+        _write_json(out_dir / "venues.json", _venues_payload(venues))
         _write_json(out_dir / "site.json", _site_payload())
         if push_dir is not None:
             push_dir.mkdir(parents=True, exist_ok=True)

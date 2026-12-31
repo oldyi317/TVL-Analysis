@@ -7,7 +7,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { compile } from 'json-schema-to-typescript';
 
-const DATASETS = ['seasons', 'teams', 'standings', 'matches', 'players', 'player_advanced', 'rosters', 'box_scores', 'leaders', 'records', 'team_advanced', 'site'];
+const DATASETS = ['seasons', 'teams', 'standings', 'matches', 'players', 'player_advanced', 'rosters', 'box_scores', 'leaders', 'records', 'team_advanced', 'venues', 'site'];
 const TYPES_ONLY = ['current_scores'];
 const schemaDir = fileURLToPath(new URL('../schema/', import.meta.url));
 const dataDir = fileURLToPath(new URL('../src/lib/data/', import.meta.url));
