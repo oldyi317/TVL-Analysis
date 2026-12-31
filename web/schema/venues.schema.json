@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "venues.schema.json",
+  "title": "VenuesData",
+  "description": "場館表裡每個場館的正式名稱、短名稱、縣市與座標（不含別名與備註）；由 src.export.site_data 產出",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["venues"],
+  "properties": {
+    "venues": {
+      "type": "array",
+      "items": {
+        "title": "VenueEntry",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "short_name", "county", "lat", "lon"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "short_name": { "type": "string", "minLength": 1, "maxLength": 6 },
+          "county": { "type": "string", "minLength": 1 },
+          "lat": { "type": "number" },
+          "lon": { "type": "number" }
+        }
+      }
+    }
+  }
+}
