@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ROUND2 } from './round2-registry.js';
 	import { gzipSizes } from './sizes.svelte.js';
 	import { VARIANTS, type Variant, type VenueModel } from './model.svelte.js';
 
@@ -6,6 +7,7 @@
 
 	const keys = Object.keys(VARIANTS) as Variant[];
 	const sizes = gzipSizes(() => model.outline);
+	const round2 = $derived(ROUND2[model.variant]);
 
 	function cycle(delta: number) {
 		const next = keys[(keys.indexOf(model.variant) + delta + keys.length) % keys.length];
@@ -27,7 +29,7 @@
 <aside class="bar" aria-label="原型切換列">
 	<div class="row">
 		<button type="button" aria-label="上一版" onclick={() => cycle(-1)}>←</button>
-		<strong>{model.variant}　{VARIANTS[model.variant]}</strong>
+		<strong>{model.variant}　{round2 ? `${round2.author}：${round2.label}` : VARIANTS[model.variant]}</strong>
 		<button type="button" aria-label="下一版" onclick={() => cycle(1)}>→</button>
 	</div>
 	<p>

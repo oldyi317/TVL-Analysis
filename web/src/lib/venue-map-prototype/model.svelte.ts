@@ -25,7 +25,18 @@ export const OUTLINES: Record<string, Outline> = {
 	'600': outline600,
 	'1200': outline1200
 };
-export const VARIANTS = { A: '獨立一格、圖為主', B: '圖文並排、清單為主', C: '併進下一場賽事' };
+// D–I 是第二輪（Codex、agy），名稱與位置在 round2-registry.ts
+export const VARIANTS = {
+	A: '獨立一格、圖為主',
+	B: '圖文並排、清單為主',
+	C: '併進下一場賽事',
+	D: '',
+	E: '',
+	F: '',
+	G: '',
+	H: '',
+	I: ''
+};
 export type Variant = keyof typeof VARIANTS;
 
 const unique = <T>(values: T[]) => [...new Set(values)];
@@ -119,7 +130,7 @@ export function createVenueModel(input: () => { cupId: number; group: Group }) {
 			return ready;
 		},
 		get variant() {
-			return VARIANTS[variant] ? variant : 'A';
+			return Object.hasOwn(VARIANTS, variant) ? variant : 'A';
 		},
 		get simplify() {
 			return simplify;

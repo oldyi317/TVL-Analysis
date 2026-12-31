@@ -11,6 +11,8 @@
 	import { stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { createVenueModel } from '#lib/venue-map-prototype/model.svelte.js';
 	import PrototypeBar from '#lib/venue-map-prototype/PrototypeBar.svelte';
+	import { ROUND2 } from '#lib/venue-map-prototype/round2-registry.js';
+	import type { ProtoSlot } from '#lib/venue-map-prototype/round2.js';
 	import VariantA from '#lib/venue-map-prototype/VariantA.svelte';
 	import VariantB from '#lib/venue-map-prototype/VariantB.svelte';
 	import VariantC from '#lib/venue-map-prototype/VariantC.svelte';
@@ -29,13 +31,28 @@
 		import.meta.env.VITE_VENUE_PROTO === '1'
 			? createVenueModel(() => ({ cupId: data.season.cup_id, group: data.group }))
 			: null;
+	// 第二輪（D–I）：每一版在 round2-registry.ts 宣告自己放哪一格
+	const round2 = $derived(proto?.ready ? ROUND2[proto.variant] : undefined);
 </script>
+
+{#snippet round2Slot(slot: ProtoSlot, wrapper: string)}
+	{#if proto && round2 && (round2.slot === slot || (slot === 'bottom' && round2.slot === 'next' && !homeMatch))}
+		{@const Entry = round2.component}
+		<div class={wrapper}>
+			{#key `${data.season.name}/${data.group}/${proto.variant}`}
+				<Entry model={proto} season={data.season.name} />
+			{/key}
+		</div>
+	{/if}
+{/snippet}
 
 <SiteHead title="{data.season.name} {GROUP_LABEL[data.group]}｜VStat 企排" />
 
 <h1>{data.season.name} {GROUP_LABEL[data.group]}</h1>
 
 <PushPrompt />
+
+{@render round2Slot('top', 'proto-top')}
 
 <div class="home" class:empty-latest={!data.latest}>
 	<section class="latest" aria-labelledby="h-latest">
@@ -79,6 +96,7 @@
 				{/key}
 			</div>
 		{/if}
+		{@render round2Slot('standings', 'proto-a')}
 	</section>
 
 	{#if homeMatch}
@@ -105,8 +123,11 @@
 					{/key}
 				</div>
 			{/if}
+			{@render round2Slot('next', 'note')}
 		</section>
 	{/if}
+
+	{@render round2Slot('bottom', 'proto-wide')}
 
 	{#if import.meta.env.VITE_VENUE_PROTO === '1' && proto?.ready}
 		{#if proto.variant === 'B' || (proto.variant === 'C' && !homeMatch)}
@@ -166,6 +187,11 @@
 	.proto-a {
 		order: -1;
 		margin-block-end: var(--space-6);
+	}
+
+	.proto-top {
+		margin-block-end: var(--space-6);
+		min-width: 0;
 	}
 
 	.proto-wide {
