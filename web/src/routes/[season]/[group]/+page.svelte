@@ -1,18 +1,27 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import DataNote from '#lib/components/DataNote.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import PushPrompt from '#lib/components/PushPrompt.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import StandingsTable from '#lib/components/StandingsTable.svelte';
+	import VenueWeeks from '#lib/components/VenueWeeks.svelte';
 	import { resolveHomeMatch } from '#lib/currentScores.js';
 	import { createCurrentScores } from '#lib/currentScores.svelte.js';
+	import { formatTaipeiDate } from '#lib/datetime.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
 	import { stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { GROUP_LABEL } from '#lib/site.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	let today = $state(formatTaipeiDate(__BUILD_TIME__));
+	onMount(() => {
+		const now = formatTaipeiDate(new Date());
+		if (now !== today) today = now;
+	});
 
 	const params = $derived({ season: data.season.name, group: data.group });
 	const currentScores = createCurrentScores(() => ({ group: data.group, matches: data.unplayed }));
@@ -26,7 +35,7 @@
 
 <PushPrompt />
 
-<div class="home" class:empty-latest={!data.latest}>
+<div class="home" class:empty-latest={!data.latest} class:no-next={!homeMatch}>
 	<section class="latest" aria-labelledby="h-latest">
 		<div class="section-head">
 			<h2 id="h-latest">最新比分</h2>
@@ -82,6 +91,16 @@
 			{/if}
 		</section>
 	{/if}
+
+	{#key `${data.season.name}/${data.group}`}
+		<VenueWeeks
+			matches={data.matches}
+			venues={data.venues}
+			{today}
+			season={data.season.name}
+			group={data.group}
+		/>
+	{/key}
 </div>
 
 <style>
@@ -119,8 +138,9 @@
 			grid-template-columns: minmax(0, 1fr) 22rem;
 			grid-template-areas:
 				'latest standings'
-				'next standings';
-			grid-template-rows: auto 1fr;
+				'next standings'
+				'venues standings';
+			grid-template-rows: auto auto 1fr;
 			align-items: start;
 			column-gap: var(--space-6);
 		}
@@ -128,7 +148,16 @@
 		.empty-latest {
 			grid-template-areas:
 				'next standings'
-				'latest standings';
+				'latest standings'
+				'venues standings';
+		}
+
+		.no-next,
+		.empty-latest.no-next {
+			grid-template-areas:
+				'latest standings'
+				'venues standings';
+			grid-template-rows: auto 1fr;
 		}
 
 		.latest {
@@ -141,6 +170,10 @@
 
 		.next {
 			grid-area: next;
+		}
+
+		.home > :global(.venues) {
+			grid-area: venues;
 		}
 	}
 </style>

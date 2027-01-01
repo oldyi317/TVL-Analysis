@@ -326,7 +326,7 @@ components:
 斷點只有三個：
 - **≥40rem**：球隊列表變兩欄；數據磚內距從 12px 升到 16px、數字從 `--num-md` 升到 `--num-lg`。
 - **≥48rem**（單場數據表）／**容器 ≥44rem**（戰績表，用 `@container standings`）：隱藏「詳細」展開鈕，直接顯示寬欄。球員頁逐場紀錄同樣是 48rem，但看容器寬度（`container-type: inline-size`，見「展開式明細表」）。三張表的門檻各自留在元件，共用的只有 `--wide-cols`／`--expander` 開關。
-- **≥64rem**：頂部列與分頁列隱藏；`body` 變成 `grid-template-columns: var(--sidebar) minmax(0, 1fr)`（`--sidebar: 17rem`）；SiteHeader 的 `<header>` 變成 sticky、`100dvh` 高、可捲的左側 sidebar（內距 24px，右側 1px `--card-edge` 邊線，淺色模式透明）；內容欄 `.wrap` 內距 32px／48px、`max-inline-size: 72rem`、靠左貼 sidebar 不置中，頁尾隨內容欄落在 sidebar 右側。卡片內距升到 24px，h1 升到 1.75rem。首頁雙欄 `minmax(0,1fr) 22rem`（左：最新比分＋下一場；右：戰績摘要）、賽事列表雙欄、球隊列表三欄。
+- **≥64rem**：頂部列與分頁列隱藏；`body` 變成 `grid-template-columns: var(--sidebar) minmax(0, 1fr)`（`--sidebar: 17rem`）；SiteHeader 的 `<header>` 變成 sticky、`100dvh` 高、可捲的左側 sidebar（內距 24px，右側 1px `--card-edge` 邊線，淺色模式透明）；內容欄 `.wrap` 內距 32px／48px、`max-inline-size: 72rem`、靠左貼 sidebar 不置中，頁尾隨內容欄落在 sidebar 右側。卡片內距升到 24px，h1 升到 1.75rem。首頁雙欄 `minmax(0,1fr) 22rem`（左：最新比分＋下一場＋各週比賽場館；右：戰績摘要）、賽事列表雙欄、球隊列表三欄。
 
 導覽在兩種版型各輸出一套，CSS 只顯示其中一套（斷點 64rem，`+layout.svelte`）：<64rem 顯示頂部列 TopBar 與分頁列 TabBar，SiteHeader（側欄）`display: none`；≥64rem 顯示 SiteHeader（站名、非官方註記、組別 SegmentNav、賽季 SeasonSwitch、七項 SiteNav），TopBar 與 TabBar `display: none`。兩套共用 `nav.ts` 的 `NAV_ITEMS`（導覽項定義）、`SegmentNav` 與 `SeasonSwitch`；桌面 sidebar 的賽季 chip 改 `auto-fit minmax(3.75rem,1fr)` 網格，導覽項顯示圖示。
 
@@ -468,6 +468,12 @@ h2「本季四王」在卡外；卡內四列各至少 56px，高亮稱號使用�
 
 ### 資料備註 DataNote
 `role="note"`，警示黃 tint 底、ink 字、16px、14px 圓角、內距 12px／16px，無左邊條。
+
+### 各週比賽場館 VenueWeeks
+- **位置**：排在首頁「下一場賽事」之後，桌機雙欄（≥64rem）在左欄最後（無最新比分或無下一場賽事時仍在左欄最後，不用 CSS `order` 調順序，由 `grid-template-areas` 落位）；該組該季沒有任何一場對得到場館表時整格不渲染。
+- **週次清單**：`role="group"`「比賽週清單」。第一列「整季」，接著是各比賽週原生按鈕（≥44px、`--surface-2` 底、hover `accent-tint`、選中 `accent-tint` 底加 `accent` 邊線、`aria-pressed`；選中列內的焦點週標籤改 `--surface` 底維持對比）。每列含第 N 週、焦點週標記（`tag-pending`「焦點週」，不寫「本週」）、比賽日日期、館的短名稱與縣市（對不到寫原始寫法、沒填寫「場館未定」，兩者皆不寫縣市）。預設列 3 週（以所選週置中，選「整季」時以焦點週置中，頭尾補滿）；≥4 週時週次清單下方提供全寬展開鈕（「全部 N 週」／「只看前後週」，沿用排行榜展開鈕樣式：44px 高、上緣 1px `--line`、透明底、14px 700 靛藍，hover `accent-strong` + 底線，`aria-expanded`，無內層捲動）。所選非焦點週且有焦點週時，區塊標題右側顯示「回到焦點週」按鈕（≥44px 高、14px 700 靛藍）。
+- **資訊區塊**：`aria-live="polite"`（切換不移動焦點；上緣 1px `--line` 分隔），依序顯示：從清單點選的場館（附「已選場館」列與「清除選取」鈕）、所選週次的場館（正式名稱、縣市、本季週數場數、套 `.chip` 的 Google 地圖座標連結「在地圖 App 開啟」另開分頁帶 `rel="noopener"`、各比賽週原生 `<details>` 預設展開所選週並標 `tag-pending`「所選週」，展開看賽事連到單場頁）、對不到或沒填的週次（原始寫法或「場館未定」加警示色 `warn-tint`／`warn-ink` 提示「地圖上還沒有這個場館」，無地圖連結，原生 `<details>` 預設展開該週賽事連到單場頁），或「整季」提示文字。
+- **文字清單**：最下方原生 `<details>`「場館與賽事清單（N 館）」，沒有 JavaScript 也看得到；每個館提供套 `.chip` 的點選按鈕（`aria-pressed`）、縣市、地圖連結（「在地圖 App 開啟」，另開分頁 `rel="noopener"`）與各週賽事連結，最後列未對到與「場館未定」賽事。
 
 ### 圖表 Chart（ECharts）
 - **主題與掛載**：`web/src/lib/chart/theme.ts` 匯出 `chartTheme(mode)`，序列色同 `series-1..5`；背景透明；長條 `barMaxWidth 18`、頂端圓角 6；折線 `smooth 0.3`、線寬 2.5、圓點 6；軸線與刻度不畫、數值軸 splitLine 用 `line` 實線、類別軸不畫格線且標籤不抽稀（`interval: 0`，類別過多時由呼叫端縮減或改橫向長條）；軸標籤附註灰 12px、圖例圓點 14px、tooltip 白卡 12px 圓角／Pop 陰影／無邊線／16px 字，手機不縮小字級。`Chart.svelte` 在瀏覽器端延遲載入並註冊 `tvl-light`／`tvl-dark`，隨系統淺深模式重建主題、隨容器寬度 `ResizeObserver` resize；序列有隊伍語意時由呼叫端改用 `teamPalette().chart`。

@@ -1,3 +1,5 @@
+import venuesJson from '#lib/data/venues.json';
+import type { VenuesData } from '#lib/data/types.js';
 import { latestMatchDay, unplayedMatches } from '#lib/match.js';
 import { requireSeasonGroup } from '#lib/route.js';
 import {
@@ -17,6 +19,8 @@ export const load: PageLoad = ({ params }) => {
 	return {
 		season,
 		group,
+		matches,
+		venues: (venuesJson as VenuesData).venues,
 		latest: latestMatchDay(matches),
 		unplayed: unplayedMatches(matches),
 		note: standings?.note ?? null,
