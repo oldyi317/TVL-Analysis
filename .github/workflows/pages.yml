@@ -1,6 +1,7 @@
 # 靜態站：push 到 main 時匯出 JSON、建置 SvelteKit、部署到 GitHub Pages。
 # 與 daily-crawl.yml（每日更新爬蟲）分開；爬蟲用 GITHUB_TOKEN push .db 不會觸發本 workflow（GitHub 防遞迴規則），
 # 由 daily_update.sh 在 push 後 `gh workflow run pages.yml` 點火。
+# venues job 另行檢查場館表，對不到就開 issue，失敗不擋部署。
 name: pages
 
 on:
@@ -8,10 +9,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -20,6 +18,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -48,9 +50,31 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  venues:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: 列出場館表對不到的寫法
+        run: python -m src.export.venues > "$RUNNER_TEMP/unmatched-venues.json"
+      - name: 有對不到的寫法就開 issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/venue-issue.sh "$RUNNER_TEMP/unmatched-venues.json"
