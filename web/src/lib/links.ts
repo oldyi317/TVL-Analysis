@@ -64,7 +64,9 @@ export function seasonPagePaths(
 ): string[] {
 	return [
 		...matchEntries.filter((entry) => entry.season === season).map((entry) => detailLink(entry, 'matches', entry.game)),
-		...playerEntries.filter((entry) => entry.season === season).map((entry) => detailLink(entry, 'players', entry.player))
+		...playerEntries
+			.filter((entry) => entry.season === season)
+			.map((entry) => detailLink(entry, 'players', entry.player))
 	];
 }
 

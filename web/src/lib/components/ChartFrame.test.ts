@@ -49,7 +49,14 @@ describe('ChartFrame', () => {
 
 	it('兩隊對照時分列兩隊已賽場數，場數相同時合併', () => {
 		const two = (a: number, b: number) =>
-			frame({ option, conclusion: null, games: [{ name: '台電', games: a }, { name: '鳳凰', games: b }] });
+			frame({
+				option,
+				conclusion: null,
+				games: [
+					{ name: '台電', games: a },
+					{ name: '鳳凰', games: b }
+				]
+			});
 		expect(two(3, 2)).toContain('台電 已賽 3 場・鳳凰 已賽 2 場');
 		expect(two(3, 2)).toContain('aria-label="球隊指標對照組內各隊，台電 已賽 3 場・鳳凰 已賽 2 場"');
 		expect(two(3, 3)).toContain('>已賽 3 場<');

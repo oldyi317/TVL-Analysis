@@ -64,7 +64,10 @@
 		};
 		void followHash();
 		window.addEventListener('hashchange', followHash);
-		return () => { active = false; window.removeEventListener('hashchange', followHash); };
+		return () => {
+			active = false;
+			window.removeEventListener('hashchange', followHash);
+		};
 	});
 
 	let current = $state<string>();
@@ -100,8 +103,10 @@
 			if (!section?.isConnected) return;
 			const top = section.getBoundingClientRect().top;
 			if (top > threshold) return;
-			if (top > rowTop + 1) { rowTop = top; active = [i]; }
-			else if (Math.abs(top - rowTop) <= 1) active.push(i);
+			if (top > rowTop + 1) {
+				rowTop = top;
+				active = [i];
+			} else if (Math.abs(top - rowTop) <= 1) active.push(i);
 		});
 		if (!active.some((i) => visibleBoards[i]?.key === current)) {
 			current = visibleBoards[active[0] ?? 0]?.key;
@@ -111,7 +116,10 @@
 		let frame = 0;
 		const onScroll = () => {
 			if (frame) return;
-			frame = requestAnimationFrame(() => { track(); frame = 0; });
+			frame = requestAnimationFrame(() => {
+				track();
+				frame = 0;
+			});
 		};
 		track();
 		window.addEventListener('scroll', onScroll, { passive: true });
@@ -132,7 +140,9 @@
 	<EmptyState title="本季尚無單場數據" hint="單場數據匯入後就會出現" />
 {:else}
 	{#if data.summary?.through_date}
-		<p class="scope">例行賽統計至 {formatThroughDate(data.summary.through_date)} · 共 {data.summary.games} 場 · 不含黃金決勝局</p>
+		<p class="scope">
+			例行賽統計至 {formatThroughDate(data.summary.through_date)} · 共 {data.summary.games} 場 · 不含黃金決勝局
+		</p>
 	{/if}
 	<SeasonChampions boards={data.boards} season={data.season.name} group={data.group} />
 	<div class="segments" role="group" aria-label="榜單類型">
@@ -141,14 +151,26 @@
 	</div>
 	<div class="positions" role="group" aria-label="位置">
 		{#each POSITION_FILTERS as pos (pos.code ?? 'all')}
-			<button type="button" class="chip" aria-pressed={position === pos.code ? 'true' : 'false'} onclick={() => selectPosition(pos.code)}>
+			<button
+				type="button"
+				class="chip"
+				aria-pressed={position === pos.code ? 'true' : 'false'}
+				onclick={() => selectPosition(pos.code)}
+			>
 				{pos.label}
 			</button>
 		{/each}
 	</div>
 	<nav class="items" aria-label="{segmentLabel}項目" bind:this={itemNav}>
 		{#each visibleBoards as board (board.key)}
-			<a class="chip" href="#b-{board.key}" aria-current={(current ?? visibleBoards[0]?.key) === board.key ? 'location' : undefined} onclick={() => (current = board.key)}>{board.label}</a>
+			<a
+				class="chip"
+				href="#b-{board.key}"
+				aria-current={(current ?? visibleBoards[0]?.key) === board.key ? 'location' : undefined}
+				onclick={() => (current = board.key)}
+			>
+				{board.label}
+			</a>
 		{/each}
 	</nav>
 	<div class="boards">
@@ -173,7 +195,12 @@
 			{#snippet controls()}
 				<div class="techniques" role="group" aria-label="選擇量率散點技術">
 					{#each VOLUME_RATE_TECHNIQUES as t (t.key)}
-						<button type="button" class="chip" aria-pressed={technique === t.key ? 'true' : 'false'} onclick={() => (technique = t.key)}>
+						<button
+							type="button"
+							class="chip"
+							aria-pressed={technique === t.key ? 'true' : 'false'}
+							onclick={() => (technique = t.key)}
+						>
 							{t.label}
 						</button>
 					{/each}
@@ -235,7 +262,9 @@
 		font-weight: 700;
 		cursor: pointer;
 	}
-	.segments button:hover { color: var(--text); }
+	.segments button:hover {
+		color: var(--text);
+	}
 	.segments button[aria-pressed='true'] {
 		background: var(--surface);
 		color: var(--accent);
@@ -243,7 +272,10 @@
 		outline: 1px solid var(--card-edge);
 		outline-offset: -1px;
 	}
-	.segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+	.segments button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
 
 	.items {
 		position: sticky;
@@ -267,8 +299,13 @@
 			display: none;
 		}
 	}
-	.items a { flex: none; }
-	.board-anchor { min-inline-size: 0; scroll-margin-block-start: calc(var(--shell-top) + var(--tap) + 2 * var(--space-2) + var(--space-4)); }
+	.items a {
+		flex: none;
+	}
+	.board-anchor {
+		min-inline-size: 0;
+		scroll-margin-block-start: calc(var(--shell-top) + var(--tap) + 2 * var(--space-2) + var(--space-4));
+	}
 
 	.boards {
 		display: grid;
@@ -299,7 +336,9 @@
 		.boards {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
-		.wide { grid-column: span 2; }
+		.wide {
+			grid-column: span 2;
+		}
 	}
 
 	@media (min-width: 64rem) {

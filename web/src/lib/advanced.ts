@@ -54,7 +54,7 @@ const RATE_METRICS: ReadonlySet<string> = new Set([
 export const isRateMetric = (key: string) => RATE_METRICS.has(key);
 
 export const formatMetricValue = (key: string, value: number | null): string =>
-	value === null ? '—' : (isRateMetric(key) ? `${value}%` : String(value));
+	value === null ? '—' : isRateMetric(key) ? `${value}%` : String(value);
 
 export type HeadlineStat = {
 	label: string;
@@ -74,9 +74,10 @@ const metricHeadline = (key: MetricKey, advanced?: HeadlineAdvanced): HeadlineSt
 	const value = metric?.value ?? null;
 	let detail = null;
 	if (metric && value !== null) {
-		detail = key === 'blocks_per_set'
-			? `攔網 ${metric.numerator}／球隊 ${metric.denominator} 局`
-			: rateDetail(key, metric.numerator, metric.denominator);
+		detail =
+			key === 'blocks_per_set'
+				? `攔網 ${metric.numerator}／球隊 ${metric.denominator} 局`
+				: rateDetail(key, metric.numerator, metric.denominator);
 	}
 	return { label: METRIC_LABELS[key], value: formatMetricValue(key, value), detail };
 };
@@ -90,27 +91,23 @@ const count = (label: string, value: number): HeadlineStat => ({
 const blockPoints = (s: PlayerSeason) => count(STAT_LABELS.block_points, s.block_points);
 
 const HEADLINES: Record<string, (s: PlayerSeason, a?: HeadlineAdvanced) => HeadlineStat[]> = {
-	S: (s, a) => [
-		metricHeadline('set_excellent_rate', a),
-		metricHeadline('dig_excellent_rate', a),
-		blockPoints(s)
-	],
+	S: (s, a) => [metricHeadline('set_excellent_rate', a), metricHeadline('dig_excellent_rate', a), blockPoints(s)],
 	L: (_, a) => [
 		metricHeadline('receive_excellent_rate', a),
 		metricHeadline('dig_excellent_rate', a),
 		count('防守總次數', a?.ratios.defense_load.value ?? 0)
 	],
-	OH: (s, a) => [
-		metricHeadline('attack_success_rate', a),
-		metricHeadline('receive_excellent_rate', a),
-		blockPoints(s)
-	],
+	OH: (s, a) => [metricHeadline('attack_success_rate', a), metricHeadline('receive_excellent_rate', a), blockPoints(s)],
 	MB: (s, a) => [
 		...(a && a.ratios.blocks_per_set.value !== null ? [metricHeadline('blocks_per_set', a)] : []),
 		metricHeadline('attack_success_rate', a),
 		blockPoints(s)
 	],
-	OP: (s, a) => [metricHeadline('attack_success_rate', a), count(STAT_LABELS.attack_points, s.attack_points), blockPoints(s)]
+	OP: (s, a) => [
+		metricHeadline('attack_success_rate', a),
+		count(STAT_LABELS.attack_points, s.attack_points),
+		blockPoints(s)
+	]
 };
 
 const scoringHeadlines = (s: PlayerSeason) => [
@@ -119,7 +116,10 @@ const scoringHeadlines = (s: PlayerSeason) => [
 	count(STAT_LABELS.serve_points, s.serve_points)
 ];
 
-export function headlineStats(season: PlayerSeason, advanced?: HeadlineAdvanced | null): {
+export function headlineStats(
+	season: PlayerSeason,
+	advanced?: HeadlineAdvanced | null
+): {
 	items: HeadlineStat[];
 	fewSets: boolean;
 } {
@@ -145,22 +145,20 @@ export function findDistribution(
 	group: Group,
 	position: string
 ): PositionDistribution | undefined {
-	return data.distributions.find(
-		(d) => d.cup_id === cupId && d.group === group && d.position === position
-	);
+	return data.distributions.find((d) => d.cup_id === cupId && d.group === group && d.position === position);
 }
 
-export const prPoolNote = (positionText: string) =>
-	`與本季同組別${positionText}中，該項次數達浮動門檻的球員比較`;
+export const prPoolNote = (positionText: string) => `與本季同組別${positionText}中，該項次數達浮動門檻的球員比較`;
 
 export function distributionSummary(dist: MetricDistribution, playerValue: number | null, metric: MetricKey): string {
 	const first = playerValue === null ? -1 : dist.values.indexOf(playerValue);
 	const last = playerValue === null ? -1 : dist.values.lastIndexOf(playerValue);
-	const place = first < 0
-		? '本人無組內位置'
-		: first === last
-			? `由低到高第 ${first + 1} 位`
-			: `由低到高第 ${first + 1}–${last + 1} 位（同值 ${last - first + 1} 人）`;
+	const place =
+		first < 0
+			? '本人無組內位置'
+			: first === last
+				? `由低到高第 ${first + 1} 位`
+				: `由低到高第 ${first + 1}–${last + 1} 位（同值 ${last - first + 1} 人）`;
 	return `${METRIC_LABELS[metric]}：本人 ${playerValue === null ? '無數據' : formatMetricValue(metric, playerValue)}；同位置 ${dist.values.length} 人，${place}；中位數 ${dist.median === null ? '無數據' : formatMetricValue(metric, dist.median)}。`;
 }
 
@@ -175,7 +173,9 @@ export function distributionOption(
 		tooltip: {
 			trigger: 'item',
 			lines: ({ name, value, data }) => [
-				`由低到高第 ${name} 位`, `${metricLabel}：${value}`, ...(data.isPlayer ? [{ bold: mark }] : [])
+				`由低到高第 ${name} 位`,
+				`${metricLabel}：${value}`,
+				...(data.isPlayer ? [{ bold: mark }] : [])
 			]
 		},
 		xAxis: {
@@ -211,9 +211,7 @@ export function distributionOption(
 
 type PoolFields = Pick<PlayerAdvancedEntry, 'below_threshold' | 'position'>;
 
-export function inPrPool(
-	advanced: PoolFields | null | undefined
-): advanced is PoolFields & { position: string } {
+export function inPrPool(advanced: PoolFields | null | undefined): advanced is PoolFields & { position: string } {
 	return !!advanced && !advanced.below_threshold && advanced.position !== null;
 }
 
@@ -244,9 +242,13 @@ export type PlayerGame = GameLogEntry & {
 };
 
 export const toGameStats = ({
-	player_id: _p, team_id: _t, jersey_number: _j, position: _pos, metrics: _metrics, ...stats
-}: StatRow & Partial<Pick<RegularStatRow, 'metrics'>>): GameStats =>
-	stats;
+	player_id: _p,
+	team_id: _t,
+	jersey_number: _j,
+	position: _pos,
+	metrics: _metrics,
+	...stats
+}: StatRow & Partial<Pick<RegularStatRow, 'metrics'>>): GameStats => stats;
 
 type TrendValue = { value: number | null; detail: string | null };
 
@@ -360,8 +362,9 @@ export function playerGameLog(
 		const side = homeRow ? 'home' : 'away';
 		const winner = winnerSide(match.sets);
 		const [homeSets, awaySets] = setsWon(match.sets);
-		const goldenRow = game.golden_set?.home.find((r) => r.player_id === playerId)
-			?? game.golden_set?.away.find((r) => r.player_id === playerId);
+		const goldenRow =
+			game.golden_set?.home.find((r) => r.player_id === playerId) ??
+			game.golden_set?.away.find((r) => r.player_id === playerId);
 		log.push({
 			gameId: game.game_id,
 			date: match.date,

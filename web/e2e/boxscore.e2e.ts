@@ -32,9 +32,8 @@ const boxData = JSON.parse(readFileSync('src/lib/data/box_scores.json', 'utf8'))
 const picked = findSeason('boxscores');
 const noBox = '所有賽季的男子組都沒有單場數據';
 const games: Game[] = picked
-	? boxData.box_scores.find(
-			(g: { cup_id: number; group: string }) => g.cup_id === picked.cupId && g.group === 'men'
-		).games
+	? boxData.box_scores.find((g: { cup_id: number; group: string }) => g.cup_id === picked.cupId && g.group === 'men')
+			.games
 	: [];
 const season = picked?.season ?? '';
 const sample: Game | undefined = games[0];
@@ -43,8 +42,7 @@ const playersData = JSON.parse(readFileSync('src/lib/data/players.json', 'utf8')
 const firstHome = sample?.home[0];
 const firstName: string = firstHome
 	? (playersData.players.find(
-			(p: { group: string; player_id: number }) =>
-				p.group === 'men' && p.player_id === firstHome.player_id
+			(p: { group: string; player_id: number }) => p.group === 'men' && p.player_id === firstHome.player_id
 		)?.name ?? `球員 #${firstHome.player_id}`)
 	: '';
 
@@ -125,7 +123,9 @@ test.describe('手機', () => {
 		await expect(page.getByRole('heading', { name: '單場前三名' })).toHaveCount(0);
 	});
 
-	test('賽後對戰比較（男子、女子、五局）：位置、表頭、數字與單場數據及逐局比分一致，375px 無橫向捲動', async ({ page }) => {
+	test('賽後對戰比較（男子、女子、五局）：位置、表頭、數字與單場數據及逐局比分一致，375px 無橫向捲動', async ({
+		page
+	}) => {
 		const menGame = bothSidesGames.findLast((g) => g.group === 'men');
 		const womenGame = bothSidesGames.findLast((g) => g.group === 'women');
 		const fiveSetGame = bothSidesGames.findLast((g) => g.match.sets.length === 5);
@@ -161,9 +161,7 @@ test.describe('手機', () => {
 					})
 				),
 				page.locator('.sets-table tr.total td').allTextContents(),
-				page.evaluate(
-					() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-				)
+				page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 			]);
 
 			expect(headings.slice(0, 4)).toEqual(['逐局比分', '賽後對戰比較', '單場前三名', '單場數據']);
@@ -241,8 +239,12 @@ test.describe('手機', () => {
 		// 單場前三名也只算正賽單場數據，不含黃金決勝局
 		const boxTables = page.getByRole('table', { name: /單場數據$/ });
 		const regularTopTotal = Math.max(
-			...(await boxTables.nth(0).locator('tbody tr.main td:nth-child(3)').allTextContents()).map((t) => Number(t.trim())),
-			...(await boxTables.nth(1).locator('tbody tr.main td:nth-child(3)').allTextContents()).map((t) => Number(t.trim()))
+			...(await boxTables.nth(0).locator('tbody tr.main td:nth-child(3)').allTextContents()).map((t) =>
+				Number(t.trim())
+			),
+			...(await boxTables.nth(1).locator('tbody tr.main td:nth-child(3)').allTextContents()).map((t) =>
+				Number(t.trim())
+			)
 		);
 		const topScoreFirst = page
 			.getByRole('table', { name: '得分單場前三名', exact: true })
@@ -252,7 +254,9 @@ test.describe('手機', () => {
 		await expect(topScoreFirst).toHaveText(String(regularTopTotal));
 	});
 
-	test('單場前三名（男子、女子、舊賽季）：四項前三名與單場數據表一致、可連到球員頁、375px 無橫向捲動', async ({ page }) => {
+	test('單場前三名（男子、女子、舊賽季）：四項前三名與單場數據表一致、可連到球員頁、375px 無橫向捲動', async ({
+		page
+	}) => {
 		const menGame = bothSidesGames.findLast((g) => g.group === 'men');
 		const womenGame = bothSidesGames.findLast((g) => g.group === 'women');
 		const oldSeasonGame = bothSidesGames.find((g) => g.cupId < seasonsData.current_cup_id);
@@ -292,9 +296,7 @@ test.describe('手機', () => {
 							[
 								table.getAttribute('aria-label')!,
 								{
-									headers: Array.from(table.querySelectorAll('thead th[scope="col"]'), (th) =>
-										th.textContent!.trim()
-									),
+									headers: Array.from(table.querySelectorAll('thead th[scope="col"]'), (th) => th.textContent!.trim()),
 									rows: Array.from(table.querySelectorAll('tbody tr'), (tr) => ({
 										rank: Number(tr.querySelector('td.rank')!.textContent!.trim()),
 										name: tr.querySelector('.name')!.textContent!.trim(),
@@ -305,9 +307,7 @@ test.describe('手機', () => {
 							] as const
 					)
 				),
-				page.evaluate(
-					() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-				)
+				page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 			]);
 
 			expect(boxSides).toHaveLength(2);

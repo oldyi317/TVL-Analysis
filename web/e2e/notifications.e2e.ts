@@ -47,64 +47,67 @@ async function setup(page: Page, fake: Fake = {}) {
 		server.calls.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
 		await route.fulfill({ status: server.status, headers, json: server.json });
 	});
-	await page.addInitScript((o) => {
-		/* eslint-disable @typescript-eslint/no-explicit-any */
-		const w = window as any;
-		if (o.noPush) delete w.PushManager;
-		const session = sessionStorage;
-		if (!session.getItem('fake.init')) {
-			session.setItem('fake.init', '1');
-			session.setItem('fake.permission', o.permission);
-			if (o.subscribed) session.setItem('fake.sub', '1');
-		}
-		const log = (entry: string) => {
-			const all = JSON.parse(session.getItem('fake.log') ?? '[]');
-			all.push(entry);
-			session.setItem('fake.log', JSON.stringify(all));
-		};
-		class FakeNotification {
-			constructor() {
-				log('new Notification');
+	await page.addInitScript(
+		(o) => {
+			/* eslint-disable @typescript-eslint/no-explicit-any */
+			const w = window as any;
+			if (o.noPush) delete w.PushManager;
+			const session = sessionStorage;
+			if (!session.getItem('fake.init')) {
+				session.setItem('fake.init', '1');
+				session.setItem('fake.permission', o.permission);
+				if (o.subscribed) session.setItem('fake.sub', '1');
 			}
-			static get permission() {
-				return session.getItem('fake.permission');
-			}
-			static async requestPermission() {
-				// 使用者啟動狀態會延續幾秒，延後呼叫也是 true；window.event 只在事件派送當下有值
-				log(`requestPermission:${w.event?.type ?? 'outside-event'}`);
-				session.setItem('fake.permission', o.asked);
-				return o.asked;
-			}
-		}
-		Object.defineProperty(w, 'Notification', { value: FakeNotification, configurable: true, writable: true });
-		const endpoint = 'https://fcm.googleapis.com/fcm/send/fake';
-		const subscription = {
-			endpoint,
-			toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh: 'p', auth: 'a' } }),
-			unsubscribe: async () => {
-				log('sub.unsubscribe');
-				session.removeItem('fake.sub');
-				return true;
-			}
-		};
-		const registration = {
-			pushManager: {
-				getSubscription: async () => (session.getItem('fake.sub') ? subscription : null),
-				subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
-					log(`subscribe:${options.userVisibleOnly}:${options.applicationServerKey.length}`);
-					session.setItem('fake.sub', '1');
-					return subscription;
+			const log = (entry: string) => {
+				const all = JSON.parse(session.getItem('fake.log') ?? '[]');
+				all.push(entry);
+				session.setItem('fake.log', JSON.stringify(all));
+			};
+			class FakeNotification {
+				constructor() {
+					log('new Notification');
+				}
+				static get permission() {
+					return session.getItem('fake.permission');
+				}
+				static async requestPermission() {
+					// 使用者啟動狀態會延續幾秒，延後呼叫也是 true；window.event 只在事件派送當下有值
+					log(`requestPermission:${w.event?.type ?? 'outside-event'}`);
+					session.setItem('fake.permission', o.asked);
+					return o.asked;
 				}
 			}
-		};
-		Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve(registration) });
-		(navigator.serviceWorker as any).getRegistration = async () => registration;
-		try {
-			if (o.prefs && !localStorage.getItem('tvl.push.prefs')) {
-				localStorage.setItem('tvl.push.prefs', JSON.stringify(o.prefs));
-			}
-		} catch {}
-	}, { permission: 'default', asked: 'granted', ...fake });
+			Object.defineProperty(w, 'Notification', { value: FakeNotification, configurable: true, writable: true });
+			const endpoint = 'https://fcm.googleapis.com/fcm/send/fake';
+			const subscription = {
+				endpoint,
+				toJSON: () => ({ endpoint, expirationTime: null, keys: { p256dh: 'p', auth: 'a' } }),
+				unsubscribe: async () => {
+					log('sub.unsubscribe');
+					session.removeItem('fake.sub');
+					return true;
+				}
+			};
+			const registration = {
+				pushManager: {
+					getSubscription: async () => (session.getItem('fake.sub') ? subscription : null),
+					subscribe: async (options: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => {
+						log(`subscribe:${options.userVisibleOnly}:${options.applicationServerKey.length}`);
+						session.setItem('fake.sub', '1');
+						return subscription;
+					}
+				}
+			};
+			Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve(registration) });
+			(navigator.serviceWorker as any).getRegistration = async () => registration;
+			try {
+				if (o.prefs && !localStorage.getItem('tvl.push.prefs')) {
+					localStorage.setItem('tvl.push.prefs', JSON.stringify(o.prefs));
+				}
+			} catch {}
+		},
+		{ permission: 'default', asked: 'granted', ...fake }
+	);
 	return server;
 }
 

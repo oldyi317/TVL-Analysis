@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { positionLabel, type SeasonTeam } from '#lib/site.js';
 
-	let {
-		player
-	}: { player: { name: string; number: number | null; position: string | null; team: SeasonTeam } } =
+	let { player }: { player: { name: string; number: number | null; position: string | null; team: SeasonTeam } } =
 		$props();
 </script>
 

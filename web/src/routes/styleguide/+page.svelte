@@ -199,7 +199,10 @@
 <SiteHead title="樣式指南｜VStat 企排" />
 
 <h1>樣式指南</h1>
-<p class="lead">本頁把設計 token 與元件用真實球隊資料擺出來，供簽核用。球隊是真的；比分、戰績、球員與圖表數字都是示意資料，不是真實結果。</p>
+<p class="lead">
+	本頁把設計 token
+	與元件用真實球隊資料擺出來，供簽核用。球隊是真的；比分、戰績、球員與圖表數字都是示意資料，不是真實結果。
+</p>
 
 <section id="colors">
 	<h2>色彩</h2>
@@ -336,10 +339,7 @@
 	<h3 class="sub">{demoSeason.name} {GROUP_LABEL.men}</h3>
 	<StandingsTable rows={menStandings} extendedSets />
 	<h3 class="sub">2024-25 {GROUP_LABEL.women}</h3>
-	<StandingsTable
-		rows={womenStandings2024}
-		note="2024-25 女子組官網只收錄 8 場賽事，戰績不完整"
-	/>
+	<StandingsTable rows={womenStandings2024} note="2024-25 女子組官網只收錄 8 場賽事，戰績不完整" />
 </section>
 
 <section>

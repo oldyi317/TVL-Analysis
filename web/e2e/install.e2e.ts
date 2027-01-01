@@ -1,6 +1,16 @@
 import { type Page } from '@playwright/test';
 import { UA } from '../src/lib/installGuide.fixtures.js';
-import { BASE, asStandalone, currentSeason as current, openMoreSheet, seasonButton, topBar, groupLink, expect, test } from './helpers.js';
+import {
+	BASE,
+	asStandalone,
+	currentSeason as current,
+	openMoreSheet,
+	seasonButton,
+	topBar,
+	groupLink,
+	expect,
+	test
+} from './helpers.js';
 
 const URL_PATH = `${BASE}/notifications/`;
 const NAME = '通知';
@@ -8,7 +18,8 @@ const INSTALL_ROW = '加到主畫面';
 const INSTALL = '安裝 VStat 企排';
 
 // 這兩種引導只在瀏覽器不支援推播時出現；e2e 的 Chromium 支援，所以拿掉 PushManager
-const withoutPush = (page: Page) => page.addInitScript(() => void delete (window as { PushManager?: unknown }).PushManager);
+const withoutPush = (page: Page) =>
+	page.addInitScript(() => void delete (window as { PushManager?: unknown }).PushManager);
 
 const installButton = (page: Page) => page.getByRole('button', { name: INSTALL });
 const steps = (page: Page) => page.locator('main ol > li');

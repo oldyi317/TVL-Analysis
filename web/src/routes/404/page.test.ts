@@ -5,9 +5,7 @@ import Layout from '../+layout.svelte';
 import Page from './+page.svelte';
 
 describe('404 頁', () => {
-	const context = new Map([
-		['__request__', { page: { url: new URL('/404', 'http://localhost') } }]
-	]);
+	const context = new Map([['__request__', { page: { url: new URL('/404', 'http://localhost') } }]]);
 	const { head, body } = render(Page, { context });
 
 	it('顯示「找不到這頁」並有回首頁連結', () => {

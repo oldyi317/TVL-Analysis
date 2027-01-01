@@ -20,7 +20,7 @@ const sets: [number, number][] = [
 	[23, 25],
 	[25, 18],
 	[25, 27],
-	[15, 11],
+	[15, 11]
 ];
 
 describe('isPlayed', () => {
@@ -44,7 +44,14 @@ describe('setsWon', () => {
 describe('winnerSide', () => {
 	it('贏三局的一方是勝方', () => {
 		expect(winnerSide(sets)).toBe('home');
-		expect(winnerSide([[20, 25], [18, 25], [25, 23], [22, 25]])).toBe('away');
+		expect(
+			winnerSide([
+				[20, 25],
+				[18, 25],
+				[25, 23],
+				[22, 25]
+			])
+		).toBe('away');
 	});
 	it('未開打沒有勝方', () => {
 		expect(winnerSide([])).toBeNull();
@@ -178,8 +185,16 @@ describe('headToHead', () => {
 		sets: s,
 		golden_set: golden
 	});
-	const win: [number, number][] = [[25, 20], [25, 20], [25, 20]];
-	const lose: [number, number][] = [[20, 25], [20, 25], [20, 25]];
+	const win: [number, number][] = [
+		[25, 20],
+		[25, 20],
+		[25, 20]
+	];
+	const lose: [number, number][] = [
+		[20, 25],
+		[20, 25],
+		[20, 25]
+	];
 
 	it('不分主客場，算兩隊本季交手各贏幾場', () => {
 		const matches = [game(1, 2, win), game(2, 1, win), game(2, 1, lose), game(1, 3, win)];

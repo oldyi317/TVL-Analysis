@@ -30,10 +30,7 @@ const hasGameLog = (a: Adv) => listed(cup, a.group, a.player_id);
 
 const played = (a: Adv) =>
 	players.some(
-		(p) =>
-			p.group === a.group &&
-			p.player_id === a.player_id &&
-			p.seasons.some((s) => s.cup_id === cup && s.games > 0)
+		(p) => p.group === a.group && p.player_id === a.player_id && p.seasons.some((s) => s.cup_id === cup && s.games > 0)
 	);
 const pick = (below: boolean) =>
 	advanced.find(
@@ -80,7 +77,10 @@ test('同位置分佈切換指標後圖表會重畫', async ({ page }) => {
 		before = await snapshot();
 		expect(before).toBe(prev);
 	}).toPass({ timeout: 10000 });
-	const prNote = page.locator('section', { has: page.getByRole('table', { name: 'PR 值' }) }).locator('p.sub').first();
+	const prNote = page
+		.locator('section', { has: page.getByRole('table', { name: 'PR 值' }) })
+		.locator('p.sub')
+		.first();
 	await expect(prNote).toContainText('中，該項次數達浮動門檻的球員比較');
 	const noteBefore = await prNote.innerText();
 	await page.getByRole('button', { name: '防守負荷', exact: true }).click();
@@ -118,7 +118,8 @@ test('逐場趨勢預設依主要位置選指標，可切換其他指標', async
 const BLOCK_LABELS = ['每局攔網', '場均攔網', '攔網得分'];
 const pickAt = (match: (position: string) => boolean) =>
 	advanced.find(
-		(x) => x.cup_id === cup && !x.below_threshold && x.position !== null && match(x.position) && played(x) && hasGameLog(x)
+		(x) =>
+			x.cup_id === cup && !x.below_threshold && x.position !== null && match(x.position) && played(x) && hasGameLog(x)
 	);
 
 test('非自由（L）球員的 PR 表、分佈與趨勢可選場均攔網／攔網得分', async ({ page }) => {
@@ -175,9 +176,7 @@ const expectedReason = (a: Adv) => {
 };
 
 test('沒有 PR 值的球員（未達浮動門檻或無位置）展開後看到說明', async ({ page }) => {
-	const a = advanced.find(
-		(x) => x.cup_id === cup && (x.below_threshold || x.position === null) && played(x)
-	);
+	const a = advanced.find((x) => x.cup_id === cup && (x.below_threshold || x.position === null) && played(x));
 	skipIf(!a, '稀有樣本', '用於比對的賽季沒有未達浮動門檻或無位置的出賽球員');
 	await open(page, a!);
 	await expect(page.getByRole('note').filter({ hasText: expectedReason(a!) })).toBeVisible();
@@ -234,12 +233,17 @@ test('趨勢表格包含最新一場數值，切換指標後摘要與表格同�
 	const count = await rows.count();
 	const date = await rows.last().getByRole('rowheader').innerText();
 	const value = await rows.last().getByRole('cell').first().innerText();
-	await expect(section.getByRole('img')).toHaveAttribute('aria-label', `得分逐場趨勢折線圖：共 ${count} 場，最新一場 ${date}：${value}。`);
+	await expect(section.getByRole('img')).toHaveAttribute(
+		'aria-label',
+		`得分逐場趨勢折線圖：共 ${count} 場，最新一場 ${date}：${value}。`
+	);
 	await section.getByRole('button', { name: '攻擊成功率', exact: true }).click();
 	await expect(table).toHaveAccessibleName('逐場趨勢：攻擊成功率');
 	await expect(table.getByRole('columnheader', { name: '攻擊成功率' })).toBeVisible();
 	await expect(section.getByRole('img')).toHaveAttribute('aria-label', /攻擊成功率逐場趨勢折線圖：共 \d+ 場，最新一場/);
-	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+	).toBeLessThanOrEqual(0);
 });
 
 test('整季技術統計全為 0 的球員：寫尚無上場紀錄，逐場趨勢也不畫圖', async ({ page }) => {

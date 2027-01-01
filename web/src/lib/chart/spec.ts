@@ -39,13 +39,15 @@ function isPlainObject(value: unknown): value is Obj {
 
 // 寬圖需逐一還原窄圖改過的值，避免容器放大後仍沿用窄圖設定。
 function wideValues(narrow: Obj, main: unknown, parent = ''): Obj {
-	return Object.fromEntries(Object.entries(narrow).map(([key, value]) => {
-		const path = parent ? parent + '.' + key : key;
-		const wide = isPlainObject(main) && Object.hasOwn(main, key) ? main[key] : undefined;
-		if (isPlainObject(value)) return [key, wideValues(value, wide, path)];
-		if (wide === undefined) throw new Error('主設定缺少 ' + path);
-		return [key, wide];
-	}));
+	return Object.fromEntries(
+		Object.entries(narrow).map(([key, value]) => {
+			const path = parent ? parent + '.' + key : key;
+			const wide = isPlainObject(main) && Object.hasOwn(main, key) ? main[key] : undefined;
+			if (isPlainObject(value)) return [key, wideValues(value, wide, path)];
+			if (wide === undefined) throw new Error('主設定缺少 ' + path);
+			return [key, wide];
+		})
+	);
 }
 
 export function chartOption<D>(spec: ChartSpec<D>): ChartOption {
@@ -60,15 +62,18 @@ export function chartOption<D>(spec: ChartSpec<D>): ChartOption {
 	const bottomAt = (width: number) => bottoms.filter((tier) => tier.minWidth <= width).at(-1)!.bottom;
 	const option: Obj = {
 		tooltip: tooltipOption(spec.tooltip),
-		xAxis: spec.xAxis, yAxis: spec.yAxis, series: spec.series,
+		xAxis: spec.xAxis,
+		yAxis: spec.yAxis,
+		series: spec.series,
 		grid: { top: 24, right: 16, bottom: bottoms.at(-1)!.bottom, left: 8, containLabel: true, ...spec.grid },
 		legend: legend ? { data: [...legend], bottom: 0 } : { show: false, bottom: 0 }
 	};
 	const narrow = spec.narrow;
 	const wide = narrow && wideValues(narrow, option);
 	// 每個容器寬度只落在一段，每段帶齊會變的值，不靠 media 的套用順序
-	const starts = [...new Set([...bottoms.map((tier) => tier.minWidth), ...(narrow ? [NARROW_MAX + 1] : [])])]
-		.sort((a, b) => a - b);
+	const starts = [...new Set([...bottoms.map((tier) => tier.minWidth), ...(narrow ? [NARROW_MAX + 1] : [])])].sort(
+		(a, b) => a - b
+	);
 	if (starts.length > 1) {
 		option.media = starts.map((start, i) => {
 			const changes = start <= NARROW_MAX ? narrow : wide;

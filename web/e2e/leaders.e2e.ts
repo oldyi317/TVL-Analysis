@@ -29,9 +29,12 @@ test('七項跳轉、吸頂 chip 與捲動的當前項目', async ({ page }) => 
 
 // 每個組別與寬度各自一個測試：六次整頁載入擠在同一個測試裡，整套並行時會把 30 秒用完（#257）
 for (const group of ['men', 'women']) {
-	const data = entries.filter((e: { group: string }) => e.group === group)
+	const data = entries
+		.filter((e: { group: string }) => e.group === group)
 		.sort((a: { cup_id: number }, b: { cup_id: number }) => b.cup_id - a.cup_id)[0];
-	const longest = data.boards[0].rows.reduce((a: { name: string }, b: { name: string }) => a.name.length >= b.name.length ? a : b);
+	const longest = data.boards[0].rows.reduce((a: { name: string }, b: { name: string }) =>
+		a.name.length >= b.name.length ? a : b
+	);
 	for (const width of [390, 768, 1440]) {
 		test(`${group === 'men' ? '男' : '女'}子組寬 ${width}px：長姓名、四王首屏與深淺模式`, async ({ page }) => {
 			await page.setViewportSize({ width, height: 900 });
@@ -50,21 +53,29 @@ for (const group of ['men', 'women']) {
 				await expect(expand).toHaveAttribute('aria-expanded', 'true');
 			}
 			await expect(first.getByRole('link', { name: longest.name, exact: true })).toBeVisible();
-			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+			).toBeLessThanOrEqual(0);
 			await page.getByRole('button', { name: '比率榜', exact: true }).click();
 			await expect(page.getByRole('navigation', { name: '比率榜項目' }).getByRole('link')).toHaveCount(11);
-			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+			).toBeLessThanOrEqual(0);
 		});
 
 		test(`${group === 'men' ? '男' : '女'}子組寬 ${width}px：比率榜長姓名完整顯示`, async ({ page }) => {
-			const rateRows = data.boards.filter((b: { kind: string; rows: unknown[] }) => b.kind === 'rate' && b.rows.length > 0);
+			const rateRows = data.boards.filter(
+				(b: { kind: string; rows: unknown[] }) => b.kind === 'rate' && b.rows.length > 0
+			);
 			skipIf(!rateRows.length, '季節', '該組本季比率榜尚無球員達門檻');
 			await page.setViewportSize({ width, height: 900 });
 			await page.emulateMedia({ colorScheme: width === 768 ? 'dark' : 'light' });
 			await page.goto(`${BASE}/${seasonName(data.cup_id)}/${group}/leaders/`);
 			await page.getByRole('button', { name: '比率榜', exact: true }).click();
 			const rateBoard = rateRows.at(-1)!;
-			const rateLongest = rateBoard.rows.reduce((a: { name: string }, b: { name: string }) => a.name.length >= b.name.length ? a : b);
+			const rateLongest = rateBoard.rows.reduce((a: { name: string }, b: { name: string }) =>
+				a.name.length >= b.name.length ? a : b
+			);
 			const rateCard = page.locator(`#b-${rateBoard.key}`);
 			const rateExpand = rateCard.getByRole('button');
 			if (await rateExpand.count()) {
@@ -72,7 +83,9 @@ for (const group of ['men', 'women']) {
 				await expect(rateExpand).toHaveAttribute('aria-expanded', 'true');
 			}
 			await expect(rateCard.getByRole('link', { name: rateLongest.name, exact: true })).toBeVisible();
-			expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+			).toBeLessThanOrEqual(0);
 		});
 	}
 }
@@ -80,33 +93,47 @@ for (const group of ['men', 'women']) {
 // 側欄出現後內容欄變窄，1440px 以上才放得下三張卡（#353）
 test('各寬度的欄數：側欄出現後到 1440px 之前維持兩欄', async ({ page }) => {
 	await page.goto(url);
-	for (const [width, expected] of [[320, 1], [640, 2], [1023, 2], [1024, 2], [1280, 2], [1366, 2], [1440, 3]]) {
+	for (const [width, expected] of [
+		[320, 1],
+		[640, 2],
+		[1023, 2],
+		[1024, 2],
+		[1280, 2],
+		[1366, 2],
+		[1440, 3]
+	]) {
 		await page.setViewportSize({ width, height: 900 });
-		const columns = await page.locator('.boards').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+		const columns = await page
+			.locator('.boards')
+			.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
 		expect(columns, `寬 ${width}px 的欄數`).toBe(expected);
 	}
 });
 
 test('各寬度下稱號榜每一列的姓名完整顯示或至少留五個字寬，稱號標籤不超出球員欄', async ({ page }) => {
-	const titled = entry.boards.filter((b: { key: string; rows: { title?: string }[] }) => b.key !== 'total_points' && b.rows[0]?.title);
+	const titled = entry.boards.filter(
+		(b: { key: string; rows: { title?: string }[] }) => b.key !== 'total_points' && b.rows[0]?.title
+	);
 	expect(titled.length).toBeGreaterThan(0);
 	await page.goto(url);
 	// 1100 是兩欄裡標籤留在姓名那一行、姓名最窄的寬度
 	for (const width of [320, 375, 390, 640, 768, 1023, 1024, 1100, 1280, 1366, 1440]) {
 		await page.setViewportSize({ width, height: 900 });
 		for (const board of titled) {
-			const rows = await page.locator(`#b-${board.key} tbody tr`).evaluateAll((trs) => trs.map((tr) => {
-				const name = tr.querySelector('.name')!;
-				const tag = tr.querySelector('.tag');
-				const player = tr.querySelector('a')!.getBoundingClientRect();
-				return {
-					name: name.textContent,
-					shown: name.clientWidth,
-					full: name.scrollWidth,
-					height: tr.getBoundingClientRect().height,
-					tagOverflow: tag ? Math.round(tag.getBoundingClientRect().right - player.right) : 0
-				};
-			}));
+			const rows = await page.locator(`#b-${board.key} tbody tr`).evaluateAll((trs) =>
+				trs.map((tr) => {
+					const name = tr.querySelector('.name')!;
+					const tag = tr.querySelector('.tag');
+					const player = tr.querySelector('a')!.getBoundingClientRect();
+					return {
+						name: name.textContent,
+						shown: name.clientWidth,
+						full: name.scrollWidth,
+						height: tr.getBoundingClientRect().height,
+						tagOverflow: tag ? Math.round(tag.getBoundingClientRect().right - player.right) : 0
+					};
+				})
+			);
 			expect(rows[0].name).toBe(board.rows[0].name);
 			for (const row of rows) {
 				const where = `寬 ${width}px ${board.label}「${row.name}」`;
@@ -122,7 +149,9 @@ test('各寬度下稱號榜每一列的姓名完整顯示或至少留五個字�
 test('鍵盤切分段，切換不重新載入', async ({ page }) => {
 	await page.goto(url);
 	let navigations = 0;
-	page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) navigations++; });
+	page.on('framenavigated', (frame) => {
+		if (frame === page.mainFrame()) navigations++;
+	});
 	const rate = page.getByRole('button', { name: '比率榜', exact: true });
 	await rate.focus();
 	await page.keyboard.press('Enter');
@@ -149,7 +178,9 @@ test('鍵盤切分段，切換不重新載入', async ({ page }) => {
 
 test('鍵盤操作比率榜 chip 與展開按鈕', async ({ page }) => {
 	const rates = entry.boards.filter((b: { kind: string }) => b.kind === 'rate');
-	const expandable = rates.find((b: { rows: { rank: number }[] }) => b.rows.length > 10 && b.rows.at(-1)!.rank > b.rows[9].rank);
+	const expandable = rates.find(
+		(b: { rows: { rank: number }[] }) => b.rows.length > 10 && b.rows.at(-1)!.rank > b.rows[9].rank
+	);
 	skipIf(!expandable, '季節', '沒有能展開更多名次的比率榜');
 	await page.goto(url);
 	await page.getByRole('button', { name: '比率榜', exact: true }).click();
@@ -234,10 +265,14 @@ test('比率榜項目列在 390 與 1440 寬度跳到最後一榜與第一榜時
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto(url);
 		await page.getByRole('button', { name: '比率榜', exact: true }).click();
-		await page.evaluate(() => { window.location.hash = '#b-receive_excellent_per_set'; });
+		await page.evaluate(() => {
+			window.location.hash = '#b-receive_excellent_per_set';
+		});
 		await expect(lastChip).toHaveAttribute('aria-current', 'location');
 		await expect.poll(() => fullyInsideNav(lastChip)).toBe(true);
-		await page.evaluate(() => { window.location.hash = '#b-attack_success_rate'; });
+		await page.evaluate(() => {
+			window.location.hash = '#b-attack_success_rate';
+		});
 		await expect(firstChip).toHaveAttribute('aria-current', 'location');
 		await expect.poll(() => fullyInsideNav(firstChip)).toBe(true);
 	}
@@ -275,7 +310,11 @@ test('歷史榜單沿用當季隊名，隊徽載入失敗退回簡稱', async ({
 	await expect(page).toHaveURL(/\/2024-25\/men\/players\/\d+\//);
 });
 
-for (const [cup, group] of [[22, 'men'], [22, 'women'], [20, 'men']] as const) {
+for (const [cup, group] of [
+	[22, 'men'],
+	[22, 'women'],
+	[20, 'men']
+] as const) {
 	test(`第 ${cup} 季${group === 'men' ? '男' : '女'}子組量率散點：四個技術分頁與以表格檢視`, async ({ page }) => {
 		const scope = entries.find((e: { cup_id: number; group: string }) => e.cup_id === cup && e.group === group);
 		assert.ok(scope, '該季該組沒有單場數據');
@@ -300,6 +339,8 @@ for (const [cup, group] of [[22, 'men'], [22, 'women'], [20, 'men']] as const) {
 		const table = frame.getByRole('table', { name: '量率散點：舉球' });
 		await expect(table.getByRole('columnheader', { name: '舉球到位率' })).toBeVisible();
 		await expect(table.getByRole('row')).toHaveCount(points.length + 1);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+		).toBeLessThanOrEqual(0);
 	});
 }

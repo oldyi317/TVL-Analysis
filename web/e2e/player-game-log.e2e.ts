@@ -44,7 +44,10 @@ test('中間寬度可讀主客場、總決賽與黃金決勝局標記，整頁�
 		for (const tag of ['主場', '總決賽', '黃金決勝局']) {
 			await expect(row.getByText(tag, { exact: true })).toBeVisible();
 		}
-		const sizes = await page.evaluate(() => [document.documentElement.clientWidth, document.documentElement.scrollWidth]);
+		const sizes = await page.evaluate(() => [
+			document.documentElement.clientWidth,
+			document.documentElement.scrollWidth
+		]);
 		expect(sizes, `${width}px`).toEqual([width, width]);
 	}
 });
@@ -60,7 +63,14 @@ for (const { season, group, player, name, game } of samples) {
 		expect(dates.length).toBeGreaterThan(1);
 		expect(dates).toEqual([...dates].sort().reverse());
 		await expect(table.getByRole('columnheader')).toHaveText([
-			'日期', '對手', '勝敗', '得分', '攻擊', '攔網', '發球', '詳細'
+			'日期',
+			'對手',
+			'勝敗',
+			'得分',
+			'攻擊',
+			'攔網',
+			'發球',
+			'詳細'
 		]);
 		const toggle = row.getByRole('button');
 		const detail = page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
@@ -79,7 +89,9 @@ for (const { season, group, player, name, game } of samples) {
 		expect(numbers.slice(4)).toEqual(expandedValues);
 		await row.click();
 		await expect(page).toHaveURL(matchUrl);
-		const playerRow = page.getByRole('table', { name: /單場數據$/ }).getByRole('row')
+		const playerRow = page
+			.getByRole('table', { name: /單場數據$/ })
+			.getByRole('row')
 			.filter({ has: page.getByText(name, { exact: true }) });
 		expect((await playerRow.getByRole('cell').allTextContents()).slice(2)).toEqual(numbers);
 	});

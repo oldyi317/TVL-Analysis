@@ -27,7 +27,7 @@ function oklab(hex: string): [number, number, number] {
 	return [
 		0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
 		1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-		0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+		0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
 	];
 }
 
@@ -54,12 +54,12 @@ const textPairs: [string, string][] = [
 	['on-accent', 'accent'],
 	['warn-ink', 'warn-tint'],
 	['focus', 'bg'],
-	['focus', 'surface'],
+	['focus', 'surface']
 ];
 
 describe.each([
 	['淺色', light],
-	['深色', dark],
+	['深色', dark]
 ])('%s 模式 token', (_, vars) => {
 	it('兩種模式定義同一組顏色 token', () => {
 		expect(Object.keys(vars).sort()).toEqual(Object.keys(light).sort());
@@ -82,7 +82,7 @@ describe('JS 端色值與 app.css 同步', () => {
 	});
 	it.each([
 		['light', light],
-		['dark', dark],
+		['dark', dark]
 	] as const)('chart/theme.ts 的 %s 模式', (mode, vars) => {
 		const c = CHART_COLORS[mode];
 		expect([c.bg, c.surface, c.text, c.muted, c.line]).toEqual([
@@ -90,7 +90,7 @@ describe('JS 端色值與 app.css 同步', () => {
 			vars.surface,
 			vars.text,
 			vars['text-muted'],
-			vars.line,
+			vars.line
 		]);
 		expect([...c.series]).toEqual(c.series.map((_, i) => vars[`series-${i + 1}`]));
 	});
@@ -105,7 +105,7 @@ describe('JS 端色值與 app.css 同步', () => {
 	});
 	it.each([
 		['light', light],
-		['dark', dark],
+		['dark', dark]
 	] as const)('%s 模式的圖表中性序列色對背景至少 3:1（非文字對比）', (mode, vars) => {
 		for (const color of CHART_COLORS[mode].series) {
 			expect(contrastRatio(color, vars.bg), color).toBeGreaterThanOrEqual(3);

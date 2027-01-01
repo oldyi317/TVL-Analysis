@@ -80,10 +80,7 @@ describe('seasonTeam', () => {
 	});
 	it('沒改過名的現役球隊每季都用現行圖', () => {
 		const unchanged = teams.find(
-			(t) =>
-				t.group === 'men' &&
-				t.is_active &&
-				Object.values(t.names_by_cup).every((n) => n.name === t.name)
+			(t) => t.group === 'men' && t.is_active && Object.values(t.names_by_cup).every((n) => n.name === t.name)
 		)!;
 		const logos = unchanged.cup_ids.map((c) => seasonTeam(unchanged, c).logo);
 		expect(logos.length).toBeGreaterThan(0);
@@ -104,7 +101,9 @@ describe('formerNames', () => {
 	const men = (id: number) => teams.find((t) => t.group === 'men' && t.team_id === id)!;
 	it('只列與現行隊名不同的季，同名的季合併並依賽季排序', () => {
 		expect(formerNames(men(4))).toEqual([{ name: '臺北國北獅', seasons: ['2025-26'] }]);
-		expect(formerNames(men(5))).toEqual([{ name: '桃園臺灣產險', seasons: ['2020-21', '2021-22', '2022-23', '2023-24', '2024-25', '2025-26'] }]);
+		expect(formerNames(men(5))).toEqual([
+			{ name: '桃園臺灣產險', seasons: ['2020-21', '2021-22', '2022-23', '2023-24', '2024-25', '2025-26'] }
+		]);
 	});
 	it('沒改過名的球隊回空陣列', () => {
 		expect(formerNames(men(1))).toEqual([]);
@@ -168,7 +167,11 @@ describe('toMatchView', () => {
 		week: 19,
 		home_team_id: 1,
 		away_team_id: 2,
-		sets: [[25, 20], [25, 18], [25, 22]],
+		sets: [
+			[25, 20],
+			[25, 18],
+			[25, 22]
+		],
 		home_sets_won: 3,
 		away_sets_won: 0,
 		golden_set: [13, 15],
@@ -200,7 +203,11 @@ describe('toMatchView', () => {
 			golden_set: [13, 15],
 			start_time: null
 		});
-		expect(view.sets).toEqual([[25, 20], [25, 18], [25, 22]]);
+		expect(view.sets).toEqual([
+			[25, 20],
+			[25, 18],
+			[25, 22]
+		]);
 	});
 	it('場館缺值顯示「場館未定」', () => {
 		const men = teams.filter((t) => t.group === 'men');
@@ -292,7 +299,10 @@ describe('pickLatestWeek', () => {
 });
 
 describe('playerName', () => {
-	const entries = [{ player_id: 1, group: 'men', name: '王小明' }, { player_id: 2, group: 'men', name: null }] as PlayerEntry[];
+	const entries = [
+		{ player_id: 1, group: 'men', name: '王小明' },
+		{ player_id: 2, group: 'men', name: null }
+	] as PlayerEntry[];
 
 	it('依 group 與 player_id 找姓名，找不到或姓名為空用 fallback', () => {
 		expect(playerName('men', 1, entries)).toBe('王小明');
@@ -381,9 +391,7 @@ describe('playersByTeam', () => {
 	const groups = playersByTeam(CUP, 'men');
 	it('球隊順序照 teams.json，隊內背號升冪且 null 排最後', () => {
 		expect(groups.length).toBeGreaterThan(0);
-		const order = groups.map((g) =>
-			teams.findIndex((t) => t.group === 'men' && t.team_id === g.team.team_id)
-		);
+		const order = groups.map((g) => teams.findIndex((t) => t.group === 'men' && t.team_id === g.team.team_id));
 		expect(order).toEqual([...order].sort((a, b) => a - b));
 		for (const g of groups) {
 			const nums = g.players.map((p) => p.number ?? Infinity);
@@ -391,9 +399,7 @@ describe('playersByTeam', () => {
 		}
 	});
 	it('球員總數等於該季該組別的登錄數', () => {
-		const expected = realPlayers.filter(
-			(p) => p.group === 'men' && p.seasons.some((s) => s.cup_id === CUP)
-		).length;
+		const expected = realPlayers.filter((p) => p.group === 'men' && p.seasons.some((s) => s.cup_id === CUP)).length;
 		expect(groups.flatMap((g) => g.players)).toHaveLength(expected);
 	});
 	it('球隊帶當季隊名', () => {
@@ -434,9 +440,7 @@ describe('findPlayerSeason', () => {
 	it('同一個 player_id 換組別不會拿到原本那位', () => {
 		const otherGroup = player.group === 'men' ? 'women' : 'men';
 		const other = findPlayerSeason(CUP, otherGroup, player.player_id);
-		expect(other === undefined || (other.player !== player && other.player.group === otherGroup)).toBe(
-			true
-		);
+		expect(other === undefined || (other.player !== player && other.player.group === otherGroup)).toBe(true);
 	});
 	it('沒有這位球員回 undefined', () => {
 		expect(findPlayerSeason(CUP, player.group, -1)).toBeUndefined();

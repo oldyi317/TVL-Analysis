@@ -18,12 +18,7 @@ const OWN = new Set([
 	'src/lib/taiwanOutline.json'
 ]);
 // svelte 與 svelte/… 另外判斷
-const SHARED = new Set([
-	'src/lib/components/Icon.svelte',
-	'src/lib/links.ts',
-	'src/lib/site.ts',
-	'src/lib/match.ts'
-]);
+const SHARED = new Set(['src/lib/components/Icon.svelte', 'src/lib/links.ts', 'src/lib/site.ts', 'src/lib/match.ts']);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const unknown = new Set();
@@ -62,9 +57,7 @@ if (unknown.size) {
 }
 
 const js = output.flatMap((file) => (file.type === 'chunk' ? [file.code] : [])).join('');
-const css = output
-	.flatMap((file) => (file.fileName.endsWith('.css') ? [file.source] : []))
-	.join('');
+const css = output.flatMap((file) => (file.fileName.endsWith('.css') ? [file.source] : [])).join('');
 const read = (path) => readFileSync(`${root}${path}`, 'utf8');
 const size = (text) => gzipSync(text).length;
 
@@ -81,7 +74,5 @@ console.log(`輪廓 taiwanOutline.json：${outline} B（上限 ${OUTLINE_LIMIT} 
 
 const ok = Boolean(css) && cell <= CELL_LIMIT && outline <= OUTLINE_LIMIT;
 if (!css) console.log('CSS 是 0 B：樣式沒被算進去');
-console.log(
-	`${ok ? '✓' : '✗'} 這一格 ${cell} B（上限 ${CELL_LIMIT} B），輪廓 ${outline} B（上限 ${OUTLINE_LIMIT} B）`
-);
+console.log(`${ok ? '✓' : '✗'} 這一格 ${cell} B（上限 ${CELL_LIMIT} B），輪廓 ${outline} B（上限 ${OUTLINE_LIMIT} B）`);
 process.exit(ok ? 0 : 1);

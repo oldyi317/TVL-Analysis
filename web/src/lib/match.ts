@@ -14,10 +14,7 @@ export function foldedMatches<T extends { sets: readonly unknown[] }>(matches: r
 	const unplayed = matches.filter((m) => !isPlayed(m));
 	const unplayedCount = Math.min(unplayed.length, Math.max(2, FOLDED_MATCH_LIMIT - played.length));
 	const playedCount = Math.min(played.length, FOLDED_MATCH_LIMIT - unplayedCount);
-	const picked = new Set<T>([
-		...played.slice(played.length - playedCount),
-		...unplayed.slice(0, unplayedCount)
-	]);
+	const picked = new Set<T>([...played.slice(played.length - playedCount), ...unplayed.slice(0, unplayedCount)]);
 	return matches.filter((m) => picked.has(m));
 }
 
@@ -120,9 +117,7 @@ export function dayAnchors<T extends { date: string }>(matches: readonly T[]): M
 type Dated = { date: string; start_time?: string | null; sets: readonly unknown[] };
 
 // 最近一個有已完賽場次的比賽日，回該日全部已完賽場次（保持原順序）
-export function latestMatchDay<T extends Dated>(
-	matches: readonly T[]
-): { date: string; matches: T[] } | null {
+export function latestMatchDay<T extends Dated>(matches: readonly T[]): { date: string; matches: T[] } | null {
 	const played = matches.filter(isPlayed);
 	if (played.length === 0) return null;
 	const date = played.reduce((max, m) => (m.date > max ? m.date : max), played[0].date);
@@ -136,9 +131,7 @@ function startsBefore(a: Dated, b: Dated): boolean {
 }
 
 export function unplayedMatches<T extends Dated>(matches: readonly T[]): T[] {
-	return matches
-		.filter((m) => !isPlayed(m))
-		.sort((a, b) => (startsBefore(a, b) ? -1 : startsBefore(b, a) ? 1 : 0));
+	return matches.filter((m) => !isPlayed(m)).sort((a, b) => (startsBefore(a, b) ? -1 : startsBefore(b, a) ? 1 : 0));
 }
 
 export function nextMatch<T extends Dated>(matches: readonly T[]): T | null {

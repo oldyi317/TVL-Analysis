@@ -29,7 +29,12 @@ function initialMetric<K extends string>(keys: readonly K[], position: string | 
 	return keys[0];
 }
 
-export function metricMenu({ advanced, distribution, gameLog, position }: {
+export function metricMenu({
+	advanced,
+	distribution,
+	gameLog,
+	position
+}: {
 	advanced: PlayerAdvancedEntry | null;
 	distribution: PositionDistribution | null;
 	gameLog: readonly GameLogEntry[];
@@ -47,9 +52,10 @@ export function metricMenu({ advanced, distribution, gameLog, position }: {
 					(key !== 'blocks_per_set' || advanced.ratios.blocks_per_set.value !== null)
 			)
 		: [];
-	const distributionKeys = advanced && distribution
-		? METRIC_KEYS.filter((key) => !hiddenFor(position, key) && advanced.eligible.includes(key))
-		: [];
+	const distributionKeys =
+		advanced && distribution
+			? METRIC_KEYS.filter((key) => !hiddenFor(position, key) && advanced.eligible.includes(key))
+			: [];
 	const hasBlocksPerSet = gameLog.some((entry) => entry.metrics.blocks_per_set[2] !== null);
 	const trendKeys = TREND_METRICS.filter(
 		(key) => !hiddenFor(position, key) && (key !== 'blocks_per_set' || hasBlocksPerSet)

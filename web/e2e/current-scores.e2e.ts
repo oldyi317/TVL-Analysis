@@ -90,11 +90,7 @@ function makeScoreItem(
 	};
 }
 
-function makePayload(
-	nowMs: number,
-	nextReadSeconds: number | null,
-	matches: ReturnType<typeof makeScoreItem>[]
-) {
+function makePayload(nowMs: number, nextReadSeconds: number | null, matches: ReturnType<typeof makeScoreItem>[]) {
 	return {
 		version: 1,
 		generated_at: taipeiIso(nowMs),
@@ -164,9 +160,31 @@ test('比賽日打開賽事列表會讀一次並把卡片變成進行中，照�
 		respond: ({ route, count: c, match: m, t0 }) => {
 			const payload =
 				c === 1
-					? makePayload(t0, 20, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [10, 8]], 1, 0, t0)])
+					? makePayload(t0, 20, [
+							makeScoreItem(
+								m.game_id,
+								'ongoing',
+								[
+									[25, 20],
+									[10, 8]
+								],
+								1,
+								0,
+								t0
+							)
+						])
 					: makePayload(t0 + 20_000, 20, [
-							makeScoreItem(m.game_id, 'ongoing', [[25, 20], [21, 18]], 1, 0, t0 + 20_000)
+							makeScoreItem(
+								m.game_id,
+								'ongoing',
+								[
+									[25, 20],
+									[21, 18]
+								],
+								1,
+								0,
+								t0 + 20_000
+							)
 						]);
 			return fulfillScores(route, payload);
 		}
@@ -255,13 +273,37 @@ test('讀取失敗時卡片保留上一次的比分、畫面沒有錯誤訊息�
 			if (c === 1) {
 				return fulfillScores(
 					route,
-					makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 22], [8, 6]], 1, 0, t0)])
+					makePayload(t0, 15, [
+						makeScoreItem(
+							m.game_id,
+							'ongoing',
+							[
+								[25, 22],
+								[8, 6]
+							],
+							1,
+							0,
+							t0
+						)
+					])
 				);
 			}
 			if (c === 2) return fulfillScores(route, null, 500);
 			return fulfillScores(
 				route,
-				makePayload(t0 + 75_000, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 22], [19, 17]], 1, 0, t0 + 75_000)])
+				makePayload(t0 + 75_000, 15, [
+					makeScoreItem(
+						m.game_id,
+						'ongoing',
+						[
+							[25, 22],
+							[19, 17]
+						],
+						1,
+						0,
+						t0 + 75_000
+					)
+				])
 			);
 		}
 	});
@@ -300,7 +342,22 @@ test('回應不合格式時當作失敗，卡片維持原樣且沒有錯誤', as
 test('某一場從回應清單消失時保留上一次的比分', async ({ page }) => {
 	const { match, errors, count } = await setupScorePage(page, {
 		respond: ({ route, count: c, match: m, t0 }) => {
-			const matches = c === 1 ? [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [11, 9]], 1, 0, t0)] : [];
+			const matches =
+				c === 1
+					? [
+							makeScoreItem(
+								m.game_id,
+								'ongoing',
+								[
+									[25, 20],
+									[11, 9]
+								],
+								1,
+								0,
+								t0
+							)
+						]
+					: [];
 			return fulfillScores(route, makePayload(t0 + (c - 1) * 15_000, 15, matches));
 		}
 	});
@@ -345,7 +402,19 @@ test('單場頁進行中時卡片顯示各局比分與更新時間、隱藏賽�
 		respond: ({ route, match: m, t0 }) =>
 			fulfillScores(
 				route,
-				makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 19], [16, 14]], 1, 0, t0)])
+				makePayload(t0, 15, [
+					makeScoreItem(
+						m.game_id,
+						'ongoing',
+						[
+							[25, 19],
+							[16, 14]
+						],
+						1,
+						0,
+						t0
+					)
+				])
 			)
 	});
 	await expect.poll(count).toBe(1);
@@ -372,7 +441,20 @@ for (const kind of ['賽事列表', '單場頁'] as const) {
 			respond: ({ route, match: m, t0 }) =>
 				fulfillScores(
 					route,
-					makePayload(t0, null, [makeScoreItem(m.game_id, 'finished', [[25, 20], [25, 18], [25, 21]], 3, 0, t0)])
+					makePayload(t0, null, [
+						makeScoreItem(
+							m.game_id,
+							'finished',
+							[
+								[25, 20],
+								[25, 18],
+								[25, 21]
+							],
+							3,
+							0,
+							t0
+						)
+					])
 				)
 		});
 
@@ -406,9 +488,31 @@ test('首頁在比賽日顯示進行中標題與各局比分、收起賽前勝�
 		respond: ({ route, count: c, match: m, t0: start }) => {
 			const payload =
 				c === 1
-					? makePayload(start, 20, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [10, 8]], 1, 0, start)])
+					? makePayload(start, 20, [
+							makeScoreItem(
+								m.game_id,
+								'ongoing',
+								[
+									[25, 20],
+									[10, 8]
+								],
+								1,
+								0,
+								start
+							)
+						])
 					: makePayload(start + 20_000, 20, [
-							makeScoreItem(m.game_id, 'ongoing', [[25, 20], [21, 18]], 1, 0, start + 20_000)
+							makeScoreItem(
+								m.game_id,
+								'ongoing',
+								[
+									[25, 20],
+									[21, 18]
+								],
+								1,
+								0,
+								start + 20_000
+							)
 						]);
 			return fulfillScores(route, payload);
 		}
@@ -453,7 +557,19 @@ test('首頁標題隨卡片狀態在「下一場」、「進行中」、「今�
 				const start = base + 35_000;
 				return fulfillScores(
 					route,
-					makePayload(start, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 19], [16, 14]], 1, 0, start)])
+					makePayload(start, 15, [
+						makeScoreItem(
+							m.game_id,
+							'ongoing',
+							[
+								[25, 19],
+								[16, 14]
+							],
+							1,
+							0,
+							start
+						)
+					])
 				);
 			}
 			return fulfillScores(route, null, 500);
@@ -506,14 +622,37 @@ test('首頁即時比分表示打完後換成同組別的下一場；全部打�
 			if (c === 1) {
 				return fulfillScores(
 					route,
-					makePayload(t0, 15, [makeScoreItem(first.game_id, 'ongoing', [[25, 20], [24, 22]], 1, 0, t0)])
+					makePayload(t0, 15, [
+						makeScoreItem(
+							first.game_id,
+							'ongoing',
+							[
+								[25, 20],
+								[24, 22]
+							],
+							1,
+							0,
+							t0
+						)
+					])
 				);
 			}
 			if (c === 2) {
 				return fulfillScores(
 					route,
 					makePayload(t0 + 15_000, 15, [
-						makeScoreItem(first.game_id, 'finished', [[25, 20], [25, 22], [25, 19]], 3, 0, t0 + 15_000)
+						makeScoreItem(
+							first.game_id,
+							'finished',
+							[
+								[25, 20],
+								[25, 22],
+								[25, 19]
+							],
+							3,
+							0,
+							t0 + 15_000
+						)
 					])
 				);
 			}
@@ -523,7 +662,18 @@ test('首頁即時比分表示打完後換成同組別的下一場；全部打�
 					t0 + 30_000,
 					null,
 					orderedUnplayed.men.map((item) =>
-						makeScoreItem(item.game_id, 'finished', [[25, 20], [25, 18], [25, 21]], 3, 0, t0 + 30_000)
+						makeScoreItem(
+							item.game_id,
+							'finished',
+							[
+								[25, 20],
+								[25, 18],
+								[25, 21]
+							],
+							3,
+							0,
+							t0 + 30_000
+						)
 					)
 				)
 			);
@@ -565,7 +715,18 @@ test('首頁前一場比分停住、後一場已有即時比分時顯示後一�
 				return fulfillScores(
 					route,
 					makePayload(timeMs, 15, [
-						makeScoreItem(first.game_id, 'ongoing', [[25, 22], [18, 16]], 1, 0, staleFetchedMs, group)
+						makeScoreItem(
+							first.game_id,
+							'ongoing',
+							[
+								[25, 22],
+								[18, 16]
+							],
+							1,
+							0,
+							staleFetchedMs,
+							group
+						)
 					])
 				);
 			}
@@ -573,7 +734,18 @@ test('首頁前一場比分停住、後一場已有即時比分時顯示後一�
 			return fulfillScores(
 				route,
 				makePayload(now, 15, [
-					makeScoreItem(first.game_id, 'ongoing', [[25, 22], [18, 16]], 1, 0, staleFetchedMs, group),
+					makeScoreItem(
+						first.game_id,
+						'ongoing',
+						[
+							[25, 22],
+							[18, 16]
+						],
+						1,
+						0,
+						staleFetchedMs,
+						group
+					),
 					makeScoreItem(second.game_id, 'ongoing', [[12, 9]], 0, 0, now, group)
 				])
 			);
@@ -617,13 +789,37 @@ test('首頁讀取失敗時卡片保留上一次的比分、畫面沒有錯誤�
 			if (c === 1) {
 				return fulfillScores(
 					route,
-					makePayload(t0, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 22], [8, 6]], 1, 0, t0)])
+					makePayload(t0, 15, [
+						makeScoreItem(
+							m.game_id,
+							'ongoing',
+							[
+								[25, 22],
+								[8, 6]
+							],
+							1,
+							0,
+							t0
+						)
+					])
 				);
 			}
 			if (c === 2) return fulfillScores(route, null, 500);
 			return fulfillScores(
 				route,
-				makePayload(t0 + 75_000, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 22], [19, 17]], 1, 0, t0 + 75_000)])
+				makePayload(t0 + 75_000, 15, [
+					makeScoreItem(
+						m.game_id,
+						'ongoing',
+						[
+							[25, 22],
+							[19, 17]
+						],
+						1,
+						0,
+						t0 + 75_000
+					)
+				])
 			);
 		}
 	});
@@ -749,14 +945,38 @@ test('賽事列表讀不到比分服務滿五分鐘後卡片轉成停住，恢�
 			if (c === 1) {
 				return fulfillScores(
 					route,
-					makePayload(start, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [10, 8]], 1, 0, start)])
+					makePayload(start, 15, [
+						makeScoreItem(
+							m.game_id,
+							'ongoing',
+							[
+								[25, 20],
+								[10, 8]
+							],
+							1,
+							0,
+							start
+						)
+					])
 				);
 			}
 			if (!recovered) return fulfillScores(route, null, 500);
 			const now = start + elapsed;
 			return fulfillScores(
 				route,
-				makePayload(now, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 20], [21, 18]], 1, 0, now)])
+				makePayload(now, 15, [
+					makeScoreItem(
+						m.game_id,
+						'ongoing',
+						[
+							[25, 20],
+							[21, 18]
+						],
+						1,
+						0,
+						now
+					)
+				])
 			);
 		}
 	});
@@ -798,11 +1018,16 @@ test('賽事列表比分服務照常回應但 fetched_at 停住，滿五分鐘�
 		respond: ({ route, match: m, t0: start }) => {
 			const now = start + elapsed;
 			const fetchedMs = recovered ? now : start;
-			const sets: [number, number][] = recovered ? [[25, 20], [22, 19]] : [[25, 20], [10, 8]];
-			return fulfillScores(
-				route,
-				makePayload(now, 15, [makeScoreItem(m.game_id, 'ongoing', sets, 1, 0, fetchedMs)])
-			);
+			const sets: [number, number][] = recovered
+				? [
+						[25, 20],
+						[22, 19]
+					]
+				: [
+						[25, 20],
+						[10, 8]
+					];
+			return fulfillScores(route, makePayload(now, 15, [makeScoreItem(m.game_id, 'ongoing', sets, 1, 0, fetchedMs)]));
 		}
 	});
 	const hhmm = formatTaipeiHourMinute(taipeiIso(t0));
@@ -841,7 +1066,19 @@ test('單場頁讀不到比分服務滿五分鐘後轉成停住，賽前勝率�
 			if (c === 1) {
 				return fulfillScores(
 					route,
-					makePayload(start, 15, [makeScoreItem(m.game_id, 'ongoing', [[25, 19], [16, 14]], 1, 0, start)])
+					makePayload(start, 15, [
+						makeScoreItem(
+							m.game_id,
+							'ongoing',
+							[
+								[25, 19],
+								[16, 14]
+							],
+							1,
+							0,
+							start
+						)
+					])
 				);
 			}
 			return fulfillScores(route, null, 500);
@@ -873,7 +1110,20 @@ test('打完的比分經過十分鐘後仍是打完的樣子', async ({ page }) 
 		respond: ({ route, match: m, t0: start }) =>
 			fulfillScores(
 				route,
-				makePayload(start, null, [makeScoreItem(m.game_id, 'finished', [[25, 20], [25, 18], [25, 21]], 3, 0, start)])
+				makePayload(start, null, [
+					makeScoreItem(
+						m.game_id,
+						'finished',
+						[
+							[25, 20],
+							[25, 18],
+							[25, 21]
+						],
+						3,
+						0,
+						start
+					)
+				])
 			)
 	});
 	const hhmm = formatTaipeiHourMinute(taipeiIso(t0));

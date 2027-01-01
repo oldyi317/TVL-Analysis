@@ -42,14 +42,15 @@
 									<TeamBadge team={row.team} size="sm" label={row.team_short} />
 									<div class="identity">
 										<a class="name" href={playerHref(row.season, row.player_id)}>{row.name}</a>
-										<span class="detail">{rowDetail(row)}{#if isMatch(row)}
+										<span class="detail">
+											{rowDetail(row)}{#if isMatch(row)}
 												·
-												{#if row.game_id !== null}<a class="match" href={matchHref(row.season, row.game_id)}
-														>{matchLabel(row)}</a
-													>{:else}{matchLabel(row)}{/if}{/if}{#if row.in_progress}<span class="live">
-													· {liveLabel(row)}</span
-												>{/if}</span
-										>
+												{#if row.game_id !== null}<a class="match" href={matchHref(row.season, row.game_id)}>
+														{matchLabel(row)}
+													</a>{:else}{matchLabel(row)}{/if}{/if}{#if row.in_progress}<span class="live">
+													· {liveLabel(row)}
+												</span>{/if}
+										</span>
 									</div>
 								</div>
 							</td>

@@ -23,6 +23,5 @@ export function readGroup(storage: Pick<Storage, 'getItem'> | null | undefined):
 export function writeGroup(storage: Pick<Storage, 'setItem'> | null | undefined, group: Group): void {
 	try {
 		storage?.setItem(GROUP_KEY, group);
-	} catch {
-	}
+	} catch {}
 }

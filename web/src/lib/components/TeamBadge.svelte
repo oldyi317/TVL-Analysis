@@ -4,11 +4,7 @@
 	import type { SeasonTeam } from '#lib/site.js';
 	import { teamStyle } from './teamStyle.js';
 
-	let {
-		team,
-		size = 'md',
-		label
-	}: { team: SeasonTeam; size?: 'sm' | 'md' | 'lg' | 'xl'; label?: string } = $props();
+	let { team, size = 'md', label }: { team: SeasonTeam; size?: 'sm' | 'md' | 'lg' | 'xl'; label?: string } = $props();
 
 	// 三字以內單行；四字拆 2+2；更長的在中英交界或中點斷成兩行
 	function lines(name: string): string[] {
@@ -97,5 +93,4 @@
 		block-size: 6rem;
 		font-size: 1.5rem;
 	}
-
 </style>

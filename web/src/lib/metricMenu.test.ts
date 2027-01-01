@@ -5,13 +5,15 @@ import { metricMenu, pickMetric } from './metricMenu.js';
 
 const metric = (value: number | null) => ({ numerator: value ?? 0, denominator: value === null ? 0 : 10, value });
 
-const advancedEntry = (over: {
-	eligible?: MetricKey[];
-	blocks_per_set?: number | null;
-	serve_point_rate?: number | null;
-	dig_excellent_rate?: number | null;
-	position?: string | null;
-} = {}): PlayerAdvancedEntry => ({
+const advancedEntry = (
+	over: {
+		eligible?: MetricKey[];
+		blocks_per_set?: number | null;
+		serve_point_rate?: number | null;
+		dig_excellent_rate?: number | null;
+		position?: string | null;
+	} = {}
+): PlayerAdvancedEntry => ({
 	player_id: 1,
 	cup_id: 22,
 	group: 'men',
@@ -241,14 +243,16 @@ describe('metricMenu', () => {
 			'dig_excellent_rate',
 			'set_excellent_rate'
 		];
-		expect(metricMenu({ advanced: null, distribution: null, gameLog: [], position: 'MB' }).trend.keys).toEqual(withoutBps);
+		expect(metricMenu({ advanced: null, distribution: null, gameLog: [], position: 'MB' }).trend.keys).toEqual(
+			withoutBps
+		);
 		expect(
 			metricMenu({ advanced: null, distribution: null, gameLog: [gameEntry(null), gameEntry(null)], position: 'MB' })
 				.trend.keys
 		).toEqual(withoutBps);
 		expect(
-			metricMenu({ advanced: null, distribution: null, gameLog: [gameEntry(null), gameEntry(0)], position: 'MB' })
-				.trend.keys
+			metricMenu({ advanced: null, distribution: null, gameLog: [gameEntry(null), gameEntry(0)], position: 'MB' }).trend
+				.keys
 		).toEqual(withBps);
 		expect(
 			metricMenu({ advanced: null, distribution: null, gameLog: [gameEntry(null), gameEntry(0.67)], position: 'MB' })

@@ -63,10 +63,7 @@ function matchesCard(match: CardMatchInput, score: CardScore | undefined): score
 	return group !== undefined && score.group === group && score.game_id === match.game_id;
 }
 
-export function resolveMatchCard(
-	match: CardMatchInput,
-	score: CardScore | undefined
-): MatchCardState {
+export function resolveMatchCard(match: CardMatchInput, score: CardScore | undefined): MatchCardState {
 	if (isPlayed(match)) {
 		const [homeSets, awaySets] = setsWon(match.sets);
 		return {
@@ -98,11 +95,7 @@ export function resolveMatchCard(
 	}
 
 	const winner: Side | null =
-		score.home_sets_won > score.away_sets_won
-			? 'home'
-			: score.away_sets_won > score.home_sets_won
-				? 'away'
-				: null;
+		score.home_sets_won > score.away_sets_won ? 'home' : score.away_sets_won > score.home_sets_won ? 'away' : null;
 
 	return {
 		...BASE_STATE,

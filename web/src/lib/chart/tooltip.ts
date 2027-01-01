@@ -7,10 +7,9 @@ function escapeHtml(text: string): string {
 }
 
 function formatLines(lines: Line[]): string {
-	return lines.map((line) => typeof line === 'string'
-		? escapeHtml(line)
-		: '<b>' + escapeHtml(line.bold) + '</b>'
-	).join('<br/>');
+	return lines
+		.map((line) => (typeof line === 'string' ? escapeHtml(line) : '<b>' + escapeHtml(line.bold) + '</b>'))
+		.join('<br/>');
 }
 
 export function tooltipOption<D>(tip: ChartSpec<D>['tooltip']) {

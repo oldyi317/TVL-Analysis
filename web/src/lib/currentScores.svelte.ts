@@ -4,9 +4,7 @@ import { SCORE_URL } from '#lib/scoreService.js';
 import { connection } from '#lib/serviceWorker.svelte.js';
 import type { Group } from '#lib/site.js';
 
-export function createCurrentScores(
-	getSource: () => { group: Group; matches: readonly CardMatchInput[] }
-) {
+export function createCurrentScores(getSource: () => { group: Group; matches: readonly CardMatchInput[] }) {
 	const state = createCurrentScoresState({
 		now: () => new Date(),
 		setTimer: (cb, delayMs) => setTimeout(cb, delayMs),

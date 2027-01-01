@@ -31,8 +31,7 @@ export function skipIf(condition: boolean, category: '季節' | '稀有樣本', 
 export const BASE = '';
 export const OLD_CUP = 20;
 export const OLD_SEASON = '2024-25';
-export const readJson = (name: string) =>
-	JSON.parse(readFileSync(`src/lib/data/${name}.json`, 'utf8'));
+export const readJson = (name: string) => JSON.parse(readFileSync(`src/lib/data/${name}.json`, 'utf8'));
 export const seasonsData = readJson('seasons');
 export const currentSeason: string = seasonsData.seasons.find(
 	(s: { cup_id: number }) => s.cup_id === seasonsData.current_cup_id
@@ -48,9 +47,7 @@ export function currentMatches(group: string, { requireGroup = false } = {}) {
 
 export function firstCurrentMensPlayer() {
 	const data: PlayersData = readJson('players');
-	return data.players.find((p) =>
-		p.group === 'men' && p.seasons.some((s) => s.cup_id === seasonsData.current_cup_id)
-	);
+	return data.players.find((p) => p.group === 'men' && p.seasons.some((s) => s.cup_id === seasonsData.current_cup_id));
 }
 
 // 讀匯出 JSON 的薄包裝：給 spec 取「最近一個有該資料的賽季」
@@ -92,7 +89,9 @@ export async function openMoreSheet(page: Page) {
 // 手機頂部列；banner 在桌面是側欄，所以組別連結的字尾「組」可有可無（手機「女子」、桌面「女子組」）
 export const topBar = (page: Page) => page.getByRole('banner');
 export const groupLink = (page: Page, label: '男子' | '女子') =>
-	topBar(page).getByRole('navigation', { name: '組別' }).getByRole('link', { name: new RegExp(`^${label}組?$`) });
+	topBar(page)
+		.getByRole('navigation', { name: '組別' })
+		.getByRole('link', { name: new RegExp(`^${label}組?$`) });
 export const seasonButton = (page: Page) => topBar(page).getByRole('button', { name: /切換賽季/ });
 export const seasonSheet = (page: Page) => page.getByRole('dialog', { name: '賽季' });
 

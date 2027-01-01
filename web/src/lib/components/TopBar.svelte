@@ -51,7 +51,12 @@
 			<div class="groups">
 				<SegmentNav
 					label="組別"
-					items={GROUPS.map((g) => ({ key: g, label: GROUP_SHORT_LABEL[g], href: hrefFor('group', g), current: g === group }))}
+					items={GROUPS.map((g) => ({
+						key: g,
+						label: GROUP_SHORT_LABEL[g],
+						href: hrefFor('group', g),
+						current: g === group
+					}))}
 				/>
 			</div>
 			{#if !records}

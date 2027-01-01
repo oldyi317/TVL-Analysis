@@ -3,8 +3,7 @@ import { currentSeason, seasons, teamsIn, type SeasonTeam, type StandingsRow } f
 import type { StyleMatch } from '#lib/match.js';
 
 // 樣本要五支男隊；新季剛建、尚無隊伍時退回最近有隊伍的賽季
-export const demoSeason =
-	[...seasons].reverse().find((s) => teamsIn(s.cup_id, 'men').length >= 5) ?? currentSeason;
+export const demoSeason = [...seasons].reverse().find((s) => teamsIn(s.cup_id, 'men').length >= 5) ?? currentSeason;
 const men = teamsIn(demoSeason.cup_id, 'men');
 const women2024 = teamsIn(20, 'women');
 
@@ -80,9 +79,7 @@ function standingsRows(list: SeasonTeam[]): StandingsRow[] {
 				'1-3': 1,
 				'0-3': Math.max(losses - 2, 0)
 			},
-			last5: (['W', 'W', 'L', 'W', 'L'] as const).map((r, k) =>
-				(i + k) % 3 === 0 ? (r === 'W' ? 'L' : 'W') : r
-			)
+			last5: (['W', 'W', 'L', 'W', 'L'] as const).map((r, k) => ((i + k) % 3 === 0 ? (r === 'W' ? 'L' : 'W') : r))
 		};
 	});
 }

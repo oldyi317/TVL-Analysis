@@ -35,10 +35,16 @@ export const {
 	controller: () => navigator.serviceWorker.controller,
 	onControllerChange: (cb) => navigator.serviceWorker.addEventListener('controllerchange', cb),
 	// 建置時用 removing 選擇分支，自我移除版就能剔除整段註冊程式（scripts/verify-sw-removal.sh 會檢查）
-	register: removing ? undefined : () => {
-		const scope = resolve('/');
-		return navigator.serviceWorker.register(`${scope}service-worker.js`, { scope, type: 'module', updateViaCache: 'none' });
-	},
+	register: removing
+		? undefined
+		: () => {
+				const scope = resolve('/');
+				return navigator.serviceWorker.register(`${scope}service-worker.js`, {
+					scope,
+					type: 'module',
+					updateViaCache: 'none'
+				});
+			},
 	requestSync(message, onReply) {
 		const { port1, port2 } = new MessageChannel();
 		port1.onmessage = (event) => onReply(event.data);

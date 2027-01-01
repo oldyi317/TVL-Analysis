@@ -16,12 +16,8 @@ describe('共用 head 元件', () => {
 		expect(html).toContain('<meta property="og:type" content="website"');
 		expect(html).toContain('<meta property="og:title" content="22 男子組｜VStat 企排"');
 		expect(html).toContain(`<meta property="og:description" content="${SITE_DESCRIPTION}"`);
-		expect(html).toContain(
-			'<meta property="og:image" content="https://vstat.tw/og-image.png"'
-		);
-		expect(html).toContain(
-			'<meta property="og:url" content="https://vstat.tw/22/men/"'
-		);
+		expect(html).toContain('<meta property="og:image" content="https://vstat.tw/og-image.png"');
+		expect(html).toContain('<meta property="og:url" content="https://vstat.tw/22/men/"');
 		expect(html).toContain('<meta name="twitter:card" content="summary_large_image"');
 	});
 

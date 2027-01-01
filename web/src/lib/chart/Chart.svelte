@@ -4,14 +4,27 @@
 	async function loadEcharts() {
 		const echarts = await import('echarts/core');
 		if (registered) return echarts;
-		const [{ LineChart, BarChart, ScatterChart }, { GridComponent, TooltipComponent, LegendComponent, MarkLineComponent }, { CanvasRenderer }, { chartTheme }] =
-			await Promise.all([
-				import('echarts/charts'),
-				import('echarts/components'),
-				import('echarts/renderers'),
-				import('./theme.js')
-			]);
-		echarts.use([LineChart, BarChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, CanvasRenderer]);
+		const [
+			{ LineChart, BarChart, ScatterChart },
+			{ GridComponent, TooltipComponent, LegendComponent, MarkLineComponent },
+			{ CanvasRenderer },
+			{ chartTheme }
+		] = await Promise.all([
+			import('echarts/charts'),
+			import('echarts/components'),
+			import('echarts/renderers'),
+			import('./theme.js')
+		]);
+		echarts.use([
+			LineChart,
+			BarChart,
+			ScatterChart,
+			GridComponent,
+			TooltipComponent,
+			LegendComponent,
+			MarkLineComponent,
+			CanvasRenderer
+		]);
 		echarts.registerTheme('tvl-light', chartTheme('light'));
 		echarts.registerTheme('tvl-dark', chartTheme('dark'));
 		registered = true;
@@ -24,11 +37,7 @@
 	import type { ECharts } from 'echarts/core';
 	import type { ChartOption } from './spec.js';
 
-	let {
-		option,
-		height = '16rem',
-		ariaLabel
-	}: { option: ChartOption; height?: string; ariaLabel: string } = $props();
+	let { option, height = '16rem', ariaLabel }: { option: ChartOption; height?: string; ariaLabel: string } = $props();
 
 	let el: HTMLDivElement;
 	let chart: ECharts | undefined;

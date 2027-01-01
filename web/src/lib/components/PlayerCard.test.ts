@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { seasons, seasonTeam, teams } from '#lib/site.js';
 import PlayerCard from './PlayerCard.svelte';
 
-const team = seasonTeam(teams.find((t) => t.group === 'men')!, seasons[0].cup_id);
+const team = seasonTeam(
+	teams.find((t) => t.group === 'men')!,
+	seasons[0].cup_id
+);
 
 describe('PlayerCard 背號顯示', () => {
 	it('背號為 null 時顯示「—」，姓名照常出現', () => {

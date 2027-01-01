@@ -41,7 +41,9 @@
 				{#snippet cells(game)}
 					<th scope="row">
 						<a href={detailLink({ season, group }, 'matches', game.gameId)}>
-							<time datetime={game.date}><span class="year">{game.date.slice(0, 4)}/</span>{game.date.slice(5).replace('-', '/')}</time>
+							<time datetime={game.date}>
+								<span class="year">{game.date.slice(0, 4)}/</span>{game.date.slice(5).replace('-', '/')}
+							</time>
 							<span class="sr">對{game.opponent}的單場頁</span>
 						</a>
 					</th>
@@ -66,6 +68,8 @@
 				{#snippet detail(game)}
 					<dl>
 						{#each details as col (col.label)}
+							<!-- dt 與 dd 之間不能多出空白 -->
+							<!-- prettier-ignore -->
 							<div><dt>{col.label}</dt><dd>{col.value(game.stats)}</dd></div>
 						{/each}
 					</dl>
@@ -90,7 +94,8 @@
 		padding: var(--space-2);
 	}
 
-	small, p {
+	small,
+	p {
 		font-size: var(--text-sm);
 		font-weight: 600;
 		color: var(--text-muted);
@@ -123,7 +128,8 @@
 		inset: 0;
 	}
 
-	.log-card :global(tr.main:hover a), a:focus-visible {
+	.log-card :global(tr.main:hover a),
+	a:focus-visible {
 		text-decoration: underline;
 	}
 

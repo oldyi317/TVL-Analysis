@@ -37,7 +37,10 @@ async function deliverPush(context: BrowserContext, page: Page, data: string) {
 	});
 }
 
-test('service worker 收到帶 notification 的推播，顯示標題與內文相同的通知，記下要開的網址', async ({ page, context }) => {
+test('service worker 收到帶 notification 的推播，顯示標題與內文相同的通知，記下要開的網址', async ({
+	page,
+	context
+}) => {
 	await loadAndWaitControlled(page, HOME);
 	const worker = await recordNotifications(context);
 	const navigate = new URL(`${BASE}/${currentSeason}/men/matches/#d-2026-11-21`, page.url()).href;

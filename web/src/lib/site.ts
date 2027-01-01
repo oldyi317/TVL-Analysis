@@ -25,8 +25,7 @@ import type {
 } from '#lib/data/types.js';
 
 export const SITE_URL = 'https://vstat.tw';
-export const SITE_DESCRIPTION =
-	'台灣企業排球聯賽（TVL）球迷自製數據站：賽事比分、球隊與球員數據、賽前勝率';
+export const SITE_DESCRIPTION = '台灣企業排球聯賽（TVL）球迷自製數據站：賽事比分、球隊與球員數據、賽前勝率';
 
 export const GROUPS = ['men', 'women'] as const;
 export type Group = (typeof GROUPS)[number];
@@ -52,8 +51,7 @@ export function findSeason(name: string): Season | undefined {
 
 export type SeasonTeam = Team & { cup_id: number; logo: string | null };
 
-export const EXTENDED_SET_NOTE =
-	'延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。';
+export const EXTENDED_SET_NOTE = '延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。';
 
 export type SetRecordKey = '3-0' | '3-1' | '3-2' | '2-3' | '1-3' | '0-3';
 export type StandingsRow = {
@@ -110,9 +108,7 @@ export function formerNames(team: Team): FormerName[] {
 }
 
 export function teamsIn(cupId: number, group: Group): SeasonTeam[] {
-	return teams
-		.filter((t) => t.group === group && t.cup_ids.includes(cupId))
-		.map((t) => seasonTeam(t, cupId));
+	return teams.filter((t) => t.group === group && t.cup_ids.includes(cupId)).map((t) => seasonTeam(t, cupId));
 }
 
 export function seasonGroupEntries(): { season: string; group: Group }[] {
@@ -120,9 +116,7 @@ export function seasonGroupEntries(): { season: string; group: Group }[] {
 }
 
 export function standingsFor(cupId: number, group: Group): GroupStandings | undefined {
-	return (standingsJson as StandingsData).standings.find(
-		(s) => s.cup_id === cupId && s.group === group
-	);
+	return (standingsJson as StandingsData).standings.find((s) => s.cup_id === cupId && s.group === group);
 }
 
 // 對不到球隊代表資料檔壞了：直接丟錯讓 build 失敗，不默默少一列
@@ -163,9 +157,7 @@ export function toMatchView(entry: MatchEntry, group: Group, cupId: number): Mat
 }
 
 export function matchesFor(cupId: number, group: Group): MatchView[] {
-	const found = (matchesJson as MatchesData).matches.find(
-		(m) => m.cup_id === cupId && m.group === group
-	);
+	const found = (matchesJson as MatchesData).matches.find((m) => m.cup_id === cupId && m.group === group);
 	return (found?.matches ?? []).map((entry) => toMatchView(entry, group, cupId));
 }
 
@@ -182,9 +174,7 @@ export function matchEntries(): { season: string; group: Group; game: string }[]
 }
 
 export function findTeam(cupId: number, group: Group, teamId: number): Team | undefined {
-	return teams.find(
-		(t) => t.group === group && t.team_id === teamId && t.cup_ids.includes(cupId)
-	);
+	return teams.find((t) => t.group === group && t.team_id === teamId && t.cup_ids.includes(cupId));
 }
 
 export function teamEntries(): { season: string; group: Group; team: string }[] {
@@ -204,10 +194,7 @@ export function teamStanding(cupId: number, group: Group, teamId: number): Stand
 export function teamMatches(cupId: number, group: Group, teamId: number): MatchView[] {
 	return matchesFor(cupId, group)
 		.filter((m) => m.home.team_id === teamId || m.away.team_id === teamId)
-		.sort(
-			(a, b) =>
-				a.date.localeCompare(b.date) || (a.start_time ?? '').localeCompare(b.start_time ?? '')
-		);
+		.sort((a, b) => a.date.localeCompare(b.date) || (a.start_time ?? '').localeCompare(b.start_time ?? ''));
 }
 
 export type RosterCardPlayer = {
@@ -251,20 +238,12 @@ export function positionLabel(code: string | null, withCode = false): string {
 	return withCode ? `${name}（${code}）` : name;
 }
 
-export function playerName(
-	group: Group,
-	playerId: number,
-	entries: readonly PlayerEntry[]
-): string {
+export function playerName(group: Group, playerId: number, entries: readonly PlayerEntry[]): string {
 	const entry = entries.find((e) => e.group === group && e.player_id === playerId);
 	return playerDisplayName(entry ?? { player_id: playerId, name: null });
 }
 
-export function toRosterView(
-	week: RosterWeek,
-	group: Group,
-	entries: readonly PlayerEntry[]
-): RosterView {
+export function toRosterView(week: RosterWeek, group: Group, entries: readonly PlayerEntry[]): RosterView {
 	return {
 		kind: 'week',
 		week_label: week.week_label,
@@ -338,15 +317,10 @@ function withSeason(
 }
 
 function byNumberThenName(a: RosterCardPlayer, b: RosterCardPlayer): number {
-	return (
-		(a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name, 'zh-Hant')
-	);
+	return (a.number ?? Infinity) - (b.number ?? Infinity) || a.name.localeCompare(b.name, 'zh-Hant');
 }
 
-export function playersByTeam(
-	cupId: number,
-	group: Group
-): { team: SeasonTeam; players: RosterCardPlayer[] }[] {
+export function playersByTeam(cupId: number, group: Group): { team: SeasonTeam; players: RosterCardPlayer[] }[] {
 	const rows = registeredIn(cupId, group).flatMap((p) => {
 		const found = withSeason(p, cupId);
 		if (!found) return [];

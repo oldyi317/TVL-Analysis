@@ -5,7 +5,10 @@ import { formatTaipeiMinute } from '#lib/datetime.js';
 import SiteFooter from './SiteFooter.svelte';
 
 function stripTags(html: string): string {
-	return html.replace(/<[^>]+>/g, '').replace(/[ \t\r\n]+/g, ' ').trim();
+	return html
+		.replace(/<[^>]+>/g, '')
+		.replace(/[ \t\r\n]+/g, ' ')
+		.trim();
 }
 
 describe('SiteFooter', () => {
@@ -18,16 +21,12 @@ describe('SiteFooter', () => {
 
 	it('第一行是資料更新時間（台北時間到分）接版本號，純文字不做連結（測試不是建置，版本是 dev）', () => {
 		const first = paragraphs[0] ?? '';
-		expect(stripTags(first)).toBe(
-			`資料更新時間 ${formatTaipeiMinute(siteJson.generated_at)} · 版本 dev`
-		);
+		expect(stripTags(first)).toBe(`資料更新時間 ${formatTaipeiMinute(siteJson.generated_at)} · 版本 dev`);
 		expect(first).not.toContain('<a');
 	});
 
 	it('第二行為精簡非官方與資料來源聲明', () => {
-		expect(stripTags(paragraphs[1] ?? '')).toBe(
-			'球迷自製非官方網站，數據整理自 TVL 官網，與聯賽及各球隊無關。'
-		);
+		expect(stripTags(paragraphs[1] ?? '')).toBe('球迷自製非官方網站，數據整理自 TVL 官網，與聯賽及各球隊無關。');
 	});
 
 	it('第三行包含版權聲明及依序排列的四個連結，外部兩個開新分頁並帶 noopener', () => {

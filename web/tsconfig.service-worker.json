@@ -4,7 +4,5 @@
 		"strict": true,
 		"noUnusedLocals": true
 	},
-	"include": [
-		"src/service-worker.ts"
-	]
+	"include": ["src/service-worker.ts"]
 }

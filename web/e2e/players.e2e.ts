@@ -43,8 +43,7 @@ function firstListedPlayer(registered: Player[]) {
 		.filter((p) => seasonOf(p, currentCup).team_id === firstTeam)
 		.sort(
 			(a, b) =>
-				(seasonOf(a, currentCup).jersey_number ?? Infinity) -
-					(seasonOf(b, currentCup).jersey_number ?? Infinity) ||
+				(seasonOf(a, currentCup).jersey_number ?? Infinity) - (seasonOf(b, currentCup).jersey_number ?? Infinity) ||
 				(a.name ?? '').localeCompare(b.name ?? '', 'zh-Hant')
 		)[0];
 }
@@ -74,7 +73,10 @@ test('列表第一張球員卡進球員頁：球員資料與本季數據', async
 	const id = Number(page.url().match(/\/players\/(\d+)\/$/)![1]);
 	const player = players.find((p) => p.group === 'men' && p.player_id === id);
 	assert.ok(player, '列表的球員卡沒有對應球員');
-	assert.ok(player.seasons.find((s) => s.cup_id === currentCup), '該球員沒有該季資料');
+	assert.ok(
+		player.seasons.find((s) => s.cup_id === currentCup),
+		'該球員沒有該季資料'
+	);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(player.name ?? `球員 #${id}`);
 
 	await expect(page.getByRole('heading', { level: 2, name: '球員資料' })).toBeVisible();
@@ -105,9 +107,12 @@ test('舉球員的主卡顯示舉球到位率等匯出值，位置顯示中文�
 	const position = page.locator('dl.profile div', { hasText: '位置' }).locator('dd');
 	await expect(position).toHaveText('舉球（S）');
 	const advanced: PlayerAdvancedEntry[] = readJson('player_advanced').players;
-	const { value: setRate, numerator, denominator } = advanced.find(
-		(a) => a.player_id === player!.player_id && a.group === player!.group && a.cup_id === currentCup
-	)!.ratios.set_excellent_rate;
+	const {
+		value: setRate,
+		numerator,
+		denominator
+	} = advanced.find((a) => a.player_id === player!.player_id && a.group === player!.group && a.cup_id === currentCup)!
+		.ratios.set_excellent_rate;
 	const stats = page.locator('.stats');
 	for (const [label, value, detail] of [
 		['舉球到位率', `${setRate}%`, `到位 ${numerator}／${denominator}`],
@@ -137,9 +142,7 @@ test('沒有單場數據的球員顯示空狀態', async ({ page }) => {
 test('列表依球隊分組：每隊一個標題，第一張卡是第一隊的第一位', async ({ page }) => {
 	assert.ok(picked, noPlayers);
 	const registered = registeredIn(currentCup, 'men');
-	const teamCount = teamIds.filter((id) =>
-		registered.some((p) => seasonOf(p, currentCup).team_id === id)
-	).length;
+	const teamCount = teamIds.filter((id) => registered.some((p) => seasonOf(p, currentCup).team_id === id)).length;
 	const first = firstListedPlayer(registered);
 	await page.goto(`${BASE}/${current}/men/players/`);
 	await expect(page.getByRole('heading', { level: 2 })).toHaveCount(teamCount);

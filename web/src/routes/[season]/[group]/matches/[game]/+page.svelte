@@ -32,7 +32,9 @@
 	const pregameOption = $derived(
 		pregame ? pregameBarOption(pregame, names, { home: match.home.color, away: match.away.color }) : null
 	);
-	const backHref = $derived(sectionLink({ season: data.season.name, group: data.group }, 'matches', { date: match.date }));
+	const backHref = $derived(
+		sectionLink({ season: data.season.name, group: data.group }, 'matches', { date: match.date })
+	);
 </script>
 
 {#snippet sideTables(sides: { home: BoxRow[]; away: BoxRow[] }, suffix: string)}
@@ -42,7 +44,11 @@
 	<div class="card table-card"><BoxScoreTable rows={sides.away} label="{match.away.short_name} {suffix}" /></div>
 {/snippet}
 
-<SiteHead title="{match.home.short_name} 對 {match.away.short_name} {match.date}｜{data.season.name} {GROUP_LABEL[data.group]} 賽事｜VStat 企排" />
+<SiteHead
+	title="{match.home.short_name} 對 {match.away.short_name} {match.date}｜{data.season.name} {GROUP_LABEL[
+		data.group
+	]} 賽事｜VStat 企排"
+/>
 
 <a class="back" href={backHref}>
 	<Icon name="chevron-left" size={18} />
@@ -102,36 +108,36 @@
 {#if played}
 	<h2>逐局比分</h2>
 	<div class="card table-card">
-	<table class="sets-table">
-		<thead>
-			<tr>
-				<th scope="col">局</th>
-				<th scope="col">{match.home.short_name}</th>
-				<th scope="col">{match.away.short_name}</th>
-			</tr>
-		</thead>
-		<tbody>
-			{#each match.sets as [h, a], i (i)}
+		<table class="sets-table">
+			<thead>
 				<tr>
-					<th scope="row">第 {i + 1} 局</th>
-					<td class:strong={h > a}>{h}</td>
-					<td class:strong={a > h}>{a}</td>
+					<th scope="col">局</th>
+					<th scope="col">{match.home.short_name}</th>
+					<th scope="col">{match.away.short_name}</th>
 				</tr>
-			{/each}
-			<tr class="total">
-				<th scope="row">合計</th>
-				<td>{homeTotal}</td>
-				<td>{awayTotal}</td>
-			</tr>
-			{#if match.golden_set}
-				<tr class="golden">
-					<th scope="row"><span class="tag">黃金決勝局</span></th>
-					<td class:strong={match.golden_set[0] > match.golden_set[1]}>{match.golden_set[0]}</td>
-					<td class:strong={match.golden_set[1] > match.golden_set[0]}>{match.golden_set[1]}</td>
+			</thead>
+			<tbody>
+				{#each match.sets as [h, a], i (i)}
+					<tr>
+						<th scope="row">第 {i + 1} 局</th>
+						<td class:strong={h > a}>{h}</td>
+						<td class:strong={a > h}>{a}</td>
+					</tr>
+				{/each}
+				<tr class="total">
+					<th scope="row">合計</th>
+					<td>{homeTotal}</td>
+					<td>{awayTotal}</td>
 				</tr>
-			{/if}
-		</tbody>
-	</table>
+				{#if match.golden_set}
+					<tr class="golden">
+						<th scope="row"><span class="tag">黃金決勝局</span></th>
+						<td class:strong={match.golden_set[0] > match.golden_set[1]}>{match.golden_set[0]}</td>
+						<td class:strong={match.golden_set[1] > match.golden_set[0]}>{match.golden_set[1]}</td>
+					</tr>
+				{/if}
+			</tbody>
+		</table>
 	</div>
 	{#if match.golden_set}
 		<p class="basis">黃金決勝局是總決賽加打的單局，不計入局數與戰績</p>

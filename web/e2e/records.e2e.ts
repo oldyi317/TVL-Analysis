@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { type Page } from '@playwright/test';
-import { BASE, currentSeason, groupLink, openMoreSheet, readJson, seasonButton, switchGroup, skipIf, expect, test } from './helpers.js';
+import {
+	BASE,
+	currentSeason,
+	groupLink,
+	openMoreSheet,
+	readJson,
+	seasonButton,
+	switchGroup,
+	skipIf,
+	expect,
+	test
+} from './helpers.js';
 
 const entries = readJson('records').records;
 const entry = (group: string) => entries.find((e: { group: string }) => e.group === group);
@@ -20,10 +31,10 @@ test('男子組歷史紀錄頁：標題、涵蓋範圍、四個得分項與附�
 		await expect(table.locator('tbody tr')).toHaveCount(board.season_records.length);
 		assert.ok(board.season_records.length, `${board.label}沒有單季紀錄`);
 		const first = board.season_records[0];
-		await expect(table.getByRole('link', { name: first.name }).first()).toHaveAttribute(
-			'href', /\/players\/\d+\/$/
-		);
-		await expect(table.getByText(`${first.season} · ${first.team_short} · 出賽 ${first.games} 場`).first()).toBeVisible();
+		await expect(table.getByRole('link', { name: first.name }).first()).toHaveAttribute('href', /\/players\/\d+\/$/);
+		await expect(
+			table.getByText(`${first.season} · ${first.team_short} · 出賽 ${first.games} 場`).first()
+		).toBeVisible();
 	}
 	await expect(page.getByRole('list', { name: '附註' })).toContainText('出賽場數以有技術統計的場次計');
 	await expect(page.getByRole('list', { name: '附註' })).toContainText('不含黃金決勝局');
@@ -42,7 +53,8 @@ test('男子組累計紀錄頁：四個得分項、列說明、連到最近一�
 		assert.ok(board.cumulative_records.length, `${board.label}沒有累計紀錄`);
 		const first = board.cumulative_records[0];
 		await expect(table.getByRole('link', { name: first.name }).first()).toHaveAttribute(
-			'href', new RegExp(`/${first.season}/men/players/${first.player_id}/$`)
+			'href',
+			new RegExp(`/${first.season}/men/players/${first.player_id}/$`)
 		);
 		await expect(
 			table.getByText(`${first.season_count} 季 · 出賽 ${first.games} 場 · 最近一季 ${first.team_short}`).first()
@@ -63,7 +75,8 @@ test('男子組單場紀錄頁：列說明、連到紀錄所在賽季的球員�
 		const first = board.match_records[0];
 		const row = table.locator('tbody tr').first();
 		await expect(row.getByRole('link', { name: first.name })).toHaveAttribute(
-			'href', new RegExp(`/${first.season}/men/players/${first.player_id}/$`)
+			'href',
+			new RegExp(`/${first.season}/men/players/${first.player_id}/$`)
 		);
 		await expect(row).toContainText(`${first.season} · ${first.team_short}`);
 		await expect(row).toContainText(`對 ${first.opponent}`);
@@ -79,7 +92,8 @@ for (const board of men.boards) {
 		const table = page.locator(`#r-${board.key}`).getByRole('table', { name: `${board.label}單場紀錄` });
 		const row = table.locator('tbody tr').first();
 		await expect(row.getByRole('link', { name: new RegExp(`對 ${first.opponent}$`) })).toHaveAttribute(
-			'href', new RegExp(`/${first.season}/men/matches/${first.game_id}/$`)
+			'href',
+			new RegExp(`/${first.season}/men/matches/${first.game_id}/$`)
 		);
 	});
 }
@@ -89,7 +103,10 @@ test('點單場紀錄進到該場賽事頁', async ({ page }) => {
 	skipIf(!first, '稀有樣本', '目前沒有可連到賽事頁的單場紀錄');
 	await page.goto(`${BASE}/records/men/match/`);
 	const table = page.locator(`#r-${men.boards[0].key}`).getByRole('table');
-	await table.getByRole('link', { name: new RegExp(`對 ${first.opponent}$`) }).first().click();
+	await table
+		.getByRole('link', { name: new RegExp(`對 ${first.opponent}$`) })
+		.first()
+		.click();
 	await expect(page).toHaveURL(`${BASE}/${first.season}/men/matches/${first.game_id}/`);
 });
 
@@ -101,8 +118,9 @@ test('三種紀錄互相切換，切組別停在同一種紀錄', async ({ page 
 	await expect(page.getByRole('heading', { level: 2, name: '累計紀錄' })).toBeVisible();
 	await switchGroup(page, '女子', `${BASE}/records/women/cumulative/`);
 	await expect(kinds.getByRole('link', { name: '累計紀錄' })).toHaveAttribute('aria-current', 'page');
-	await expect(page.getByRole('navigation', { name: '主要分頁' }).getByRole('button', { name: '更多' }))
-		.toHaveAttribute('aria-current', 'page');
+	await expect(
+		page.getByRole('navigation', { name: '主要分頁' }).getByRole('button', { name: '更多' })
+	).toHaveAttribute('aria-current', 'page');
 	await kinds.getByRole('link', { name: '單場紀錄' }).click();
 	await expect(page).toHaveURL(`${BASE}/records/women/match/`);
 	await switchGroup(page, '男子', `${BASE}/records/men/match/`);
@@ -113,7 +131,8 @@ test('三種紀錄互相切換，切組別停在同一種紀錄', async ({ page 
 });
 
 test('累計含進行中賽季的紀錄標示「含進行中賽季」', async ({ page }) => {
-	const live = men.boards.flatMap((b: { cumulative_records: { in_progress: boolean }[] }) => b.cumulative_records)
+	const live = men.boards
+		.flatMap((b: { cumulative_records: { in_progress: boolean }[] }) => b.cumulative_records)
 		.filter((r: { in_progress: boolean }) => r.in_progress);
 	skipIf(!live.length, '季節', '目前沒有含進行中賽季的累計紀錄');
 	await page.goto(`${BASE}/records/men/cumulative/`);
@@ -144,8 +163,9 @@ test('手機寬度從「更多」面板進入歷史紀錄，組別切換停在�
 	await openMoreSheet(page);
 	await page.getByRole('dialog', { name: '更多' }).getByRole('link', { name: '歷史紀錄', exact: true }).click();
 	await expect(page).toHaveURL(`${BASE}/records/men/`);
-	await expect(page.getByRole('navigation', { name: '主要分頁' }).getByRole('button', { name: '更多' }))
-		.toHaveAttribute('aria-current', 'page');
+	await expect(
+		page.getByRole('navigation', { name: '主要分頁' }).getByRole('button', { name: '更多' })
+	).toHaveAttribute('aria-current', 'page');
 	await switchToWomenOnRecords(page);
 });
 

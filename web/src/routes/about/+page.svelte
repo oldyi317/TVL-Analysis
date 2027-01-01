@@ -24,14 +24,23 @@
 		<p>原始數據屬原主辦單位，本站只做整理與呈現。</p>
 		<p>首頁地圖的台灣輪廓與縣市界線，是本站用下列政府開放資料裁切、簡化而成：</p>
 		<p>內政部國土測繪中心 2025 直轄市、縣市界線(TWD97經緯度) 1140318</p>
-		<p>此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
-		<p>政府資料開放授權條款：<a href="https://data.gov.tw/license" target="_blank" rel="noopener">https://data.gov.tw/license</a></p>
+		<p>
+			此開放資料依政府資料開放授權條款 (Open Government Data License)
+			進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+		</p>
+		<p>
+			政府資料開放授權條款：<a href="https://data.gov.tw/license" target="_blank" rel="noopener">
+				https://data.gov.tw/license
+			</a>
+		</p>
 	</section>
 
 	<section>
 		<h2>數據有誤時</h2>
 		<p>本站照官網數據呈現，不自行更改原始數據。官網有誤時本站會跟著錯，直到官網更正。</p>
-		<p>本站自己抓取或計算的錯誤，歡迎到 <a href={ISSUES_URL} target="_blank" rel="noopener">GitHub</a> 回報，會修正。</p>
+		<p>
+			本站自己抓取或計算的錯誤，歡迎到 <a href={ISSUES_URL} target="_blank" rel="noopener">GitHub</a> 回報，會修正。
+		</p>
 	</section>
 
 	<section>
@@ -60,8 +69,13 @@
 	<section>
 		<h2>隱私</h2>
 		<p>{ANALYTICS_NOTICE}</p>
-		<p>本站自己會在你的裝置上存三樣東西：你上次選的組別、通知相關的設定、離線時用的頁面與資料快取。本站不使用 cookie。清除瀏覽器裡本站的網站資料，這些就會刪掉。</p>
-		<p>開啟通知時，本站會另外存下這台裝置的推播位址與你選的通知種類，細節寫在<a href={notificationsLink}>通知頁</a>。</p>
+		<p>
+			本站自己會在你的裝置上存三樣東西：你上次選的組別、通知相關的設定、離線時用的頁面與資料快取。本站不使用
+			cookie。清除瀏覽器裡本站的網站資料，這些就會刪掉。
+		</p>
+		<p>
+			開啟通知時，本站會另外存下這台裝置的推播位址與你選的通知種類，細節寫在<a href={notificationsLink}>通知頁</a>。
+		</p>
 	</section>
 
 	<section>

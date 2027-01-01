@@ -13,9 +13,7 @@ import {
 	type CardScore
 } from './currentScores.js';
 
-const schema = JSON.parse(
-	readFileSync(new URL('../../schema/current_scores.schema.json', import.meta.url), 'utf8')
-);
+const schema = JSON.parse(readFileSync(new URL('../../schema/current_scores.schema.json', import.meta.url), 'utf8'));
 const ajv = new Ajv2020({ allErrors: true });
 addFormats(ajv);
 const validateSchema = ajv.compile(schema);
@@ -69,8 +67,36 @@ describe('parseCurrentScores 與 schema 判定一致', () => {
 
 	it.each<[string, unknown, boolean]>([
 		['空清單與 next_read_seconds=null', validResponse({ next_read_seconds: null, matches: [] }), true],
-		['女子組且打完五局', validResponse({ matches: [validItem({ group: 'women', status: 'finished', sets: [[25, 20], [20, 25], [25, 22], [23, 25], [15, 13]], home_sets_won: 3, away_sets_won: 2 })] }), true],
-		['黃金決勝局', validResponse({ matches: [validItem({ status: 'finished', sets: [[15, 12]], home_sets_won: 1, away_sets_won: 0, golden_set: true })] }), true],
+		[
+			'女子組且打完五局',
+			validResponse({
+				matches: [
+					validItem({
+						group: 'women',
+						status: 'finished',
+						sets: [
+							[25, 20],
+							[20, 25],
+							[25, 22],
+							[23, 25],
+							[15, 13]
+						],
+						home_sets_won: 3,
+						away_sets_won: 2
+					})
+				]
+			}),
+			true
+		],
+		[
+			'黃金決勝局',
+			validResponse({
+				matches: [
+					validItem({ status: 'finished', sets: [[15, 12]], home_sets_won: 1, away_sets_won: 0, golden_set: true })
+				]
+			}),
+			true
+		],
 		['非物件（null）', null, false],
 		['非物件（陣列）', [], false],
 		['非物件（字串）', 'ok', false],
@@ -99,7 +125,24 @@ describe('parseCurrentScores 與 schema 判定一致', () => {
 		['game_id 非整數（小數）', validResponse({ matches: [validItem({ game_id: 351.5 })] }), false],
 		['status 不在列舉裡', validResponse({ matches: [validItem({ status: 'pending' })] }), false],
 		['sets 是空的', validResponse({ matches: [validItem({ sets: [] })] }), false],
-		['sets 超過五局', validResponse({ matches: [validItem({ sets: [[25, 20], [20, 25], [25, 20], [20, 25], [15, 13], [15, 10]] })] }), false],
+		[
+			'sets 超過五局',
+			validResponse({
+				matches: [
+					validItem({
+						sets: [
+							[25, 20],
+							[20, 25],
+							[25, 20],
+							[20, 25],
+							[15, 13],
+							[15, 10]
+						]
+					})
+				]
+			}),
+			false
+		],
 		['單局比分長度不為 2', validResponse({ matches: [validItem({ sets: [[25]] })] }), false],
 		['單局比分超過 2 欄', validResponse({ matches: [validItem({ sets: [[25, 20, 0]] })] }), false],
 		['單局比分為負數', validResponse({ matches: [validItem({ sets: [[-1, 20]] })] }), false],
@@ -108,7 +151,11 @@ describe('parseCurrentScores 與 schema 判定一致', () => {
 		['away_sets_won 超過 3', validResponse({ matches: [validItem({ away_sets_won: 4 })] }), false],
 		['away_sets_won 為負數', validResponse({ matches: [validItem({ away_sets_won: -1 })] }), false],
 		['golden_set 非布林', validResponse({ matches: [validItem({ golden_set: 0 })] }), false],
-		['fetched_at 非 +08:00', validResponse({ matches: [validItem({ fetched_at: '2026-12-12T15:04:50+09:00' })] }), false]
+		[
+			'fetched_at 非 +08:00',
+			validResponse({ matches: [validItem({ fetched_at: '2026-12-12T15:04:50+09:00' })] }),
+			false
+		]
 	])('%s', (_name, sample, expected) => {
 		expectAgreement(sample, expected);
 	});
@@ -398,10 +445,7 @@ describe('readPlan', () => {
 		const now = new Date('2026-12-12T18:00:00+08:00');
 		expect(
 			readPlan(
-				[
-					sampleMatch({ start_time: '12:00' }),
-					sampleMatch({ game_id: 2, date: '2026-12-13', start_time: '15:00' })
-				],
+				[sampleMatch({ start_time: '12:00' }), sampleMatch({ game_id: 2, date: '2026-12-13', start_time: '15:00' })],
 				now
 			)
 		).toEqual({ kind: 'none' });
@@ -417,9 +461,9 @@ describe('readPlan', () => {
 	});
 
 	it('讀取時窗與比分服務設定檔的 SCORES_WINDOW_HOURS 一致', () => {
-		const config = JSON.parse(
-			readFileSync(new URL('../../../score/wrangler.json', import.meta.url), 'utf8')
-		) as { vars?: { SCORES_WINDOW_HOURS?: unknown } };
+		const config = JSON.parse(readFileSync(new URL('../../../score/wrangler.json', import.meta.url), 'utf8')) as {
+			vars?: { SCORES_WINDOW_HOURS?: unknown };
+		};
 		const hours = config.vars?.SCORES_WINDOW_HOURS;
 		expect(typeof hours).toBe('number');
 		expect(hours).toBeGreaterThan(0);
@@ -441,27 +485,19 @@ describe('scoreKey', () => {
 
 describe('staleAtMs', () => {
 	it('fetchedAt 與 generatedAt 相同時從收到時刻往後五分鐘算停住', () => {
-		expect(
-			staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T19:41:40+08:00', 1_000_000)
-		).toBe(1_300_000);
+		expect(staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T19:41:40+08:00', 1_000_000)).toBe(1_300_000);
 	});
 
 	it('generatedAt 比 fetchedAt 晚四分鐘時扣除已放的四分鐘', () => {
-		expect(
-			staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T19:45:40+08:00', 1_000_000)
-		).toBe(1_060_000);
+		expect(staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T19:45:40+08:00', 1_000_000)).toBe(1_060_000);
 	});
 
 	it('generatedAt 比 fetchedAt 晚超過五分鐘時回傳早於收到時刻的時間', () => {
-		expect(
-			staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T20:00:00+08:00', 1_000_000)
-		).toBe(200_000);
+		expect(staleAtMs('2026-12-19T19:41:40+08:00', '2026-12-19T20:00:00+08:00', 1_000_000)).toBe(200_000);
 	});
 
 	it('日期與時間用空白分隔時結果與 T 相同', () => {
-		expect(
-			staleAtMs('2026-12-19 19:41:40+08:00', '2026-12-19 19:45:40+08:00', 1_000_000)
-		).toBe(1_060_000);
+		expect(staleAtMs('2026-12-19 19:41:40+08:00', '2026-12-19 19:45:40+08:00', 1_000_000)).toBe(1_060_000);
 	});
 });
 
@@ -486,15 +522,20 @@ function scoresOf(table: Record<number, CardScore>) {
 
 describe('resolveHomeMatch', () => {
 	it('沒有即時比分時挑最早的未開打賽事，標題為「下一場」且顯示賽前勝率；無未開打時回 null', () => {
-		const played = homeMatchFixture(350, { date: '2026-12-12', sets: [[25, 20], [25, 18], [25, 21]] });
+		const played = homeMatchFixture(350, {
+			date: '2026-12-12',
+			sets: [
+				[25, 20],
+				[25, 18],
+				[25, 21]
+			]
+		});
 		const laterDay = homeMatchFixture(353, { date: '2026-12-20', start_time: '13:00' });
 		const noTime = homeMatchFixture(354, { date: '2026-12-19', start_time: null });
 		const secondToday = homeMatchFixture(352, { date: '2026-12-19', start_time: '15:00' });
 		const firstToday = homeMatchFixture(351, { date: '2026-12-19', start_time: '13:00' });
 
-		expect(
-			resolveHomeMatch([played, laterDay, noTime, secondToday, firstToday], scoresOf({}))
-		).toEqual({
+		expect(resolveHomeMatch([played, laterDay, noTime, secondToday, firstToday], scoresOf({}))).toEqual({
 			match: firstToday,
 			heading: '下一場',
 			showWinProb: true
@@ -550,26 +591,20 @@ describe('resolveHomeMatch', () => {
 			showWinProb: true
 		});
 
-		expect(
-			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone, 352: secondOngoing }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone, 352: secondOngoing }))).toEqual({
 			match: second,
 			heading: '進行中',
 			showWinProb: false
 		});
 
-		expect(
-			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone, 352: secondDone }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstDone, 352: secondDone }))).toEqual({
 			match: nextWeek,
 			heading: '下一場',
 			showWinProb: true
 		});
 
 		expect(resolveHomeMatch([first], scoresOf({ 351: firstDone }))).toBeNull();
-		expect(
-			resolveHomeMatch([first, second], scoresOf({ 351: firstDone, 352: secondDone }))
-		).toBeNull();
+		expect(resolveHomeMatch([first, second], scoresOf({ 351: firstDone, 352: secondDone }))).toBeNull();
 	});
 
 	it('比分停住但後面場次還沒有即時比分（或停住的是當天最後一場）時留在該場，標題為「今日賽事」且不顯示賽前勝率', () => {
@@ -586,9 +621,7 @@ describe('resolveHomeMatch', () => {
 			showWinProb: false
 		});
 
-		expect(
-			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondWrongGroup }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondWrongGroup }))).toEqual({
 			match: first,
 			heading: '今日賽事',
 			showWinProb: false
@@ -621,41 +654,30 @@ describe('resolveHomeMatch', () => {
 			away_sets_won: 0
 		});
 
-		expect(
-			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondOngoing }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondOngoing }))).toEqual({
 			match: second,
 			heading: '進行中',
 			showWinProb: false
 		});
 
-		expect(
-			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondStale }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondStale }))).toEqual({
 			match: second,
 			heading: '今日賽事',
 			showWinProb: false
 		});
 
-		expect(
-			resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondDone }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second, nextWeek], scoresOf({ 351: firstStale, 352: secondDone }))).toEqual({
 			match: nextWeek,
 			heading: '下一場',
 			showWinProb: true
 		});
 
-		expect(
-			resolveHomeMatch([first, second], scoresOf({ 351: firstStale, 352: secondDone }))
-		).toBeNull();
+		expect(resolveHomeMatch([first, second], scoresOf({ 351: firstStale, 352: secondDone }))).toBeNull();
 
-		expect(
-			resolveHomeMatch([first, second], scoresOf({ 351: firstOngoing, 352: secondOngoing }))
-		).toEqual({
+		expect(resolveHomeMatch([first, second], scoresOf({ 351: firstOngoing, 352: secondOngoing }))).toEqual({
 			match: first,
 			heading: '進行中',
 			showWinProb: false
 		});
 	});
 });
-

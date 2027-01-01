@@ -15,7 +15,10 @@ function stripComments(html: string) {
 }
 
 function textOf(html: string) {
-	return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+	return html
+		.replace(/<[^>]+>/g, '')
+		.replace(/\s+/g, ' ')
+		.trim();
 }
 
 function unplayedMatch(overrides: Partial<StyleMatch> = {}): StyleMatch {
@@ -198,9 +201,7 @@ describe('MatchCard 即時比分', () => {
 				[25, 21]
 			]
 		});
-		const html = stripComments(
-			render(MatchCard, { props: { match: playedMatch, currentScore: scoreFixture() } }).body
-		);
+		const html = stripComments(render(MatchCard, { props: { match: playedMatch, currentScore: scoreFixture() } }).body);
 		const text = textOf(html);
 		expect(text).toContain('3 : 0');
 		expect(text).not.toContain('進行中');
@@ -220,7 +221,16 @@ describe('MatchCard 即時比分', () => {
 				props: {
 					match: unplayedMatch(),
 					showSets: false,
-					currentScore: scoreFixture({ status: 'finished', home_sets_won: 3, away_sets_won: 0, sets: [[25, 20], [25, 18], [25, 22]] })
+					currentScore: scoreFixture({
+						status: 'finished',
+						home_sets_won: 3,
+						away_sets_won: 0,
+						sets: [
+							[25, 20],
+							[25, 18],
+							[25, 22]
+						]
+					})
 				}
 			}).body
 		);
@@ -229,7 +239,13 @@ describe('MatchCard 即時比分', () => {
 		const playedHtml = stripComments(
 			render(MatchCard, {
 				props: {
-					match: unplayedMatch({ sets: [[25, 20], [25, 18], [25, 22]] }),
+					match: unplayedMatch({
+						sets: [
+							[25, 20],
+							[25, 18],
+							[25, 22]
+						]
+					}),
 					showSets: false,
 					currentScore: scoreFixture()
 				}

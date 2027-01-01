@@ -117,10 +117,15 @@ describe('toBoxScoreView', () => {
 	});
 });
 
-
 it('單場數據表不顯示出賽局數欄與相關提示', () => {
 	const view = toBoxScoreView(
-		{ game_id: 9, home: [stat(1, { sets_played: null }), stat(2, { sets_played: 3 })], away: [], golden_set: null, top_performers: [] },
+		{
+			game_id: 9,
+			home: [stat(1, { sets_played: null }), stat(2, { sets_played: 3 })],
+			away: [],
+			golden_set: null,
+			top_performers: []
+		},
 		'men',
 		[]
 	);
@@ -137,7 +142,10 @@ it('單場數據表其餘五欄的欄名用「接發」，總數為 0 顯示「0
 		'men',
 		[]
 	);
-	const html = render(BoxScoreTable, { props: { rows: view.home, label: '測試' } }).body.replace(/<!--[\s\S]*?-->/g, '');
+	const html = render(BoxScoreTable, { props: { rows: view.home, label: '測試' } }).body.replace(
+		/<!--[\s\S]*?-->/g,
+		''
+	);
 	const headers = Array.from(html.matchAll(/<th scope="col" class="num wide[^"]*">([^<]*)<\/th>/g), (m) => m[1]);
 	expect(headers).toEqual(['攻擊次數', '發球次數', '接發', '防守', '舉球']);
 	expect(html).toContain('6／12');
@@ -147,10 +155,14 @@ it('單場數據表其餘五欄的欄名用「接發」，總數為 0 顯示「0
 
 describe('goodOverTotal 與 detailCols', () => {
 	const s = {
-		attack_total: 20, serve_total: 8,
-		receive_excellent: 6, receive_total: 12,
-		dig_excellent: 4, dig_total: 9,
-		set_excellent: 0, set_total: 0
+		attack_total: 20,
+		serve_total: 8,
+		receive_excellent: 6,
+		receive_total: 12,
+		dig_excellent: 4,
+		dig_total: 9,
+		set_excellent: 0,
+		set_total: 0
 	};
 
 	it('五欄順序與預設欄名，接發球欄名用 CONTEXT 的用詞', () => {
@@ -160,7 +172,13 @@ describe('goodOverTotal 與 detailCols', () => {
 	});
 
 	it('receiveLabel 只改接發球那一欄', () => {
-		expect(detailCols({ receiveLabel: '接發' }).map((c) => c.label)).toEqual(['攻擊次數', '發球次數', '接發', '防守', '舉球']);
+		expect(detailCols({ receiveLabel: '接發' }).map((c) => c.label)).toEqual([
+			'攻擊次數',
+			'發球次數',
+			'接發',
+			'防守',
+			'舉球'
+		]);
 	});
 
 	it('zeroTotal 只在總數為 0 時取代顯示，不給就照樣組成「0／0」', () => {

@@ -4,7 +4,10 @@ import { isPlayed } from '../src/lib/match.js';
 
 const menMatches = currentMatches('men', { requireGroup: true });
 const played = menMatches.filter(isPlayed);
-const latestDate = played.map((m) => m.date).sort().at(-1);
+const latestDate = played
+	.map((m) => m.date)
+	.sort()
+	.at(-1);
 const hasUpcoming = menMatches.some((m) => !isPlayed(m));
 
 test('根路徑首次導向當季男子組首頁', async ({ page }) => {
@@ -43,9 +46,10 @@ test('最新比分有「全部賽事」連結', async ({ page }) => {
 	const picked = findSeason('played');
 	assert.ok(picked, '所有賽季的男子組都沒有已完賽場次');
 	await page.goto(`${BASE}/${picked.season}/men/`);
-	await expect(
-		page.getByRole('region', { name: '最新比分' }).getByRole('link', { name: '全部賽事' })
-	).toHaveAttribute('href', `${BASE}/${picked.season}/men/matches/`);
+	await expect(page.getByRole('region', { name: '最新比分' }).getByRole('link', { name: '全部賽事' })).toHaveAttribute(
+		'href',
+		`${BASE}/${picked.season}/men/matches/`
+	);
 });
 
 test('記住上次看的組別', async ({ page }) => {
@@ -66,10 +70,7 @@ test('桌面側欄導覽七個項目，點球隊到球隊頁', async ({ page }) 
 	await nav.getByRole('link', { name: '球隊', exact: true }).click();
 	await expect(page).toHaveURL(`${BASE}/${current}/men/teams/`);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('球隊');
-	await expect(nav.getByRole('link', { name: '球隊', exact: true })).toHaveAttribute(
-		'aria-current',
-		'page'
-	);
+	await expect(nav.getByRole('link', { name: '球隊', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('首頁沒有橫向溢位', async ({ page }) => {

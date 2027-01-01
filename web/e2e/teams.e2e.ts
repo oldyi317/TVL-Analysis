@@ -38,8 +38,7 @@ const standings = readJson('standings').standings;
 type TeamAdvanced = { team_id: number; games: number; trend: unknown[] };
 type GroupTeamAdvanced = { cup_id: number; group: string; teams: TeamAdvanced[] };
 const teamAdvanced: GroupTeamAdvanced[] = readJson('team_advanced').team_advanced;
-const seasonName = (cup: number): string =>
-	seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
+const seasonName = (cup: number): string => seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
 const METRICS_CHART = '球隊指標對照組內各隊';
 const SCORING_CHART = '每局與場均得分對照組內各隊';
 const SOURCES_CHART = '得分來源組成';
@@ -92,9 +91,7 @@ test('2024-25 男子組列表：非現役隊也整列可點', async ({ page }) =
 });
 
 test('2024-25 男子組球隊頁：點進非現役隊，看到名單', async ({ page }) => {
-	const team = menIn(OLD_CUP).find(
-		(t) => !t.is_active && latestWeekOf(OLD_CUP, 'men', t.team_id) !== undefined
-	);
+	const team = menIn(OLD_CUP).find((t) => !t.is_active && latestWeekOf(OLD_CUP, 'men', t.team_id) !== undefined);
 	assert.ok(team, '2024-25 男子組沒有具週登錄的非現役球隊');
 	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/`);
 	await page.locator('li a', { hasText: team.name }).click();
@@ -121,8 +118,7 @@ test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
 		(g: { cup_id: number; group: string }) => g.cup_id === cupId && g.group === 'men'
 	).matches;
 	const mine = games.filter(
-		(m: { home_team_id: number; away_team_id: number }) =>
-			m.home_team_id === teamId || m.away_team_id === teamId
+		(m: { home_team_id: number; away_team_id: number }) => m.home_team_id === teamId || m.away_team_id === teamId
 	);
 	assert.ok(mine.length > 4, '用於比對的球隊整季不到 5 場，驗不到折疊');
 	await expect(page.locator('.card-link')).toHaveCount(4);
@@ -148,9 +144,7 @@ test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
 	await expect(
 		main.getByText(`延長局 ${standing.extended_sets_won} 勝 ${standing.extended_sets_lost} 敗`)
 	).toBeVisible();
-	await expect(
-		main.getByText('延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。')
-	).toBeVisible();
+	await expect(main.getByText('延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。')).toBeVisible();
 
 	const latest = latestWeekOf(cupId, 'men', teamId);
 	assert.ok(latest, '該隊在該季沒有週登錄');
@@ -198,7 +192,9 @@ test('改過名的球隊頁標題用現行隊名、下方列曾用名；未改�
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('臺北鳳凰');
 	await expect(page.locator('header .former')).toHaveText('曾用名：臺北國北獅（2025-26）');
 	await page.goto(`${BASE}/${current}/men/teams/5/`);
-	await expect(page.locator('header .former')).toHaveText('曾用名：桃園臺灣產險（2020-21、2021-22、2022-23、2023-24、2024-25、2025-26）');
+	await expect(page.locator('header .former')).toHaveText(
+		'曾用名：桃園臺灣產險（2020-21、2021-22、2022-23、2023-24、2024-25、2025-26）'
+	);
 	await page.goto(`${BASE}/${current}/men/teams/1/`);
 	await expect(page.locator('header .former')).toHaveCount(0);
 });
@@ -455,14 +451,14 @@ type MatchRow = {
 
 const oldMenTeamMatches = (teamId: number): MatchRow[] => {
 	const games: MatchRow[] =
-		matchGroups.find((g: { cup_id: number; group: string }) => g.cup_id === OLD_CUP && g.group === 'men')?.matches ?? [];
+		matchGroups.find((g: { cup_id: number; group: string }) => g.cup_id === OLD_CUP && g.group === 'men')?.matches ??
+		[];
 	return games
 		.filter((m) => m.home_team_id === teamId || m.away_team_id === teamId)
 		.sort((a, b) => a.date.localeCompare(b.date) || (a.start_time ?? '').localeCompare(b.start_time ?? ''));
 };
 
-const oldFoldableMenTeams = () =>
-	menIn(OLD_CUP).filter((team) => oldMenTeamMatches(team.team_id).length > 4);
+const oldFoldableMenTeams = () => menIn(OLD_CUP).filter((team) => oldMenTeamMatches(team.team_id).length > 4);
 
 test('歷史賽季球隊頁預設顯示最後 4 場', async ({ page }) => {
 	const [team] = oldFoldableMenTeams();
@@ -494,9 +490,10 @@ test('展開賽事時原本的卡片不移位，收合後回到賽事標題', as
 	await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
 	const toggle = page.getByRole('button', { name: `展開全部（${mine.length} 場）` });
 	await toggle.scrollIntoViewIfNeeded();
-	await page.locator('ol.cards > li').first().evaluate((el) =>
-		Promise.all(el.getAnimations().map((a) => a.finished))
-	);
+	await page
+		.locator('ol.cards > li')
+		.first()
+		.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 
 	const firstCard = page.locator('.card-link').first();
 	const firstHref = await firstCard.getAttribute('href');

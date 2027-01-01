@@ -14,9 +14,7 @@ export const PREDOWNLOAD_CONCURRENCY = 6;
 
 // 頁面送給 service worker 的訊息：save 存一頁的資料檔；sync 確認預存還在，paths 不是 null 就預先下載（附 MessageChannel 的 port，回 { ready }）；activate 讓等待中的新版接手
 export type WorkerMessage =
-	| { type: 'save'; path: string }
-	| { type: 'sync'; paths: string[] | null }
-	| { type: 'activate' };
+	{ type: 'save'; path: string } | { type: 'sync'; paths: string[] | null } | { type: 'activate' };
 
 export const AWAY_LIMIT_MS = 30 * 60 * 1000;
 
@@ -62,7 +60,10 @@ export async function predownload({ store, fetch, urls, version, markerUrl }: Pr
 	await Promise.all(Array.from({ length: PREDOWNLOAD_CONCURRENCY }, worker));
 	if (failed) return false;
 	// 不用 Response.json()：Safari 17 才有，iOS 16.4–16.x 會在這裡丟錯，記號永遠寫不進去
-	await store.put(markerUrl, new Response(JSON.stringify({ version }), { headers: { 'content-type': 'application/json' } }));
+	await store.put(
+		markerUrl,
+		new Response(JSON.stringify({ version }), { headers: { 'content-type': 'application/json' } })
+	);
 	return true;
 }
 
@@ -71,9 +72,7 @@ const SKIPPED = new Set(['push/matches.json', 'og-image.png', 'og-image.svg', 'r
 
 // 輸入 $app/manifest 的 assets 路徑（不含 base、不含開頭斜線），回傳要預存的；預設留下，新加的靜態檔離線時才不缺
 export function precachedAssets(paths: string[]): string[] {
-	return paths.filter(
-		(path) => !path.startsWith('icons/') && !path.startsWith('.') && !SKIPPED.has(path)
-	);
+	return paths.filter((path) => !path.startsWith('icons/') && !path.startsWith('.') && !SKIPPED.has(path));
 }
 
 // 自我移除版用：清掉這個 origin 的全部 cache 再註銷；cache 列不出來或刪不掉也照樣註銷

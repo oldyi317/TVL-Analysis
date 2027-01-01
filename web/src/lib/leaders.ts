@@ -1,5 +1,12 @@
 import leadersJson from '#lib/data/leaders.json';
-import type { GroupLeaders, LeaderBoard, LeaderRow, LeadersData, VolumeRate, VolumeRatePoint } from '#lib/data/types.js';
+import type {
+	GroupLeaders,
+	LeaderBoard,
+	LeaderRow,
+	LeadersData,
+	VolumeRate,
+	VolumeRatePoint
+} from '#lib/data/types.js';
 import { chartOption, type ChartOption } from '#lib/chart/spec.js';
 import { teamPalette } from '#lib/color.js';
 import { positionLabel, teamOf, teams as allTeams, type Group, type SeasonTeam } from '#lib/site.js';
@@ -93,7 +100,9 @@ export function volumeRateOption(v: VolumeRateView): ChartOption | null {
 		tooltip: {
 			trigger: 'item',
 			lines: ({ data: d }) => [
-				`${d.name}（${d.team}）`, `${v.countLabel}：${d.value[0]}`, `${v.rateLabel}：${d.value[1]}%`
+				`${d.name}（${d.team}）`,
+				`${v.countLabel}：${d.value[0]}`,
+				`${v.rateLabel}：${d.value[1]}%`
 			]
 		},
 		xAxis: {

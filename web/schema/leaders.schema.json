@@ -1,117 +1,145 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "leaders.schema.json",
-  "title": "LeadersData",
-  "description": "各賽季各組別的排行榜與量率散點（只計有單場數據的球員；所有數字排除黃金決勝局統計列，黃金決勝局不算出賽一場，也不計入局數）；由 src.export.site_data 產出，沒有單場數據的季組不輸出",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["leaders"],
-  "properties": {
-    "leaders": {
-      "type": "array",
-      "items": {
-        "title": "GroupLeaders",
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["cup_id", "group", "scope", "through_date", "games", "boards", "volume_rates"],
-        "properties": {
-          "cup_id": { "type": "integer" },
-          "group": { "type": "string", "enum": ["men", "women"] },
-          "scope": { "type": "string", "enum": ["regular"], "description": "排行榜只算例行賽" },
-          "through_date": { "type": ["string", "null"], "format": "date", "description": "有單場數據且能對應到賽事的最後一天，查無時為 null" },
-          "games": { "type": "integer", "minimum": 0, "description": "有單場數據且能對應到賽事的場數" },
-          "boards": {
-            "type": "array",
-            "items": {
-              "title": "LeaderBoard",
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["key", "label", "kind", "threshold", "position", "rows"],
-              "properties": {
-                "key": { "type": "string" },
-                "label": { "type": "string" },
-                "kind": { "type": "string", "enum": ["count", "rate"], "description": "count 計數榜；rate 比率榜" },
-                "threshold": { "type": ["string", "null"], "description": "標題下的說明：比率榜是門檻，限位置的計數榜寫只計哪個位置，其餘計數榜為 null" },
-                "position": { "type": ["string", "null"], "description": "這張榜只計哪個位置（代碼）；不限位置為 null" },
-                "rows": {
-                  "type": "array",
-                  "description": "上榜的球員；計數榜不列數值為 0 的球員",
-                  "items": {
-                    "title": "LeaderRow",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "rank", "player_id", "name", "team_id", "team_short", "position",
-                      "value", "numerator", "denominator", "title", "makeup"
-                    ],
-                    "properties": {
-                      "rank": { "type": "integer", "minimum": 1, "description": "同值並列同名次，下一名跳號" },
-                      "player_id": { "type": "integer" },
-                      "name": { "type": "string" },
-                      "team_id": { "type": "integer" },
-                      "team_short": { "type": "string" },
-                      "position": { "type": ["string", "null"] },
-                      "value": { "type": "number" },
-                      "breakdown": {
-                        "description": "總得分榜列出例行賽的三個得分分項，排除黃金決勝局",
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": ["attack_points", "block_points", "serve_points"],
-                        "properties": {
-                          "attack_points": { "type": "integer" },
-                          "block_points": { "type": "integer" },
-                          "serve_points": { "type": "integer" }
-                        }
-                      },
-                      "numerator": { "type": ["integer", "null"], "description": "比率榜的分子；計數榜為 null" },
-                      "denominator": { "type": ["integer", "null"], "description": "比率榜的分母；計數榜為 null" },
-                      "title": { "type": ["string", "null"], "description": "第一名稱號（如得分王）；其餘為 null" },
-                      "makeup": { "type": "boolean", "description": "補算達標：次數未達門檻但補算後仍居首，只會出現在第一名" }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "volume_rates": {
-            "type": "array",
-            "description": "量率散點，依序為攻擊、接發球、防守、舉球；點即同技術比率榜的上榜球員（門檻相同，舉球只列 S）",
-            "items": {
-              "title": "VolumeRate",
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["key", "median_count", "median_rate", "points"],
-              "properties": {
-                "key": {
-                  "type": "string",
-                  "enum": ["attack_success_rate", "receive_excellent_rate", "dig_excellent_rate", "set_excellent_rate"],
-                  "description": "對應的比率榜 key"
-                },
-                "median_count": { "type": ["number", "null"], "description": "各點次數的中位數；沒有點時為 null" },
-                "median_rate": { "type": ["number", "null"], "description": "各點率的中位數（百分比）；沒有點時為 null" },
-                "points": {
-                  "type": "array",
-                  "items": {
-                    "title": "VolumeRatePoint",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["player_id", "name", "team_id", "team_short", "position", "count", "rate"],
-                    "properties": {
-                      "player_id": { "type": "integer" },
-                      "name": { "type": "string" },
-                      "team_id": { "type": "integer" },
-                      "team_short": { "type": "string" },
-                      "position": { "type": ["string", "null"], "description": "該季匯出決定的位置代碼，與排行榜每列相同；補登錄可能為 null" },
-                      "count": { "type": "integer", "description": "該技術總次數（比率榜分母）" },
-                      "rate": { "type": "number", "description": "百分比，四捨五入到小數 2 位" }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "leaders.schema.json",
+	"title": "LeadersData",
+	"description": "各賽季各組別的排行榜與量率散點（只計有單場數據的球員；所有數字排除黃金決勝局統計列，黃金決勝局不算出賽一場，也不計入局數）；由 src.export.site_data 產出，沒有單場數據的季組不輸出",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["leaders"],
+	"properties": {
+		"leaders": {
+			"type": "array",
+			"items": {
+				"title": "GroupLeaders",
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["cup_id", "group", "scope", "through_date", "games", "boards", "volume_rates"],
+				"properties": {
+					"cup_id": { "type": "integer" },
+					"group": { "type": "string", "enum": ["men", "women"] },
+					"scope": { "type": "string", "enum": ["regular"], "description": "排行榜只算例行賽" },
+					"through_date": {
+						"type": ["string", "null"],
+						"format": "date",
+						"description": "有單場數據且能對應到賽事的最後一天，查無時為 null"
+					},
+					"games": { "type": "integer", "minimum": 0, "description": "有單場數據且能對應到賽事的場數" },
+					"boards": {
+						"type": "array",
+						"items": {
+							"title": "LeaderBoard",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["key", "label", "kind", "threshold", "position", "rows"],
+							"properties": {
+								"key": { "type": "string" },
+								"label": { "type": "string" },
+								"kind": { "type": "string", "enum": ["count", "rate"], "description": "count 計數榜；rate 比率榜" },
+								"threshold": {
+									"type": ["string", "null"],
+									"description": "標題下的說明：比率榜是門檻，限位置的計數榜寫只計哪個位置，其餘計數榜為 null"
+								},
+								"position": {
+									"type": ["string", "null"],
+									"description": "這張榜只計哪個位置（代碼）；不限位置為 null"
+								},
+								"rows": {
+									"type": "array",
+									"description": "上榜的球員；計數榜不列數值為 0 的球員",
+									"items": {
+										"title": "LeaderRow",
+										"type": "object",
+										"additionalProperties": false,
+										"required": [
+											"rank",
+											"player_id",
+											"name",
+											"team_id",
+											"team_short",
+											"position",
+											"value",
+											"numerator",
+											"denominator",
+											"title",
+											"makeup"
+										],
+										"properties": {
+											"rank": { "type": "integer", "minimum": 1, "description": "同值並列同名次，下一名跳號" },
+											"player_id": { "type": "integer" },
+											"name": { "type": "string" },
+											"team_id": { "type": "integer" },
+											"team_short": { "type": "string" },
+											"position": { "type": ["string", "null"] },
+											"value": { "type": "number" },
+											"breakdown": {
+												"description": "總得分榜列出例行賽的三個得分分項，排除黃金決勝局",
+												"type": "object",
+												"additionalProperties": false,
+												"required": ["attack_points", "block_points", "serve_points"],
+												"properties": {
+													"attack_points": { "type": "integer" },
+													"block_points": { "type": "integer" },
+													"serve_points": { "type": "integer" }
+												}
+											},
+											"numerator": { "type": ["integer", "null"], "description": "比率榜的分子；計數榜為 null" },
+											"denominator": { "type": ["integer", "null"], "description": "比率榜的分母；計數榜為 null" },
+											"title": { "type": ["string", "null"], "description": "第一名稱號（如得分王）；其餘為 null" },
+											"makeup": {
+												"type": "boolean",
+												"description": "補算達標：次數未達門檻但補算後仍居首，只會出現在第一名"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"volume_rates": {
+						"type": "array",
+						"description": "量率散點，依序為攻擊、接發球、防守、舉球；點即同技術比率榜的上榜球員（門檻相同，舉球只列 S）",
+						"items": {
+							"title": "VolumeRate",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["key", "median_count", "median_rate", "points"],
+							"properties": {
+								"key": {
+									"type": "string",
+									"enum": ["attack_success_rate", "receive_excellent_rate", "dig_excellent_rate", "set_excellent_rate"],
+									"description": "對應的比率榜 key"
+								},
+								"median_count": { "type": ["number", "null"], "description": "各點次數的中位數；沒有點時為 null" },
+								"median_rate": {
+									"type": ["number", "null"],
+									"description": "各點率的中位數（百分比）；沒有點時為 null"
+								},
+								"points": {
+									"type": "array",
+									"items": {
+										"title": "VolumeRatePoint",
+										"type": "object",
+										"additionalProperties": false,
+										"required": ["player_id", "name", "team_id", "team_short", "position", "count", "rate"],
+										"properties": {
+											"player_id": { "type": "integer" },
+											"name": { "type": "string" },
+											"team_id": { "type": "integer" },
+											"team_short": { "type": "string" },
+											"position": {
+												"type": ["string", "null"],
+												"description": "該季匯出決定的位置代碼，與排行榜每列相同；補登錄可能為 null"
+											},
+											"count": { "type": "integer", "description": "該技術總次數（比率榜分母）" },
+											"rate": { "type": "number", "description": "百分比，四捨五入到小數 2 位" }
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 }

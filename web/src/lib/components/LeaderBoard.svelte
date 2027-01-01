@@ -8,10 +8,19 @@
 	import RankDot from './RankDot.svelte';
 	import TeamBadge from './TeamBadge.svelte';
 
-	let { board, season, group, empty = '尚無球員達門檻' }: { board: LeaderBoardView; season: string; group: Group; empty?: string } = $props();
+	let {
+		board,
+		season,
+		group,
+		empty = '尚無球員達門檻'
+	}: { board: LeaderBoardView; season: string; group: Group; empty?: string } = $props();
 
 	// 分項在列裡只放一個字，完整項目名留給讀屏軟體
-	const BREAKDOWN = [['attack_points', '攻'], ['block_points', '攔'], ['serve_points', '發']] as const;
+	const BREAKDOWN = [
+		['attack_points', '攻'],
+		['block_points', '攔'],
+		['serve_points', '發']
+	] as const;
 
 	const uid = $props.id();
 	let open = $state(false);
@@ -53,8 +62,18 @@
 						<tr>
 							<td class="rank"><RankDot rank={row.rank} /></td>
 							<td>
-								<a class="player" href={playerHref(row.player_id)} aria-label={row.name} aria-describedby="{uid}-{row.player_id}-info" title={row.name}>
-									<span id="{uid}-{row.player_id}-info" hidden>{row.team.short_name}{row.position ? ` · ${positionLabel(row.position)}` : ''}{row.title ? ` · ${row.title}` : ''}{row.makeup ? ' · 補算達標' : ''}</span>
+								<a
+									class="player"
+									href={playerHref(row.player_id)}
+									aria-label={row.name}
+									aria-describedby="{uid}-{row.player_id}-info"
+									title={row.name}
+								>
+									<span id="{uid}-{row.player_id}-info" hidden>
+										{row.team.short_name}{row.position ? ` · ${positionLabel(row.position)}` : ''}{row.title
+											? ` · ${row.title}`
+											: ''}{row.makeup ? ' · 補算達標' : ''}
+									</span>
 									<TeamBadge team={row.team} size="sm" label={row.team.short_name} />
 									<span class="identity">
 										<span class="name">{row.name}</span>
@@ -74,7 +93,11 @@
 									</span>
 									<span class="sample breakdown">
 										{#each BREAKDOWN as [key, short] (key)}
-											<span class="part"><span class="sr">{STAT_LABELS[key]}</span><span aria-hidden="true">{short}</span><span>{parts[key]}</span></span>
+											<span class="part">
+												<span class="sr">{STAT_LABELS[key]}</span><span aria-hidden="true">{short}</span><span>
+													{parts[key]}
+												</span>
+											</span>
 										{/each}
 									</span>
 								{:else}
@@ -107,10 +130,23 @@
 		margin-block: 0 var(--space-3);
 	}
 
-	.threshold { margin-block: calc(-1 * var(--space-2)) var(--space-3); }
-	.note { margin-block: var(--space-2) 0; }
-	.threshold, .sample, .note { font-size: var(--text-sm); font-weight: 600; color: var(--text-muted); }
-	.sample { display: block; white-space: nowrap; }
+	.threshold {
+		margin-block: calc(-1 * var(--space-2)) var(--space-3);
+	}
+	.note {
+		margin-block: var(--space-2) 0;
+	}
+	.threshold,
+	.sample,
+	.note {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--text-muted);
+	}
+	.sample {
+		display: block;
+		white-space: nowrap;
+	}
 
 	.card {
 		container-type: inline-size;
@@ -130,22 +166,38 @@
 	   （攻三位、攔與發各兩位，歷年最大是 498、89、41），加兩個間距與左右內距。
 	   字與數字之間用 gap 而不是空白字元，空白的寬度各字型不同，算不準。
 	   多欄版面時這張卡佔兩欄（排行榜頁的 .wide），卡片才夠寬放這一行 */
-	.card.scoring { padding-inline: var(--space-3); }
+	.card.scoring {
+		padding-inline: var(--space-3);
+	}
 	/* 320px 的手機：內距再縮一級，三個字的姓名才不折行 */
 	@media (max-width: 22.5rem) {
-		.card.scoring { padding-inline: var(--space-2); }
+		.card.scoring {
+			padding-inline: var(--space-2);
+		}
 	}
-	.scoring .rank { inline-size: 2rem; padding-inline: 0; }
-	.scoring :is(th, td):nth-child(2) { padding-inline: var(--space-1); }
-	.scoring .num { padding-inline: var(--space-1); }
-	.scoring th.num { inline-size: calc(3.75em + 7ch + 2 * var(--space-2) + 2 * var(--space-1)); }
-	.scoring .player { gap: var(--space-1); }
+	.scoring .rank {
+		inline-size: 2rem;
+		padding-inline: 0;
+	}
+	.scoring :is(th, td):nth-child(2) {
+		padding-inline: var(--space-1);
+	}
+	.scoring .num {
+		padding-inline: var(--space-1);
+	}
+	.scoring th.num {
+		inline-size: calc(3.75em + 7ch + 2 * var(--space-2) + 2 * var(--space-1));
+	}
+	.scoring .player {
+		gap: var(--space-1);
+	}
 	.scoring .name {
 		grid-column: 1 / -1;
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
-	.total, .breakdown {
+	.total,
+	.breakdown {
 		display: flex;
 		justify-content: flex-end;
 		align-items: center;
@@ -157,7 +209,9 @@
 		gap: 0.25em;
 		min-inline-size: calc(1.25em + 2ch);
 	}
-	.part:first-child { min-inline-size: calc(1.25em + 3ch); }
+	.part:first-child {
+		min-inline-size: calc(1.25em + 3ch);
+	}
 
 	.sr {
 		position: absolute;
@@ -188,13 +242,31 @@
 	   名次欄、球員欄內距與隊徽間距比照總得分榜縮小，最窄的卡（320px 手機、640px 兩欄）
 	   那一行才放得下位置加四個字的「補算達標」 */
 	@container (width < 20rem) {
-		.rank { inline-size: 2rem; padding-inline: 0; }
-		:is(th, td):nth-child(2) { padding-inline: var(--space-1); }
-		.player { gap: var(--space-1); }
-		.identity { grid-template-columns: auto minmax(0, 1fr); }
-		.name { grid-column: 1 / -1; }
-		.position { grid-column: 1; grid-row: 2; }
-		.identity .tag { grid-column: 2; grid-row: 2; justify-self: start; }
+		.rank {
+			inline-size: 2rem;
+			padding-inline: 0;
+		}
+		:is(th, td):nth-child(2) {
+			padding-inline: var(--space-1);
+		}
+		.player {
+			gap: var(--space-1);
+		}
+		.identity {
+			grid-template-columns: auto minmax(0, 1fr);
+		}
+		.name {
+			grid-column: 1 / -1;
+		}
+		.position {
+			grid-column: 1;
+			grid-row: 2;
+		}
+		.identity .tag {
+			grid-column: 2;
+			grid-row: 2;
+			justify-self: start;
+		}
 	}
 
 	button {

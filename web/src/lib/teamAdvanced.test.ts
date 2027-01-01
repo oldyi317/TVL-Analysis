@@ -102,10 +102,17 @@ const data = (teams: TeamAdvanced[]): TeamAdvancedData => ({
 	team_advanced: [{ cup_id: 21, group: 'men', teams }]
 });
 
-const others = (ranks: number[]) => ranks.map((r, i) => team(100 + i, {
-	attack_success_rate: r, serve_point_rate: r, receive_excellent_rate: r,
-	dig_excellent_rate: r, set_excellent_rate: r, blocks_per_set: r
-}));
+const others = (ranks: number[]) =>
+	ranks.map((r, i) =>
+		team(100 + i, {
+			attack_success_rate: r,
+			serve_point_rate: r,
+			receive_excellent_rate: r,
+			dig_excellent_rate: r,
+			set_excellent_rate: r,
+			blocks_per_set: r
+		})
+	);
 
 describe('teamComparison', () => {
 	it('依賽季、組別、球隊找出本隊與組內各隊', () => {
@@ -121,8 +128,12 @@ describe('teamComparison', () => {
 describe('metricsConclusion', () => {
 	it('取名次最好的一項加上最差的一項', () => {
 		const t = team(4, {
-			attack_success_rate: 5, serve_point_rate: 3, receive_excellent_rate: 1,
-			dig_excellent_rate: 2, set_excellent_rate: 4, blocks_per_set: 3
+			attack_success_rate: 5,
+			serve_point_rate: 3,
+			receive_excellent_rate: 1,
+			dig_excellent_rate: 2,
+			set_excellent_rate: 4,
+			blocks_per_set: 3
 		});
 		const c = teamComparison(data([t, ...others([2, 3, 4, 6, 6])]), 21, 'men', 4)!;
 		expect(metricsConclusion(c)).toBe('接發球到位率 第 1 / 6，攻擊成功率 第 5 / 6');
@@ -130,12 +141,20 @@ describe('metricsConclusion', () => {
 
 	it('名次並列時寫並列', () => {
 		const t = team(4, {
-			attack_success_rate: 1, serve_point_rate: 2, receive_excellent_rate: 2,
-			dig_excellent_rate: 2, set_excellent_rate: 2, blocks_per_set: 3
+			attack_success_rate: 1,
+			serve_point_rate: 2,
+			receive_excellent_rate: 2,
+			dig_excellent_rate: 2,
+			set_excellent_rate: 2,
+			blocks_per_set: 3
 		});
 		const tied = team(5, {
-			attack_success_rate: 1, serve_point_rate: 1, receive_excellent_rate: 1,
-			dig_excellent_rate: 1, set_excellent_rate: 1, blocks_per_set: 3
+			attack_success_rate: 1,
+			serve_point_rate: 1,
+			receive_excellent_rate: 1,
+			dig_excellent_rate: 1,
+			set_excellent_rate: 1,
+			blocks_per_set: 3
 		});
 		const c = teamComparison(data([t, tied, ...others([4])]), 21, 'men', 4)!;
 		expect(metricsConclusion(c)).toBe('攻擊成功率 並列第 1 / 3，每局攔網 並列第 3 / 3');
@@ -143,16 +162,28 @@ describe('metricsConclusion', () => {
 
 	it('分母沒有值的指標不列入，名次分母只數有值的隊', () => {
 		const t = team(4, {
-			attack_success_rate: 2, serve_point_rate: 2, receive_excellent_rate: 2,
-			dig_excellent_rate: 2, set_excellent_rate: null, blocks_per_set: 1
+			attack_success_rate: 2,
+			serve_point_rate: 2,
+			receive_excellent_rate: 2,
+			dig_excellent_rate: 2,
+			set_excellent_rate: null,
+			blocks_per_set: 1
 		});
 		const a = team(1, {
-			attack_success_rate: 1, serve_point_rate: 3, receive_excellent_rate: 3,
-			dig_excellent_rate: 3, set_excellent_rate: 1, blocks_per_set: 3
+			attack_success_rate: 1,
+			serve_point_rate: 3,
+			receive_excellent_rate: 3,
+			dig_excellent_rate: 3,
+			set_excellent_rate: 1,
+			blocks_per_set: 3
 		});
 		const b = team(2, {
-			attack_success_rate: null, serve_point_rate: 4, receive_excellent_rate: 4,
-			dig_excellent_rate: 4, set_excellent_rate: 2, blocks_per_set: 4
+			attack_success_rate: null,
+			serve_point_rate: 4,
+			receive_excellent_rate: 4,
+			dig_excellent_rate: 4,
+			set_excellent_rate: 2,
+			blocks_per_set: 4
 		});
 		const c = teamComparison(data([t, a, b]), 21, 'men', 4)!;
 		expect(metricsConclusion(c)).toBe('每局攔網 第 1 / 3，攻擊成功率 第 2 / 2');
@@ -189,7 +220,12 @@ describe('metricsDotOption', () => {
 
 	it('每列一項指標，依固定順序', () => {
 		expect(option([team(4, {})]).yAxis.data).toEqual([
-			'攻擊成功率', '發球得分率', '接發球到位率', '防守到位率', '舉球到位率', '每局攔網'
+			'攻擊成功率',
+			'發球得分率',
+			'接發球到位率',
+			'防守到位率',
+			'舉球到位率',
+			'每局攔網'
 		]);
 	});
 
@@ -206,7 +242,10 @@ describe('metricsDotOption', () => {
 
 	it('本隊強調並畫在最上層，其他隊淡化', () => {
 		const row = attackRow(option([withAttack(4, 45, 2), withAttack(1, 50, 1)]));
-		expect(row.map((p) => [p.name, p.itemStyle.opacity])).toEqual([['屏東台電', 0.35], ['臺北鳳凰', 1]]);
+		expect(row.map((p) => [p.name, p.itemStyle.opacity])).toEqual([
+			['屏東台電', 0.35],
+			['臺北鳳凰', 1]
+		]);
 	});
 
 	it('tooltip 顯示隊名、數值與組內名次', () => {
@@ -224,7 +263,8 @@ describe('metricsDotOption', () => {
 		if (tip.trigger !== 'item') throw new Error('指標點圖應使用 item');
 		const point = attackRow(o)[0];
 		expect(tip.lines({ name: point.name, value: point.value, data: point })).toEqual([
-			'<img src=x onerror=alert(1)>', '攻擊成功率：45%（第 1 / 1）'
+			'<img src=x onerror=alert(1)>',
+			'攻擊成功率：45%（第 1 / 1）'
 		]);
 	});
 });
@@ -234,7 +274,11 @@ describe('metricsTable', () => {
 		const t = team(4, { attack_success_rate: 2, set_excellent_rate: null });
 		const names: Record<number, string> = { 4: '臺北鳳凰', 100: '甲隊', 101: '乙隊' };
 		const rows = metricsTable(teamComparison(data([...others([1, 3]), t]), 21, 'men', 4)!, (id) => names[id]);
-		expect(rows.map((r) => [r.name, r.isTeam])).toEqual([['臺北鳳凰', true], ['甲隊', false], ['乙隊', false]]);
+		expect(rows.map((r) => [r.name, r.isTeam])).toEqual([
+			['臺北鳳凰', true],
+			['甲隊', false],
+			['乙隊', false]
+		]);
 		expect(rows[0].cells[0]).toEqual({ key: 'attack_success_rate', value: '40%', rank: '第 2 / 3' });
 		expect(rows[0].cells[4]).toEqual({ key: 'set_excellent_rate', value: '—', rank: '—' });
 		expect(rows[1].cells[0]).toEqual({ key: 'attack_success_rate', value: '50%', rank: '第 1 / 3' });
@@ -353,7 +397,10 @@ describe('sourcesTable', () => {
 	it('本隊在第一列，各列有四項得分數與佔比及比分總分', () => {
 		const names: Record<number, string> = { 4: '臺北鳳凰', 1: '屏東台電' };
 		const rows = sourcesTable(comparison([byError(1, 10), byError(4, 50)].reverse()), (id) => names[id]);
-		expect(rows.map((r) => [r.name, r.isTeam, r.total])).toEqual([['臺北鳳凰', true, 100], ['屏東台電', false, 60]]);
+		expect(rows.map((r) => [r.name, r.isTeam, r.total])).toEqual([
+			['臺北鳳凰', true, 100],
+			['屏東台電', false, 60]
+		]);
 		expect(rows[0].cells[3]).toEqual({ key: 'opponent_error', points: 50, share: '50%' });
 		expect(rows[1].cells[3]).toEqual({ key: 'opponent_error', points: 10, share: '17%' });
 	});
@@ -415,8 +462,22 @@ describe('pregameConclusion', () => {
 	});
 
 	it('兩隊領先項數相同', () => {
-		const home = team(4, { attack_success_rate: 1, serve_point_rate: 1, receive_excellent_rate: 1, dig_excellent_rate: 2, set_excellent_rate: 2, blocks_per_set: 2 });
-		const away = team(1, { attack_success_rate: 2, serve_point_rate: 2, receive_excellent_rate: 2, dig_excellent_rate: 1, set_excellent_rate: 1, blocks_per_set: 1 });
+		const home = team(4, {
+			attack_success_rate: 1,
+			serve_point_rate: 1,
+			receive_excellent_rate: 1,
+			dig_excellent_rate: 2,
+			set_excellent_rate: 2,
+			blocks_per_set: 2
+		});
+		const away = team(1, {
+			attack_success_rate: 2,
+			serve_point_rate: 2,
+			receive_excellent_rate: 2,
+			dig_excellent_rate: 1,
+			set_excellent_rate: 1,
+			blocks_per_set: 1
+		});
 		expect(pregameConclusion(pair(home, away), '台電', '鳳凰')).toBe('兩隊各在 3 項指標領先');
 	});
 
@@ -442,7 +503,9 @@ describe('pregameBarOption', () => {
 	});
 
 	it('長條用 teamPalette().chart 圖表隊色，不用原始 hex（#175）', () => {
-		const [h, a] = (pregameBarOption(m, { home: '台電', away: '鳳凰' }, { home: '#0B304B', away: '#0A4951' }).option as any).series;
+		const [h, a] = (
+			pregameBarOption(m, { home: '台電', away: '鳳凰' }, { home: '#0B304B', away: '#0A4951' }).option as any
+		).series;
 		expect(h.itemStyle.color).toBe(teamPalette('#0B304B').chart);
 		expect(h.itemStyle.color).not.toBe('#0B304B');
 		expect(a.itemStyle.color).toBe(teamPalette('#0A4951').chart);
@@ -522,7 +585,13 @@ describe('球隊逐場趨勢', () => {
 			set_excellent_rate: zero,
 			blocks_per_set: gameMetric(...blocks, 1)
 		};
-		const points = { attack: attack[0], block: blocks[0], serve: 0, opponent_error: 20, total: attack[0] + blocks[0] + 20 };
+		const points = {
+			attack: attack[0],
+			block: blocks[0],
+			serve: 0,
+			opponent_error: 20,
+			total: attack[0] + blocks[0] + 20
+		};
 		return { game_id, date, opponent_id, points, metrics };
 	};
 	const withTrend = (trend: TeamTrendGame[]): TeamAdvanced => {
@@ -530,7 +599,12 @@ describe('球隊逐場趨勢', () => {
 			trend.reduce((n, g) => n + g.metrics[key][part], 0);
 		const total = (key: keyof TeamGameMetrics, scale: number) => {
 			const den = sum(key, 'denominator');
-			return { numerator: sum(key, 'numerator'), denominator: den, value: den ? Math.round((sum(key, 'numerator') / den) * scale * 100) / 100 : null, rank: 1 };
+			return {
+				numerator: sum(key, 'numerator'),
+				denominator: den,
+				value: den ? Math.round((sum(key, 'numerator') / den) * scale * 100) / 100 : null,
+				rank: 1
+			};
 		};
 		return {
 			...team(4, {}, trend.length),
@@ -571,7 +645,13 @@ describe('球隊逐場趨勢', () => {
 		expect(o.series.map((s) => s.name)).toEqual(['攻擊成功率']);
 		expect(o.series[0].connectNulls).toBe(false);
 		expect(o.series[0].data).toEqual([25, 25, 50, 50, 50]);
-		expect((teamTrendOption(season, 'serve_point_rate', teamName).option as O).series[0].data).toEqual([null, null, null, null, null]);
+		expect((teamTrendOption(season, 'serve_point_rate', teamName).option as O).series[0].data).toEqual([
+			null,
+			null,
+			null,
+			null,
+			null
+		]);
 	});
 
 	it('提示框列出日期、對手與分子分母；對手不明時只列日期', () => {
@@ -595,7 +675,10 @@ describe('球隊逐場趨勢', () => {
 	});
 
 	it('比本季低時說低，差距四捨五入為 0 時說持平', () => {
-		const down = withTrend([game(1, '2026-01-03', 1, [9, 10]), ...[2, 3, 4].map((i) => game(i, `2026-01-1${i}`, 1, [5, 10]))]);
+		const down = withTrend([
+			game(1, '2026-01-03', 1, [9, 10]),
+			...[2, 3, 4].map((i) => game(i, `2026-01-1${i}`, 1, [5, 10]))
+		]);
 		expect(trendConclusion(down, 'attack_success_rate')).toBe('近 3 場攻擊成功率比本季整體低 10 個百分點');
 		const flat = withTrend([1, 2, 3, 4].map((i) => game(i, `2026-01-1${i}`, 1, [5, 10])));
 		expect(trendConclusion(flat, 'attack_success_rate')).toBe('近 3 場攻擊成功率與本季整體持平');
@@ -604,7 +687,11 @@ describe('球隊逐場趨勢', () => {
 	it('已賽 3 場以下（近 3 場即整季）、或近 3 場分母為 0 時不產生結論', () => {
 		const two = withTrend([game(1, '2026-01-03', 1, [5, 10]), game(2, '2026-01-10', 2, [6, 10])]);
 		expect(trendConclusion(two, 'attack_success_rate')).toBeNull();
-		const three = withTrend([game(1, '2026-01-03', 1, [5, 10]), game(2, '2026-01-10', 2, [6, 10]), game(3, '2026-01-17', 1, [9, 10])]);
+		const three = withTrend([
+			game(1, '2026-01-03', 1, [5, 10]),
+			game(2, '2026-01-10', 2, [6, 10]),
+			game(3, '2026-01-17', 1, [9, 10])
+		]);
 		expect(trendConclusion(three, 'attack_success_rate')).toBeNull();
 		expect(trendConclusion(season, 'serve_point_rate')).toBeNull();
 	});
@@ -762,9 +849,7 @@ describe('球隊得分量', () => {
 	});
 
 	it('五列順序與每局／場均十項正式名稱固定', () => {
-		expect(SCORING_ROWS.map((r) => r.rowLabel)).toEqual([
-			'得分', '攻擊得分', '攔網', '發球得分', '對手失誤得分'
-		]);
+		expect(SCORING_ROWS.map((r) => r.rowLabel)).toEqual(['得分', '攻擊得分', '攔網', '發球得分', '對手失誤得分']);
 		expect(scoringKeys('per_set')).toEqual([
 			'points_per_set',
 			'attack_points_per_set',
@@ -780,10 +865,18 @@ describe('球隊得分量', () => {
 			'opponent_error_points_per_game'
 		]);
 		expect(scoringKeys('per_set').map(scoringLabel)).toEqual([
-			'每局得分', '每局攻擊得分', '每局攔網', '每局發球得分', '每局對手失誤得分'
+			'每局得分',
+			'每局攻擊得分',
+			'每局攔網',
+			'每局發球得分',
+			'每局對手失誤得分'
 		]);
 		expect(scoringKeys('per_game').map(scoringLabel)).toEqual([
-			'場均得分', '場均攻擊得分', '場均攔網', '場均發球得分', '場均對手失誤得分'
+			'場均得分',
+			'場均攻擊得分',
+			'場均攔網',
+			'場均發球得分',
+			'場均對手失誤得分'
 		]);
 	});
 
@@ -830,7 +923,12 @@ describe('球隊得分量', () => {
 		const self = team(4, {}, 4, scoringSet([22, 2], [12, 1], [2, 1], [1, 1], [7, 1], [80, 2], [44, 1]));
 		const t1 = team(1, {}, 4, scoringSet([24, 1], [12, 1], [2, 1], [1, 1], [9, 1], [88, 1], [44, 1]));
 		const t2 = team(2, {}, 4, scoringSet([20, 3], [12, 1], [2, 1], [1, 1], [5, 1], [72, 3], [44, 1]));
-		const t5 = team(5, {}, 4, scoringSet([null, null], [null, null], [null, null], [null, null], [null, null], [null, null]));
+		const t5 = team(
+			5,
+			{},
+			4,
+			scoringSet([null, null], [null, null], [null, null], [null, null], [null, null], [null, null])
+		);
 
 		const c = teamComparison(data([t1, self, t2, t5]), 21, 'men', 4)!;
 		const perSet = scoringDotOption(c, 'per_set', (id) => names[id]).option as ScoringDotOption;

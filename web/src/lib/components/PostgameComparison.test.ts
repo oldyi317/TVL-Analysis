@@ -38,15 +38,20 @@ const sample: PostgameComparisonData = {
 
 describe('PostgameComparison', () => {
 	const html = () =>
-		render(PostgameComparison, { props: { comparison: sample, homeName: '臺北鳳凰', awayName: '屏東台電' } })
-			.body.replace(/<!--[\s\S]*?-->/g, '');
+		render(PostgameComparison, {
+			props: { comparison: sample, homeName: '臺北鳳凰', awayName: '屏東台電' }
+		}).body.replace(/<!--[\s\S]*?-->/g, '');
 
 	it('輸出得分來源與球隊指標兩張對照表，主隊在左、客隊在右，具欄列標頭', () => {
 		const body = html();
 		expect(body).toContain('aria-label="得分來源"');
 		expect(body).toContain('aria-label="球隊指標"');
-		expect(body).toMatch(/<th scope="col"[^>]*>項目<\/th>\s*<th scope="col"[^>]*>臺北鳳凰<\/th>\s*<th scope="col"[^>]*>屏東台電<\/th>/);
-		expect(body).toMatch(/<th scope="col"[^>]*>指標<\/th>\s*<th scope="col"[^>]*>臺北鳳凰<\/th>\s*<th scope="col"[^>]*>屏東台電<\/th>/);
+		expect(body).toMatch(
+			/<th scope="col"[^>]*>項目<\/th>\s*<th scope="col"[^>]*>臺北鳳凰<\/th>\s*<th scope="col"[^>]*>屏東台電<\/th>/
+		);
+		expect(body).toMatch(
+			/<th scope="col"[^>]*>指標<\/th>\s*<th scope="col"[^>]*>臺北鳳凰<\/th>\s*<th scope="col"[^>]*>屏東台電<\/th>/
+		);
 		for (const label of ['攻擊得分', '攔網得分', '發球得分', '對手失誤得分', '總得分']) {
 			expect(body).toMatch(new RegExp(`<th scope="row"[^>]*>${label}</th>`));
 		}
@@ -58,9 +63,13 @@ describe('PostgameComparison', () => {
 	it('每列較高的一方以 strong 強調，同值、負值對手失誤得分與分母為 0 皆不標示且顯示「—」', () => {
 		const body = html();
 		// 攻擊得分 40 > 35（主隊較高）
-		expect(body).toMatch(/<th scope="row"[^>]*>攻擊得分<\/th>\s*<td[^>]*class="[^"]*strong[^"]*"[^>]*><strong[^>]*>40<\/strong><\/td>\s*<td[^>]*>35<\/td>/);
+		expect(body).toMatch(
+			/<th scope="row"[^>]*>攻擊得分<\/th>\s*<td[^>]*class="[^"]*strong[^"]*"[^>]*><strong[^>]*>40<\/strong><\/td>\s*<td[^>]*>35<\/td>/
+		);
 		// 攔網得分 6 < 8（客隊較高）
-		expect(body).toMatch(/<th scope="row"[^>]*>攔網得分<\/th>\s*<td[^>]*>6<\/td>\s*<td[^>]*class="[^"]*strong[^"]*"[^>]*><strong[^>]*>8<\/strong><\/td>/);
+		expect(body).toMatch(
+			/<th scope="row"[^>]*>攔網得分<\/th>\s*<td[^>]*>6<\/td>\s*<td[^>]*class="[^"]*strong[^"]*"[^>]*><strong[^>]*>8<\/strong><\/td>/
+		);
 		// 發球得分 5 = 5（同值不標示）
 		expect(body).toMatch(/<th scope="row"[^>]*>發球得分<\/th>\s*<td[^>]*>5<\/td>\s*<td[^>]*>5<\/td>/);
 		// 對手失誤得分客隊負值顯示「—」且雙方不標示
@@ -68,6 +77,8 @@ describe('PostgameComparison', () => {
 		// 發球得分率主隊 null 顯示「—」且雙方不標示
 		expect(body).toMatch(/<th scope="row"[^>]*>發球得分率<\/th>\s*<td[^>]*>—<\/td>\s*<td[^>]*>10%<\/td>/);
 		// 每局攔網客隊較高
-		expect(body).toMatch(/<th scope="row"[^>]*>每局攔網<\/th>\s*<td[^>]*>2<\/td>\s*<td[^>]*class="[^"]*strong[^"]*"[^>]*><strong[^>]*>2\.67<\/strong><\/td>/);
+		expect(body).toMatch(
+			/<th scope="row"[^>]*>每局攔網<\/th>\s*<td[^>]*>2<\/td>\s*<td[^>]*class="[^"]*strong[^"]*"[^>]*><strong[^>]*>2\.67<\/strong><\/td>/
+		);
 	});
 });

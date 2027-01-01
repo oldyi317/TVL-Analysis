@@ -223,7 +223,9 @@
 				<tbody>
 					{#each sourcesTable(comparison, teamName) as row (row.team_id)}
 						<tr>
-							<th scope="row">{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}</th>
+							<th scope="row">
+								{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}
+							</th>
 							{#each row.cells as cell (cell.key)}
 								<td class="num">{cell.points}<span class="rank">{cell.share}</span></td>
 							{/each}
@@ -247,8 +249,20 @@
 	{#snippet controls()}
 		{#if comparison}
 			<div class="segments" role="group" aria-label="得分量基準">
-				<button type="button" aria-pressed={scoringMode === 'per_set' ? 'true' : 'false'} onclick={() => (scoringMode = 'per_set')}>每局</button>
-				<button type="button" aria-pressed={scoringMode === 'per_game' ? 'true' : 'false'} onclick={() => (scoringMode = 'per_game')}>場均</button>
+				<button
+					type="button"
+					aria-pressed={scoringMode === 'per_set' ? 'true' : 'false'}
+					onclick={() => (scoringMode = 'per_set')}
+				>
+					每局
+				</button>
+				<button
+					type="button"
+					aria-pressed={scoringMode === 'per_game' ? 'true' : 'false'}
+					onclick={() => (scoringMode = 'per_game')}
+				>
+					場均
+				</button>
 			</div>
 		{/if}
 	{/snippet}
@@ -266,7 +280,9 @@
 				<tbody>
 					{#each scoringTable(comparison, scoringMode, teamName) as row (row.team_id)}
 						<tr>
-							<th scope="row">{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}</th>
+							<th scope="row">
+								{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}
+							</th>
 							{#each row.cells as cell (cell.key)}
 								<td class="num">{cell.value}<span class="rank">{cell.rank}</span></td>
 							{/each}
@@ -300,7 +316,9 @@
 				<tbody>
 					{#each metricsTable(comparison, teamName) as row (row.team_id)}
 						<tr>
-							<th scope="row">{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}</th>
+							<th scope="row">
+								{row.name}{#if row.isTeam}<span class="self">（本隊）</span>{/if}
+							</th>
 							{#each row.cells as cell (cell.key)}
 								<td class="num">{cell.value}<span class="rank">{cell.rank}</span></td>
 							{/each}
@@ -324,7 +342,12 @@
 		{#if comparison}
 			<div class="metrics" role="group" aria-label="選擇逐場趨勢指標">
 				{#each TEAM_METRIC_KEYS as key (key)}
-					<button type="button" class="chip" aria-pressed={trendMetric === key ? 'true' : 'false'} onclick={() => (trendMetric = key)}>
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={trendMetric === key ? 'true' : 'false'}
+						onclick={() => (trendMetric = key)}
+					>
 						{metricLabel(key)}
 					</button>
 				{/each}
@@ -638,7 +661,6 @@
 		.stat-tile .value {
 			font-size: var(--num-lg);
 		}
-
 	}
 
 	@media (min-width: 64rem) {

@@ -20,8 +20,7 @@ import {
 const teamSeason = findSeason('teams');
 const teamCount: number = teamSeason
 	? readJson('teams').teams.filter(
-			(t: { group: string; cup_ids: number[] }) =>
-				t.group === 'men' && t.cup_ids.includes(teamSeason.cupId)
+			(t: { group: string; cup_ids: number[] }) => t.group === 'men' && t.cup_ids.includes(teamSeason.cupId)
 		).length
 	: 0;
 
@@ -33,9 +32,7 @@ test('球隊頁列出帶隊色的圓形隊色圓標', async ({ page }) => {
 	expect(await rows.count()).toBe(teamCount);
 	const badge = rows.first().locator('.badge');
 	await expect(badge).toHaveCSS('border-radius', '50%');
-	expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
-		'rgba(0, 0, 0, 0)'
-	);
+	expect(await badge.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
 });
 
 test('組別切換連結正確且停留在同一頁面類型', async ({ page }) => {

@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const directSkips = (source: string) =>
-	source.match(/\btest\s*\.\s*(?:describe\s*\.\s*)?(?:skip|fixme)\s*\(/g) ?? [];
+const directSkips = (source: string) => source.match(/\btest\s*\.\s*(?:describe\s*\.\s*)?(?:skip|fixme)\s*\(/g) ?? [];
 
 describe('directSkips', () => {
 	it('抓出測試與測試群組直接使用的 skip 或 fixme', () => {

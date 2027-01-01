@@ -22,12 +22,11 @@ import { isPlayed } from '../src/lib/match.js';
 const picked = findSeason('played');
 const current = picked?.season ?? currentSeason;
 const URL = `${BASE}/${current}/men/matches/`;
-const menMatches: { date: string; game_id: number; sets: unknown[] }[] =
-	picked
-		? readJson('matches').matches.find(
-				(g: { cup_id: number; group: string }) => g.cup_id === picked.cupId && g.group === 'men'
-			).matches
-		: [];
+const menMatches: { date: string; game_id: number; sets: unknown[] }[] = picked
+	? readJson('matches').matches.find(
+			(g: { cup_id: number; group: string }) => g.cup_id === picked.cupId && g.group === 'men'
+		).matches
+	: [];
 const noPlayed = '所有賽季的男子組都沒有已完賽場次';
 const monthCount = new Set(menMatches.map((m) => m.date.slice(0, 7))).size;
 
@@ -110,8 +109,9 @@ const PREGAME = '兩隊球隊指標對照';
 const seasonName = (cup: number) =>
 	seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name as string;
 const withData = new Set(
-	readJson('team_advanced').team_advanced.flatMap((s: { cup_id: number; group: string; teams: { team_id: number; games: number }[] }) =>
-		s.teams.filter((t) => t.games > 0).map((t) => `${s.cup_id}-${s.group}-${t.team_id}`)
+	readJson('team_advanced').team_advanced.flatMap(
+		(s: { cup_id: number; group: string; teams: { team_id: number; games: number }[] }) =>
+			s.teams.filter((t) => t.games > 0).map((t) => `${s.cup_id}-${s.group}-${t.team_id}`)
 	)
 );
 const allGames = readJson('matches').matches.flatMap((g: { cup_id: number; group: string; matches: Entry[] }) =>
@@ -188,7 +188,9 @@ test('每個比賽日的第一張卡片帶 d-YYYY-MM-DD，整頁每個 id 只出
 });
 
 for (const viewport of [undefined, { width: 1280, height: 900 }]) {
-	test(`開 #d-<比賽日> 捲到該比賽日，第一張卡片不被頂部列或月份列蓋住（${viewport ? '桌面' : '手機'}）`, async ({ page }) => {
+	test(`開 #d-<比賽日> 捲到該比賽日，第一張卡片不被頂部列或月份列蓋住（${viewport ? '桌面' : '手機'}）`, async ({
+		page
+	}) => {
 		assert.ok(picked, noPlayed);
 		if (viewport) await page.setViewportSize(viewport);
 		const date = middleOf(datesOf(menMatches));

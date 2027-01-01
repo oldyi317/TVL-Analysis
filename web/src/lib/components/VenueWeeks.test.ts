@@ -36,7 +36,10 @@ function stripComments(html: string): string {
 }
 
 function textOf(html: string): string {
-	return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+	return html
+		.replace(/<[^>]+>/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
 }
 
 function makeMatch(overrides: Partial<VenueWeekMatch> = {}): VenueWeekMatch {
@@ -62,9 +65,7 @@ function numberedWeekButtons(html: string): string[] {
 }
 
 function dotButtons(html: string): string[] {
-	return [...html.matchAll(/<button[^>]*class="[^"]*\bdot\b[^"]*"[^>]*>[\s\S]*?<\/button>/g)].map(
-		(m) => m[0]
-	);
+	return [...html.matchAll(/<button[^>]*class="[^"]*\bdot\b[^"]*"[^>]*>[\s\S]*?<\/button>/g)].map((m) => m[0]);
 }
 
 function sectionOf(html: string, className: string, nextRegex: RegExp): string {
@@ -109,33 +110,36 @@ describe('VenueWeeks SSR', () => {
 		expect(textOf(detailHtml)).toContain('1/10 15:00 台電 對 鯨華');
 	});
 
-	it.each([null, '場館未定'])('所選那一週沒填場館（%s）時：該列寫「場館未定」、資訊區塊顯示「場館未定」與「地圖上還沒有這個場館」、無地圖連結', (rawVenue) => {
-		const matches = [
-			makeMatch({ game_id: 201, date: '2026-01-03', week: 1, venue: TAIPEI.name }),
-			makeMatch({ game_id: 202, date: '2026-01-10', week: 2, venue: rawVenue })
-		];
-		const html = stripComments(
-			render(VenueWeeks, {
-				props: {
-					matches,
-					venues: VENUES,
-					today: '2026-01-08',
-					season: '2025-26',
-					group: 'women'
-				}
-			}).body
-		);
+	it.each([null, '場館未定'])(
+		'所選那一週沒填場館（%s）時：該列寫「場館未定」、資訊區塊顯示「場館未定」與「地圖上還沒有這個場館」、無地圖連結',
+		(rawVenue) => {
+			const matches = [
+				makeMatch({ game_id: 201, date: '2026-01-03', week: 1, venue: TAIPEI.name }),
+				makeMatch({ game_id: 202, date: '2026-01-10', week: 2, venue: rawVenue })
+			];
+			const html = stripComments(
+				render(VenueWeeks, {
+					props: {
+						matches,
+						venues: VENUES,
+						today: '2026-01-08',
+						season: '2025-26',
+						group: 'women'
+					}
+				}).body
+			);
 
-		const weekRows = numberedWeekButtons(html);
-		expect(weekRows[1]).toContain('aria-pressed="true"');
-		expect(textOf(weekRows[1])).toContain('場館未定');
+			const weekRows = numberedWeekButtons(html);
+			expect(weekRows[1]).toContain('aria-pressed="true"');
+			expect(textOf(weekRows[1])).toContain('場館未定');
 
-		const detailHtml = sectionOf(html, 'detail-panel', /<details class="[^"]*\btext-list\b/);
-		expect(textOf(detailHtml)).toContain('場館未定');
-		expect(textOf(detailHtml)).toContain('地圖上還沒有這個場館');
-		expect(detailHtml).not.toContain('google.com/maps');
-		expect(detailHtml).toContain('/2025-26/women/matches/202/');
-	});
+			const detailHtml = sectionOf(html, 'detail-panel', /<details class="[^"]*\btext-list\b/);
+			expect(textOf(detailHtml)).toContain('場館未定');
+			expect(textOf(detailHtml)).toContain('地圖上還沒有這個場館');
+			expect(detailHtml).not.toContain('google.com/maps');
+			expect(detailHtml).toContain('/2025-26/women/matches/202/');
+		}
+	);
 
 	it('沒有任何一場對得到場館表時：整格不輸出任何 HTML', () => {
 		const matches = [
@@ -268,8 +272,7 @@ describe('VenueWeeks SSR', () => {
 			}).body
 		);
 
-		const allRow =
-			html.match(/<button[^>]*class="[^"]*\ball-row\b[^"]*"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
+		const allRow = html.match(/<button[^>]*class="[^"]*\ball-row\b[^"]*"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? '';
 		expect(allRow).toContain('aria-pressed="true"');
 		expect(textOf(allRow)).toBe('整季');
 		expect(html).not.toContain('回到焦點週');
@@ -298,9 +301,7 @@ describe('VenueWeeks SSR', () => {
 
 		const landUse = html.match(/<use[^>]*class="[^"]*\bland\b[^"]*"[^>]*>/)?.[0] ?? '';
 		const landHref = landUse.match(/href="#([^"]+)"/)?.[1] ?? '';
-		const landPath =
-			landHref &&
-			html.match(new RegExp(`<path[^>]*id="${landHref}"[^>]*>`))?.[0];
+		const landPath = landHref && html.match(new RegExp(`<path[^>]*id="${landHref}"[^>]*>`))?.[0];
 		const bordersPath = html.match(/<path[^>]*class="[^"]*\bborders\b[^"]*"[^>]*>/)?.[0] ?? '';
 		expect(landPath).toContain(`d="${outline.land}"`);
 		expect(bordersPath).toContain(`d="${outline.borders}"`);

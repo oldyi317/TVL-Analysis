@@ -187,19 +187,16 @@ export function createServiceWorkerState(adapter: ServiceWorkerAdapter) {
 		const markOff = () => {
 			connection.status = 'off';
 		};
-		adapter.register().then(
-			(reg) => {
-				// Playwright 擋 service worker 時 register 不丟錯、也不給註冊物件：當成註冊失敗
-				if (!reg) return markOff();
-				registration = reg;
-				reg.addEventListener('updatefound', () => watch(reg.installing));
-				watch(reg.installing);
-				if (reg.waiting) onInstalled(reg.waiting);
-				void checkForUpdate();
-				sync();
-			},
-			markOff
-		);
+		adapter.register().then((reg) => {
+			// Playwright 擋 service worker 時 register 不丟錯、也不給註冊物件：當成註冊失敗
+			if (!reg) return markOff();
+			registration = reg;
+			reg.addEventListener('updatefound', () => watch(reg.installing));
+			watch(reg.installing);
+			if (reg.waiting) onInstalled(reg.waiting);
+			void checkForUpdate();
+			sync();
+		}, markOff);
 	}
 
 	return { connection, update, applyUpdate, rememberPage, checkConnection, start };

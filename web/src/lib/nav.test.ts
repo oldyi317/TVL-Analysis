@@ -53,12 +53,16 @@ describe('detailListOf', () => {
 		expect(detailListOf(routeId)).toBe(list);
 	});
 
-	it.each(['/[season]/[group]', '/[season]/[group]/matches', '/[season]/[group]/teams', '/records/[group]/[[kind=recordKind]]', '/', null])(
-		'%s 不是詳細頁',
-		(routeId) => {
-			expect(detailListOf(routeId)).toBeNull();
-		}
-	);
+	it.each([
+		'/[season]/[group]',
+		'/[season]/[group]/matches',
+		'/[season]/[group]/teams',
+		'/records/[group]/[[kind=recordKind]]',
+		'/',
+		null
+	])('%s 不是詳細頁', (routeId) => {
+		expect(detailListOf(routeId)).toBeNull();
+	});
 });
 
 describe('nextDepth', () => {
