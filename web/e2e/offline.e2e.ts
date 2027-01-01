@@ -112,6 +112,16 @@ test('離線點到沒存的頁：顯示說明頁與返回鈕，返回回到賽�
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${playedSeason} 男子組 賽事`);
 });
 
+test('離線站內導覽到沒看過的球隊頁：看得到球隊頁與對各隊戰績', async ({ page, context }) => {
+	await loadAndWaitControlled(page, `${BASE}/${OLD_SEASON}/men/teams/`);
+	await context.setOffline(true);
+	await page.getByRole('main').getByRole('listitem').getByRole('link').first().click();
+	await expect(page).toHaveURL(new RegExp(`/${OLD_SEASON}/men/teams/\\d+/$`));
+	await expect(page.getByRole('table', { name: `對各隊戰績（${OLD_SEASON}）` })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(MISS);
+	await noKitErrorPage(page);
+});
+
 test('離線直接開沒存的球員頁：由空殼頁啟動，顯示說明頁，返回到上一頁', async ({ page, context }) => {
 	assert.ok(playerSeason, '所有賽季的男子組都沒有球員');
 	const home = `${BASE}/${currentSeason}/men/`;

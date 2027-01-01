@@ -243,40 +243,6 @@
 		color: var(--text-muted);
 	}
 
-	.segments {
-		display: flex;
-		gap: var(--space-1);
-		padding: var(--space-1);
-		margin-block-end: var(--space-3);
-		background: var(--surface-2);
-		border-radius: var(--radius-full);
-	}
-	.segments button {
-		flex: 1;
-		min-block-size: var(--tap);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.segments button:hover {
-		color: var(--text);
-	}
-	.segments button[aria-pressed='true'] {
-		background: var(--surface);
-		color: var(--accent);
-		box-shadow: var(--shadow-card);
-		outline: 1px solid var(--card-edge);
-		outline-offset: -1px;
-	}
-	.segments button:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-
 	.items {
 		position: sticky;
 		inset-block-start: var(--shell-top);

@@ -1,0 +1,129 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "team_opponents.schema.json",
+	"title": "TeamOpponentsData",
+	"description": "球隊對各隊戰績：每支球隊每個賽季對同組各隊，以及歷年累計的場數、勝敗、勝負局、得失分；只計例行賽、不含黃金決勝局；由 src.export.site_data 產出",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["first_season", "last_season", "teams"],
+	"properties": {
+		"first_season": {
+			"description": "歷年累計涵蓋的第一個賽季名稱；沒有任何計入的賽果時為 null",
+			"type": ["string", "null"],
+			"minLength": 1
+		},
+		"last_season": {
+			"description": "歷年累計涵蓋的最後一個賽季名稱；只有一季時與 first_season 相同",
+			"type": ["string", "null"],
+			"minLength": 1
+		},
+		"teams": {
+			"type": "array",
+			"items": {
+				"title": "TeamOpponentRecord",
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["team_id", "group", "seasons", "all_time"],
+				"properties": {
+					"team_id": {
+						"type": "integer"
+					},
+					"group": {
+						"enum": ["men", "women"]
+					},
+					"seasons": {
+						"description": "這支球隊有賽事的每個賽季一筆，依 cup_id 由小到大",
+						"type": "array",
+						"items": {
+							"title": "TeamOpponentSeason",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["cup_id", "rows"],
+							"properties": {
+								"cup_id": {
+									"type": "integer"
+								},
+								"rows": {
+									"description": "那一季同組的所有其他球隊，順序同戰績表；還沒交手的球隊 games 為 0、其餘數字為 null",
+									"type": "array",
+									"items": {
+										"$ref": "#/$defs/record"
+									}
+								}
+							}
+						}
+					},
+					"all_time": {
+						"description": "所有賽季合計，只列交手過的球隊；場數多的在前，相同時勝場多的在前，再相同依 team_id",
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/record"
+						}
+					}
+				}
+			}
+		}
+	},
+	"$defs": {
+		"opponent": {
+			"title": "SplitOpponent",
+			"description": "對手。賽季列帶那一季的隊名、cup_id 是那一季；歷年累計列帶現行隊名、cup_id 是對手最後一個有計入賽果的賽季",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["team_id", "name", "short_name", "cup_id"],
+			"properties": {
+				"team_id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"short_name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"cup_id": {
+					"type": "integer"
+				}
+			}
+		},
+		"count": {
+			"type": ["integer", "null"],
+			"minimum": 0
+		},
+		"record": {
+			"title": "TeamOpponentRow",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["opponent", "games", "wins", "losses", "sets_won", "sets_lost", "points_for", "points_against"],
+			"properties": {
+				"opponent": {
+					"$ref": "#/$defs/opponent"
+				},
+				"games": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"wins": {
+					"$ref": "#/$defs/count"
+				},
+				"losses": {
+					"$ref": "#/$defs/count"
+				},
+				"sets_won": {
+					"$ref": "#/$defs/count"
+				},
+				"sets_lost": {
+					"$ref": "#/$defs/count"
+				},
+				"points_for": {
+					"$ref": "#/$defs/count"
+				},
+				"points_against": {
+					"$ref": "#/$defs/count"
+				}
+			}
+		}
+	}
+}

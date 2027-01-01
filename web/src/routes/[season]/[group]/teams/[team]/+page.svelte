@@ -10,9 +10,11 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import MatchLink from '#lib/components/MatchLink.svelte';
 	import PlayerLink from '#lib/components/PlayerLink.svelte';
+	import SplitTable from '#lib/components/SplitTable.svelte';
 	import { foldedMatches, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
-	import { EXTENDED_SET_NOTE, GROUP_LABEL } from '#lib/site.js';
+	import { allTimeRange } from '#lib/teamOpponents.js';
+	import { EXTENDED_SET_NOTE, GROUP_LABEL, seasons } from '#lib/site.js';
 	import {
 		metricLabel,
 		metricsConclusion,
@@ -94,6 +96,13 @@
 		if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - beforeTop);
 	}
 
+	const pair = (a: number | null, b: number | null) => (a === null || b === null ? '—' : `${a}–${b}`);
+
+	function opponentHref(cupId: number, teamId: number): string {
+		const season = seasons.find((s) => s.cup_id === cupId)!.name;
+		return detailLink({ season, group: data.group }, 'teams', teamId);
+	}
+
 	function matchHref(gameId: number): string {
 		return detailLink({ season: data.season.name, group: data.group }, 'matches', gameId);
 	}
@@ -169,6 +178,44 @@
 {:else}
 	<EmptyState title="本季尚無戰績" />
 {/if}
+
+<h2>對各隊戰績</h2>
+{#key data.opponents}
+	<SplitTable
+		name="對各隊戰績"
+		season={data.season.name}
+		seasonRows={data.opponents.season}
+		allTimeRows={data.opponents.allTime}
+		note="{allTimeRange(data.opponents.firstSeason, data.opponents.lastSeason)}；只計例行賽。"
+	>
+		{#snippet table(rows, label)}
+			<table class="split-table versus" aria-label={label}>
+				<thead>
+					<tr>
+						<th scope="col">對手</th>
+						<th scope="col" class="num">場數</th>
+						<th scope="col" class="num">勝–敗</th>
+						<th scope="col" class="num">勝局–敗局</th>
+						<th scope="col" class="num">得分–失分</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each rows as row (row.opponent.team_id)}
+						<tr>
+							<th scope="row">
+								<a href={opponentHref(row.opponent.cup_id, row.opponent.team_id)}>{row.opponent.short_name}</a>
+							</th>
+							<td class="num">{row.games || '—'}</td>
+							<td class="num">{pair(row.wins, row.losses)}</td>
+							<td class="num">{pair(row.sets_won, row.sets_lost)}</td>
+							<td class="num">{pair(row.points_for, row.points_against)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/snippet}
+	</SplitTable>
+{/key}
 
 <h2 class="matches-heading" bind:this={matchesHeading}>賽事</h2>
 {#if data.matches.length === 0}
@@ -403,38 +450,23 @@
 {/if}
 
 <style>
-	.segments {
+	/* 表格骨架在 app.css 的 .split-table；這裡只有對手欄 */
+	.versus tbody th {
+		white-space: normal;
+	}
+
+	.versus a {
 		display: flex;
-		gap: var(--space-1);
-		padding: var(--space-1);
-		margin-block-end: var(--space-3);
-		background: var(--surface-2);
-		border-radius: var(--radius-full);
-	}
-	.segments button {
-		flex: 1;
+		align-items: center;
+		min-inline-size: 3em;
 		min-block-size: var(--tap);
-		border: 0;
-		border-radius: var(--radius-full);
-		background: transparent;
-		color: var(--text-muted);
-		font: inherit;
 		font-weight: 700;
-		cursor: pointer;
+		text-wrap: balance;
 	}
-	.segments button:hover {
-		color: var(--text);
-	}
-	.segments button[aria-pressed='true'] {
-		background: var(--surface);
+
+	.versus a:hover {
 		color: var(--accent);
-		box-shadow: var(--shadow-card);
-		outline: 1px solid var(--card-edge);
-		outline-offset: -1px;
-	}
-	.segments button:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
+		text-decoration: underline;
 	}
 
 	.metrics {

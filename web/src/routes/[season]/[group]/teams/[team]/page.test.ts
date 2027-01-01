@@ -1,6 +1,6 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
-import type { TeamAdvanced, TeamMetric, TeamScoring } from '#lib/data/types.js';
+import type { TeamAdvanced, TeamMetric, TeamOpponentRow, TeamScoring } from '#lib/data/types.js';
 import { seasons, seasonTeam, teams } from '#lib/site.js';
 import TeamPage from './+page.svelte';
 import type { PageProps } from './$types';
@@ -28,6 +28,7 @@ function renderPage(over: Partial<PageProps['data']> = {}) {
 			matches: [],
 			roster: undefined,
 			comparison: undefined,
+			opponents: { firstSeason: '2020-21', lastSeason: season.name, season: [], allTime: [] },
 			teamNames: { [team.team_id]: st.short_name },
 			...over
 		}
@@ -134,5 +135,92 @@ describe('球隊得分量區塊', () => {
 		expect(section).toMatch(/<button[^>]*aria-pressed="false"[^>]*>場均<\/button>/);
 		expect(section).toContain('每局得分 23.15 分，組內第 1 / 2');
 		expect(section).toContain('場均會受一場打幾局影響，跨隊比以每局為準');
+	});
+});
+
+const record = (over: Partial<TeamOpponentRow> = {}): TeamOpponentRow => ({
+	opponent: { team_id: 91, name: '甲隊全名', short_name: '甲隊', cup_id: season.cup_id },
+	games: 3,
+	wins: 2,
+	losses: 1,
+	sets_won: 7,
+	sets_lost: 5,
+	points_for: 260,
+	points_against: 241,
+	...over
+});
+
+const splits = (over: Partial<PageProps['data']['opponents']> = {}): PageProps['data']['opponents'] => ({
+	firstSeason: '2020-21',
+	lastSeason: season.name,
+	season: [record()],
+	allTime: [record({ games: 12 })],
+	...over
+});
+
+const splitsOf = (html: string) => html.match(/<h2[^>]*>對各隊戰績<\/h2>[\s\S]*?(?=<h2)/)?.[0] ?? '';
+const cellsOf = (row: string) =>
+	[...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => m[1].replace(/<[^>]*>/g, '').trim());
+const bodyRows = (html: string) =>
+	[...(html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/)?.[1] ?? '').matchAll(/<tr[^>]*>[\s\S]*?<\/tr>/g)].map((m) => m[0]);
+
+describe('球隊頁「對各隊戰績」', () => {
+	it('在「戰績」與「賽事」之間，預設輸出已有這一頁賽季的表與列', () => {
+		const html = renderPage({ opponents: splits() });
+		const standingAt = html.search(/<h2[^>]*>戰績<\/h2>/);
+		const mine = html.search(/<h2[^>]*>對各隊戰績<\/h2>/);
+		const matches = html.search(/<h2[^>]*>賽事<\/h2>/);
+		expect(mine).toBeGreaterThan(standingAt);
+		expect(matches).toBeGreaterThan(mine);
+
+		const section = splitsOf(html);
+		expect(section).toContain(`aria-label="對各隊戰績（${season.name}）"`);
+		expect(section).toMatch(new RegExp(`<button[^>]*aria-pressed="true"[^>]*>${season.name}</button>`));
+		expect(section).toMatch(/<button[^>]*aria-pressed="false"[^>]*>歷年累計<\/button>/);
+		expect(bodyRows(section).map(cellsOf)).toEqual([['甲隊', '3', '2–1', '7–5', '260–241']]);
+	});
+
+	it('還沒交手的列四個數字欄都是「—」，仍有對手連結', () => {
+		const none = record({
+			games: 0,
+			wins: null,
+			losses: null,
+			sets_won: null,
+			sets_lost: null,
+			points_for: null,
+			points_against: null
+		});
+		const section = splitsOf(renderPage({ opponents: splits({ season: [none] }) }));
+		expect(bodyRows(section).map(cellsOf)).toEqual([['甲隊', '—', '—', '—', '—']]);
+		expect(bodyRows(section)[0]).toContain(`href="/${season.name}/men/teams/91/"`);
+	});
+
+	it('說明寫出歷年累計的起訖賽季與只計例行賽', () => {
+		const section = splitsOf(renderPage({ opponents: splits({ lastSeason: '2026-27' }) }));
+		expect(section).toContain('歷年累計是 2020-21 到 2026-27 的合計；只計例行賽。');
+	});
+
+	it('只有一季資料時寫「目前只有」那一季', () => {
+		const html = renderPage({ opponents: splits({ firstSeason: '2026-27', lastSeason: '2026-27' }) });
+		expect(splitsOf(html)).toContain('歷年累計目前只有 2026-27 一季；只計例行賽。');
+	});
+
+	it('起訖賽季是 null 時不寫起訖', () => {
+		const section = splitsOf(renderPage({ opponents: splits({ firstSeason: null, lastSeason: null }) }));
+		expect(section).toContain('歷年累計是所有有資料賽季的合計；只計例行賽。');
+		expect(section).not.toContain('null');
+	});
+
+	it('這一季沒有列時是空狀態、沒有表，切換與說明仍在', () => {
+		const section = splitsOf(renderPage({ opponents: splits({ season: [], allTime: [] }) }));
+		expect(section).toContain('這一季沒有可列的對手');
+		expect(section).not.toContain('<table');
+		expect(section).toContain('歷年累計');
+		expect(section).toContain('role="note"');
+	});
+
+	it('說明放在表格下面', () => {
+		const section = splitsOf(renderPage({ opponents: splits() }));
+		expect(section.indexOf('role="note"')).toBeGreaterThan(section.indexOf('</table>'));
 	});
 });

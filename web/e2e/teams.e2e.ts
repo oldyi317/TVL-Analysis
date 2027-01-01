@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { type Locator, type Page } from '@playwright/test';
 import {
 	BASE,
@@ -111,7 +112,7 @@ test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
 	await page.goto(`${BASE}/${season}/men/teams/${teamId}/`);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	for (const name of ['戰績', '賽事', '週登錄']) {
-		await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
 	}
 
 	const games = matchGroups.find(
@@ -582,4 +583,198 @@ test('展開後切換賽季到同一支球隊是折疊，卡片照常播進場�
 	const toggle = page.getByRole('button', { name: `展開全部（${oldMenTeamMatches(team.team_id).length} 場）` });
 	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 	await expect(page.locator(`#${await toggle.getAttribute('aria-controls')}`)).toHaveCount(1);
+});
+
+type Split = {
+	opponent: { team_id: number; short_name: string; cup_id: number };
+	games: number;
+	wins: number | null;
+	losses: number | null;
+	sets_won: number | null;
+	sets_lost: number | null;
+	points_for: number | null;
+	points_against: number | null;
+};
+const splitTeams: {
+	team_id: number;
+	group: string;
+	seasons: { cup_id: number; rows: Split[] }[];
+	all_time: Split[];
+}[] = readJson('team_opponents').teams;
+const splitsOf = (teamId: number) => splitTeams.find((t) => t.group === 'men' && t.team_id === teamId)!;
+const cellsOf = (rows: Split[]) =>
+	rows.map((r) => {
+		const pair = (a: number | null, b: number | null) => (a === null || b === null ? '—' : `${a}–${b}`);
+		return [
+			r.opponent.short_name,
+			r.games ? String(r.games) : '—',
+			pair(r.wins, r.losses),
+			pair(r.sets_won, r.sets_lost),
+			pair(r.points_for, r.points_against)
+		];
+	});
+
+const VERSUS = '對各隊戰績';
+const versusTable = (page: Page) => page.getByRole('table', { name: new RegExp(`^${VERSUS}`) });
+const versusButton = (page: Page, name: string) =>
+	page.getByRole('group', { name: `${VERSUS}的範圍` }).getByRole('button', { name, exact: true });
+const tableCells = (page: Page) =>
+	versusTable(page)
+		.locator('tbody tr')
+		.evaluateAll((rows) => rows.map((row) => Array.from(row.children, (cell) => cell.textContent!.trim())));
+
+async function expectView(page: Page, season: string, view: 'season' | 'all') {
+	await expect(versusButton(page, season)).toHaveAttribute('aria-pressed', String(view === 'season'));
+	await expect(versusButton(page, '歷年累計')).toHaveAttribute('aria-pressed', String(view === 'all'));
+}
+
+// 打完的賽季加上一個之後解散的對手
+const PAST_SEASON = '2025-26';
+const PAST_CUP = 21;
+function teamWithGoneOpponent() {
+	for (const team of menIn(PAST_CUP)) {
+		const gone = splitsOf(team.team_id).all_time.find((r) => r.opponent.cup_id < currentCup);
+		if (gone) return { team, gone };
+	}
+	assert.fail(`${PAST_SEASON} 男子組沒有跟已不在當季的球隊交手過的球隊`);
+}
+
+test('當季球隊頁的對各隊戰績在戰績與賽事之間，各列勝敗加總等於戰績', async ({ page }) => {
+	const [team] = menIn(currentCup);
+	await page.goto(`${BASE}/${current}/men/teams/${team.team_id}/`);
+	const headings = await page.getByRole('main').getByRole('heading', { level: 2 }).allTextContents();
+	expect(headings.slice(0, 3)).toEqual(['戰績', VERSUS, '賽事']);
+	await expect(versusTable(page).locator('tbody tr')).toHaveCount(menIn(currentCup).length - 1);
+
+	const standing = standingOf(currentCup, 'men', team.team_id);
+	skipIf(!standing, '季節', `${current} 還沒有戰績`);
+	const records = (await tableCells(page)).map((cells) =>
+		cells[2] === '—' ? [0, 0] : cells[2].split('–').map(Number)
+	);
+	expect(records.reduce((sum, [w]) => sum + w, 0)).toBe(standing!.wins);
+	expect(records.reduce((sum, [, l]) => sum + l, 0)).toBe(standing!.losses);
+});
+
+test('對各隊戰績切到歷年累計會換掉內容，切回來恢復', async ({ page }) => {
+	const { team } = teamWithGoneOpponent();
+	const splits = splitsOf(team.team_id);
+	const season = splits.seasons.find((s) => s.cup_id === PAST_CUP)!.rows;
+	await page.goto(`${BASE}/${PAST_SEASON}/men/teams/${team.team_id}/`);
+	await expectView(page, PAST_SEASON, 'season');
+	expect(await tableCells(page)).toEqual(cellsOf(season));
+
+	await versusButton(page, '歷年累計').click();
+	await expectView(page, PAST_SEASON, 'all');
+	await expect.poll(() => tableCells(page)).toEqual(cellsOf(splits.all_time));
+
+	await versusButton(page, PAST_SEASON).click();
+	await expectView(page, PAST_SEASON, 'season');
+	await expect.poll(() => tableCells(page)).toEqual(cellsOf(season));
+});
+
+test('只用鍵盤就能切換對各隊戰績', async ({ page }) => {
+	const { team } = teamWithGoneOpponent();
+	await page.goto(`${BASE}/${PAST_SEASON}/men/teams/${team.team_id}/`);
+	const allTime = versusButton(page, '歷年累計');
+	for (let i = 0; i < 40 && !(await allTime.evaluate((el) => el === document.activeElement)); i++) {
+		await page.keyboard.press('Tab');
+	}
+	await expect(allTime).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expectView(page, PAST_SEASON, 'all');
+	await page.keyboard.press('Shift+Tab');
+	await expect(versusButton(page, PAST_SEASON)).toBeFocused();
+	await page.keyboard.press('Space');
+	await expectView(page, PAST_SEASON, 'season');
+});
+
+test('對各隊戰績的隊名：賽季檢視連同一季，歷年累計連對手最後出賽那一季且回到預設檢視', async ({ page }) => {
+	const { team, gone } = teamWithGoneOpponent();
+	const first = splitsOf(team.team_id).seasons.find((s) => s.cup_id === PAST_CUP)!.rows[0].opponent;
+	await page.goto(`${BASE}/${PAST_SEASON}/men/teams/${team.team_id}/`);
+	await expect(versusTable(page).getByRole('link', { name: first.short_name, exact: true })).toHaveAttribute(
+		'href',
+		`${BASE}/${PAST_SEASON}/men/teams/${first.team_id}/`
+	);
+
+	await versusButton(page, '歷年累計').click();
+	await versusTable(page).getByRole('link', { name: gone.opponent.short_name, exact: true }).click();
+	const lastSeason = seasonName(gone.opponent.cup_id);
+	await expect(page).toHaveURL(`${BASE}/${lastSeason}/men/teams/${gone.opponent.team_id}/`);
+	await expectView(page, lastSeason, 'season');
+	const rows = splitsOf(gone.opponent.team_id).seasons.find((s) => s.cup_id === gone.opponent.cup_id)!.rows;
+	await expect.poll(() => tableCells(page)).toEqual(cellsOf(rows));
+});
+
+// 表裡每個隊名或欄名在畫面上各行的文字
+const textLines = (page: Page, selector: 'tbody a' | 'thead th') =>
+	versusTable(page)
+		.locator(selector)
+		.evaluateAll((links) =>
+			links.map((link) => {
+				const text = [...link.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())!;
+				const lines = new Map<number, string>();
+				const range = document.createRange();
+				for (let i = 0; i < text.textContent!.length; i++) {
+					range.setStart(text, i);
+					range.setEnd(text, i + 1);
+					const top = Math.round(range.getBoundingClientRect().top);
+					lines.set(top, (lines.get(top) ?? '') + text.textContent![i]);
+				}
+				return [...lines.values()].map((line) => line.trim()).filter(Boolean);
+			})
+		);
+
+async function expectReadableNames(page: Page) {
+	const texts = [...(await textLines(page, 'thead th')), ...(await textLines(page, 'tbody a'))];
+	expect(texts.filter((lines) => lines.length > 2 || (lines.length > 1 && lines.some((l) => l.length < 2)))).toEqual(
+		[]
+	);
+}
+
+test('375px 寬的過去賽季球隊頁有對各隊戰績，兩種檢視都不橫向溢出', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	const [team] = menIn(OLD_CUP);
+	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
+	await expect(versusTable(page)).toBeVisible();
+	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await versusButton(page, '歷年累計').click();
+	await expectView(page, OLD_SEASON, 'all');
+	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	const cardOverflow = await versusTable(page).evaluate(
+		(t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth
+	);
+	expect(cardOverflow).toBeLessThanOrEqual(0);
+	await expectReadableNames(page);
+});
+
+test('只有球隊頁載入放對各隊戰績資料的程式檔', async ({ page }) => {
+	const nodes = 'build/_app/immutable/nodes';
+	const chunks = readdirSync(nodes).filter((f) => {
+		const code = readFileSync(`${nodes}/${f}`, 'utf8');
+		return code.includes('all_time') && code.includes('points_against');
+	});
+	expect(chunks).toHaveLength(1);
+	const [chunk] = chunks;
+
+	const requested: string[] = [];
+	page.on('request', (request) => requested.push(request.url()));
+	const [team] = menIn(OLD_CUP);
+	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
+	await page.waitForLoadState('networkidle');
+	expect(readFileSync(`build/${OLD_SEASON}/men/teams/${team.team_id}/index.html`, 'utf8')).toContain(chunk);
+	expect(requested.filter((url) => url.endsWith(chunk))).not.toEqual([]);
+
+	const players = `build/${OLD_SEASON}/men/players`;
+	const player = readdirSync(players, { withFileTypes: true }).find((entry) => entry.isDirectory())!.name;
+	for (const path of ['men', 'men/standings', `men/players/${player}`]) {
+		requested.length = 0;
+		await page.goto(`${BASE}/${OLD_SEASON}/${path}/`);
+		await page.waitForLoadState('networkidle');
+		expect(readFileSync(`build/${OLD_SEASON}/${path}/index.html`, 'utf8'), path).not.toContain(chunk);
+		expect(
+			requested.filter((url) => url.endsWith(chunk)),
+			path
+		).toEqual([]);
+	}
 });

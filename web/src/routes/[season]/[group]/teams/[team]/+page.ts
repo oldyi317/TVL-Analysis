@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import teamAdvancedJson from '#lib/data/team_advanced.json';
-import type { TeamAdvancedData } from '#lib/data/types.js';
+import teamOpponentsJson from '#lib/data/team_opponents.json';
+import type { TeamAdvancedData, TeamOpponentsData } from '#lib/data/types.js';
 import { parseId, requireSeasonGroup } from '#lib/route.js';
 import {
 	findTeam,
@@ -13,6 +14,7 @@ import {
 	teamStanding
 } from '#lib/site.js';
 import { teamComparison } from '#lib/teamAdvanced.js';
+import { teamOpponents } from '#lib/teamOpponents.js';
 import type { EntryGenerator, PageLoad } from './$types';
 
 export const entries: EntryGenerator = teamEntries;
@@ -31,6 +33,7 @@ export const load: PageLoad = ({ params }) => {
 		standing: teamStanding(season.cup_id, group, team.team_id),
 		matches: teamMatches(season.cup_id, group, team.team_id),
 		roster: latestRoster(season.cup_id, group, team.team_id),
+		opponents: teamOpponents(teamOpponentsJson as TeamOpponentsData, season.cup_id, group, team.team_id),
 		comparison: teamComparison(teamAdvancedJson as TeamAdvancedData, season.cup_id, group, team.team_id),
 		teamNames: Object.fromEntries(teamsIn(season.cup_id, group).map((t) => [t.team_id, t.short_name]))
 	};
