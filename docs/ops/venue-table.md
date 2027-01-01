@@ -6,6 +6,14 @@
 python -m src.export.venues        # 從 repo 根目錄跑；全部對到時是 []
 ```
 
+## 收到補場館表的 issue 時
+
+每次建置網站，`pages.yml` 的 `venues` job 都會跑 `python -m src.export.venues`。這個 job 失敗也不影響網站部署。
+清單有項目時，`scripts/venue-issue.sh` 會開一張標為 `ready-for-human` 的 issue，標題是「官網出現場館表沒有的寫法，請補場館表」。
+同標題的 issue 還開著就不重開，這段期間新增的寫法可能沒列在裡面。
+收到後先把本機更新到最新的 main（清單是從 repo 裡的資料庫算的，本機的資料庫舊了會印出 `[]`），再跑上面的命令，以印出的清單為準，照這一頁往下做。
+補完場館表，等 PR 合併後就關掉這張 issue。
+
 ## 先判斷是哪一種
 
 - **已經在表裡的館，換了寫法**：把新寫法整串原樣加進那一筆的 `aliases`，括號、空白、`|` 都照抄。比對不做任何正規化。

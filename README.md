@@ -102,11 +102,13 @@ TVL-Analysis/
 │   ├── setup_crawl_trigger.sh     # 本機觸發 timer 安裝腳本（已停用，比分服務故障時的臨時觸發；#296 移除）
 │   ├── score_token_wizard.sh      # 帶維護者產生比分服務的 GitHub token 並存成比分服務的 secret
 │   ├── runner_loop.sh             # 自架 ephemeral runner 常駐迴圈
-│   └── expiry-issue.sh            # 網域或 security.txt 快到期時開 issue（同標題還開著就不重開；domain-expiry.yml 呼叫）
+│   ├── open-issue-once.sh         # 到期與補場館表提醒共用，同標題的 issue 還開著就不重開
+│   ├── expiry-issue.sh            # 網域或 security.txt 快到期時準備提醒，交給 open-issue-once.sh 開 issue（domain-expiry.yml 呼叫）
+│   └── venue-issue.sh             # 場館表對不到時列出寫法、賽季與場數，交給 open-issue-once.sh 開 issue（pages.yml 呼叫）
 ├── .github/actionlint.yaml        # actionlint 設定（自架 runner 標籤）
 ├── .github/workflows/
 │   ├── daily-crawl.yml            # 每日更新爬蟲（雲端 runner；備援期可改用筆電自架 runner）
-│   ├── pages.yml                  # 靜態站建置與 GitHub Pages 部署（雲端 runner）
+│   ├── pages.yml                  # 靜態站建置與 GitHub Pages 部署（雲端 runner）；另查場館表，對不到就開 issue
 │   ├── ci.yml                     # PR 測試守門（ruff、pytest、svelte-check、Vitest、Playwright e2e、actionlint、shellcheck、發送服務與比分服務的檢查）
 │   └── domain-expiry.yml          # 每週檢查網域與 security.txt 的到期日，快到期就開 issue（雲端 runner）
 ├── data/db/tvl_database.db        # SQLite 資料庫（進 git）
@@ -178,6 +180,7 @@ python -m src.models.predict                     # 未開打賽事的主隊賽�
 2. **靜態站建置與部署（`pages.yml`）**：
    - 當 `main` 分支有 push 或由 `daily_update.sh` 觸發時，在 GitHub 雲端 runner（`ubuntu-latest`）執行。
    - 不安裝 `requirements.txt`，直接以 Python 3.14 標準庫執行匯出器（`src.export.site_data`）從 repo 內的 `.db` 產出 JSON，接著在 `web/` 下安裝前端依賴並建置靜態站（含 Ajv JSON Schema 驗證與型別產生），最後將 `web/build` 部署至 GitHub Pages。
+   - `venues` job 另跑 `python -m src.export.venues`，場館表有對不到的寫法就開一張 `ready-for-human` 的 issue，請維護者[補場館表](docs/ops/venue-table.md)。同標題還開著就不重開，這個 job 失敗也不影響部署。
 3. **PR 持續整合檢查（`ci.yml`）**：
    - 於 Pull Request 時在雲端 runner 執行 Python 靜態檢查（ruff）與測試（pytest），以及前端 JSON 匯出、型別檢查、單元測試與 Playwright e2e；發送服務與比分服務各跑型別檢查與單元測試。
    - 以 actionlint（含 shellcheck）檢查 `.github/workflows/*.yml`，並以 shellcheck 檢查 `scripts/*.sh`；新 workflow 合併前無法手動觸發，這是合併前唯一的檢查。

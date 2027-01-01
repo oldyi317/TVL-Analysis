@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# domain-expiry.yml 兩個 job（check、security-txt）剩餘天數少於門檻時呼叫：同標題（整行完全相同）的 issue 還開著就不重開，沒有才開一張提醒（#233、#259、#388、#431）。
-# gh issue list 失敗就以非零結束，不開 issue；不認得的種類在呼叫 gh 之前就結束。
+# domain-expiry.yml 兩個 job（check、security-txt）剩餘天數少於門檻時呼叫。
+# 依種類組好提醒內文，交給 open-issue-once.sh 開 issue（#233、#259、#388、#431）；不認得的種類在呼叫 gh 之前就結束。
 #
 # 用法：bash scripts/expiry-issue.sh <種類> <到期日> <剩餘天數>
 # 種類：domain、security-txt
@@ -32,13 +32,7 @@ case "$kind" in
 		;;
 esac
 
-open_titles=$(gh issue list --state open --limit 1000 --json title --jq '.[].title')
-if grep -Fxq "$title" <<<"$open_titles"; then
-	echo "同標題的 issue 還開著，不重開"
-	exit 0
-fi
-
-gh issue create --title "$title" --label ready-for-human --body-file - <<EOF
+bash "$(dirname "$0")/open-issue-once.sh" "$title" <<EOF
 $lead
 
 $reason
