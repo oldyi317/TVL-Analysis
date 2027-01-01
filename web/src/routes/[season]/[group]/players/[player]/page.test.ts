@@ -172,24 +172,30 @@ type OpponentRow = Opponents['season'][number];
 const opponentRow = (name: string, over: Partial<OpponentRow> = {}): OpponentRow => ({
 	opponent: { team_id: 1, name, short_name: name, cup_id: stats.cup_id },
 	games: 3,
-	total_points: 16,
+	total_points: 18,
 	attack_points: 11,
 	attack_total: 22,
 	block_points: 5,
-	serve_points: 0,
-	serve_total: 35,
-	receive_excellent: 0,
+	serve_points: 2,
+	serve_total: 40,
+	receive_excellent: 1,
 	receive_total: 3,
-	dig_excellent: 2,
-	dig_total: 10,
-	set_excellent: 0,
-	set_total: 0,
+	dig_excellent: 4,
+	dig_total: 16,
+	set_excellent: 6,
+	set_total: 48,
+	averages: {
+		points_per_game: 6,
+		attack_points_per_game: 3.67,
+		blocks_per_game: 1.67,
+		serve_points_per_game: 0.67
+	},
 	rates: {
 		attack_success_rate: 50,
-		serve_point_rate: 0,
+		serve_point_rate: 5,
 		receive_excellent_rate: 33.33,
-		dig_excellent_rate: 20,
-		set_excellent_rate: null
+		dig_excellent_rate: 25,
+		set_excellent_rate: 12.5
 	},
 	low_sample: ['receive_excellent_rate'],
 	...over
@@ -249,15 +255,81 @@ describe('球員頁對各隊數據', () => {
 		expect(body).not.toContain('對各隊數據');
 	});
 
-	// 一列裡每一格的文字；寬欄與展開列各渲染一次
-	const cellsOf = (body: string, name: string) => {
-		const row = body.match(/<tr[^>]*>[\s\S]*?<\/tr>/g)!.find((tr) => tr.includes(`>${name}</a>`))!;
-		return [...row.matchAll(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2].replace(/<[^>]*>/g, '').trim());
-	};
+	// 主要數字與附註以「|」分開
+	const textOf = (html: string) =>
+		html
+			.replace(/<small/g, '|<small')
+			.replace(/<[^>]*>/g, '')
+			.split('|')
+			.map((part) => part.trim())
+			.join('|');
 	const splitsTable = (body: string) => body.match(/<table[^>]*aria-label="對各隊數據[\s\S]*?<\/table>/)![0];
+	const splitsCards = (body: string) => body.match(/<ul[^>]*aria-label="對各隊數據[\s\S]*?<\/ul>/)![0];
+	const headersOf = (table: string) =>
+		[...table.matchAll(/<th[^>]*scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((m) => textOf(m[1]));
+	const cellsOf = (table: string, name: string) => {
+		const row = table.match(/<tr[^>]*>[\s\S]*?<\/tr>/g)!.find((tr) => tr.includes(`>${name}</a>`))!;
+		return [...row.matchAll(/<(th|td)[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => textOf(m[2]));
+	};
+	const cardOf = (cards: string, name: string) =>
+		cards.match(/<li[^>]*>[\s\S]*?<\/li>/g)!.find((li) => li.includes(`>${name}</a>`))!;
+	const statsOf = (card: string) =>
+		[...card.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/g)].map((m) => [
+			textOf(m[1]),
+			textOf(m[2])
+		]);
+	const gamesOf = (card: string) => textOf(card.match(/<p[^>]*>([\s\S]*?)<\/p>/)![1]);
 
-	it('還沒對過的球隊，出賽與每個數字都是「—」', () => {
+	const LABELS = [
+		'總得分',
+		'攻擊得分',
+		'攻擊成功率',
+		'攔網得分',
+		'發球得分',
+		'發球得分率',
+		'接發球到位率',
+		'防守到位率',
+		'舉球到位率'
+	];
+	const FIGURES = [
+		'18|場均 6',
+		'11|場均 3.67',
+		'50%|11／22',
+		'5|場均 1.67',
+		'2|場均 0.67',
+		'5%|2／40',
+		'33.33%（次數不到 10 次）|1／3',
+		'25%|4／16',
+		'12.5%|6／48'
+	];
+
+	it('寬版的表：對手、出賽與九項，每項是主要數字加附註，比率是主要數字', () => {
+		const table = splitsTable(splitsPage(opponentsOf([opponentRow('甲隊')])));
+		expect(headersOf(table)).toEqual(['對手', '出賽', ...LABELS]);
+		expect(cellsOf(table, '甲隊')).toEqual(['甲隊', '3', ...FIGURES]);
+		expect(table).toMatch(/<a href="[^"]*\/teams\/1\/"[^>]*>甲隊<\/a>/);
+		expect(table).toMatch(/>接發球<wbr\s*\/?>到位率<\/th>/);
+		expect(table).toMatch(/>總得分<\/th>/);
+	});
+
+	it('比率是空值時主要數字是「—」、沒有附註', () => {
+		const row = opponentRow('甲隊', { set_excellent: 0, set_total: 0 });
+		row.rates = { ...row.rates, set_excellent_rate: null };
+		const body = splitsPage(opponentsOf([row]));
+		expect(cellsOf(splitsTable(body), '甲隊').at(-1)).toBe('—');
+		expect(statsOf(cardOf(splitsCards(body), '甲隊')).at(-1)).toEqual(['舉球到位率', '—']);
+	});
+
+	it('窄版的卡片：隊名連結、出賽場數與同樣的九項', () => {
+		const card = cardOf(splitsCards(splitsPage(opponentsOf([opponentRow('甲隊')]))), '甲隊');
+		expect(card).toMatch(/<h3[^>]*>[\s\S]*?<a href="[^"]*\/teams\/1\/"[^>]*>甲隊<\/a>[\s\S]*?<\/h3>/);
+		expect(gamesOf(card)).toBe('出賽 3 場');
+		expect(statsOf(card)).toEqual(LABELS.map((label, i) => [label, FIGURES[i]]));
+	});
+
+	it('還沒對過的球隊：卡片只有隊名與「還沒對過」，表的那一列全是「—」、沒有附註', () => {
 		const unplayed = opponentRow('乙隊', {
+			opponent: { team_id: 2, name: '乙隊', short_name: '乙隊', cup_id: stats.cup_id },
 			games: 0,
 			total_points: null,
 			attack_points: null,
@@ -271,6 +343,12 @@ describe('球員頁對各隊數據', () => {
 			dig_total: null,
 			set_excellent: null,
 			set_total: null,
+			averages: {
+				points_per_game: null,
+				attack_points_per_game: null,
+				blocks_per_game: null,
+				serve_points_per_game: null
+			},
 			rates: {
 				attack_success_rate: null,
 				serve_point_rate: null,
@@ -280,44 +358,45 @@ describe('球員頁對各隊數據', () => {
 			},
 			low_sample: []
 		});
-		const table = splitsTable(splitsPage(opponentsOf([unplayed])));
-		expect(cellsOf(table, '乙隊').slice(0, 11)).toEqual(['乙隊', ...Array<string>(10).fill('—')]);
-		expect(table).not.toContain('null');
+		const body = splitsPage(opponentsOf([opponentRow('甲隊'), unplayed]));
+		const table = splitsTable(body);
+		expect(cellsOf(table, '乙隊')).toEqual(['乙隊', ...Array<string>(10).fill('—')]);
+		expect(table).not.toMatch(/null|undefined/);
+		expect(table.match(/<tr[^>]*>[\s\S]*?<\/tr>/g)!.find((tr) => tr.includes('>乙隊</a>'))).not.toContain('<small');
+		const cards = splitsCards(body);
+		expect(statsOf(cardOf(cards, '甲隊'))).toEqual(LABELS.map((label, i) => [label, FIGURES[i]]));
+		const card = cardOf(cards, '乙隊');
+		expect(textOf(card).replace(/\s+/g, '')).toBe('乙隊還沒對過');
+		expect(card).toMatch(/<a href="[^"]*\/teams\/2\/"[^>]*>乙隊<\/a>/);
+		expect(card).not.toMatch(/<dl|<dt|—/);
 	});
 
-	it('五個比率各放在帶分母的那一格，只有次數不足的帶淡色標記與讀屏文字', () => {
-		const table = splitsTable(splitsPage(opponentsOf([opponentRow('甲隊', { set_total: 12 })])));
-		expect(cellsOf(table, '甲隊').slice(6, 11)).toEqual([
-			'2250%',
-			'350%',
-			'0／333.33%（次數不到 10 次）',
-			'2／1020%',
-			'0／12'
-		]);
-		const marked = [...table.matchAll(/<small[^>]*class="[^"]*low-sample[^"]*"[^>]*>([\s\S]*?)<\/small>/g)];
-		// 寬欄與展開列各一份
-		expect(marked.map((m) => m[1].replace(/<[^>]*>/g, ''))).toEqual(Array(2).fill('33.33%（次數不到 10 次）'));
-		expect(table).toMatch(/<span class="sr[^"]*">（次數不到 10 次）<\/span>/);
-	});
-
-	it('比率是空值時不顯示比率那一行', () => {
-		const table = splitsTable(splitsPage(opponentsOf([opponentRow('甲隊')])));
-		// 舉球 0 次：寬欄與展開列都只有次數欄原本的「—」，沒有比率行
-		expect(cellsOf(table, '甲隊')[10]).toBe('—');
-		expect(table.match(/<small/g)).toHaveLength(8);
-		expect(table).toMatch(/<dt[^>]*>舉球<\/dt><dd[^>]*>—<\/dd>/);
+	it('淡色只標在 low_sample 列到的比率上，場均沒有淡色', () => {
+		const marked = (html: string) =>
+			[...html.matchAll(/<(span|small)[^>]*class="[^"]*low-sample[^"]*"[^>]*>(.*?)(?=<small|<\/td>|<\/dd>)/gs)].map(
+				(m) => textOf(m[2])
+			);
+		const body = splitsPage(opponentsOf([opponentRow('甲隊')]));
+		for (const html of [splitsTable(body), splitsCards(body)]) {
+			expect(marked(html)).toEqual(['33.33%（次數不到 10 次）']);
+			expect(html.match(/low-sample/g)).toHaveLength(1);
+			expect(html).toMatch(/<span class="sr[^"]*">（次數不到 10 次）<\/span>/);
+		}
+		const plain = splitsPage(opponentsOf([opponentRow('甲隊', { low_sample: [] })]));
+		expect(splitsCards(plain)).toContain('33.33%');
+		expect(plain).not.toContain('low-sample');
 	});
 
 	it('表旁說明累計起訖、計入範圍與淡色的意思', () => {
 		expect(splitsPage(opponentsOf([opponentRow('甲隊')]))).toContain(
-			'歷年累計是 2020-21 到 2026-27 的合計；含季後賽，不含黃金決勝局。次數不到 10 次的比率以淡色顯示。'
+			'歷年累計是 2020-21 到 2026-27 的合計；含季後賽，不含黃金決勝局。比率下面是得分或到位的次數／總次數；次數不到 10 次的比率以淡色顯示。'
 		);
 	});
 
 	it('歷年累計只有一季資料時照實說', () => {
 		const opponents = opponentsOf([opponentRow('甲隊')], { firstSeason: '2026-27', lastSeason: '2026-27' });
 		expect(splitsPage(opponents)).toContain(
-			'歷年累計目前只有 2026-27 一季；含季後賽，不含黃金決勝局。次數不到 10 次的比率以淡色顯示。'
+			'歷年累計目前只有 2026-27 一季；含季後賽，不含黃金決勝局。比率下面是得分或到位的次數／總次數；次數不到 10 次的比率以淡色顯示。'
 		);
 	});
 });

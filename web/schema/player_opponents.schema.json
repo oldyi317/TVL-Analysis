@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "player_opponents.schema.json",
 	"title": "PlayerOpponentsData",
-	"description": "球員對各隊數據：每名球員每個賽季對同組各隊，以及歷年累計的出賽場數、技術統計加總與比率；含季後賽、不含黃金決勝局、不分球員當時效力哪一隊；由 src.export.site_data 產出",
+	"description": "球員對各隊數據：每名球員每個賽季對同組各隊，以及歷年累計的出賽場數、技術統計加總、比率與場均；含季後賽、不含黃金決勝局、不分球員當時效力哪一隊；由 src.export.site_data 產出",
 	"type": "object",
 	"additionalProperties": false,
 	"required": ["first_season", "last_season", "players"],
@@ -99,6 +99,10 @@
 			"minimum": 0,
 			"maximum": 100
 		},
+		"average": {
+			"type": ["number", "null"],
+			"minimum": 0
+		},
 		"rateKey": {
 			"title": "PlayerOpponentRateKey",
 			"enum": [
@@ -129,7 +133,8 @@
 				"set_excellent",
 				"set_total",
 				"rates",
-				"low_sample"
+				"low_sample",
+				"averages"
 			],
 			"properties": {
 				"opponent": {
@@ -210,6 +215,26 @@
 					"uniqueItems": true,
 					"items": {
 						"$ref": "#/$defs/rateKey"
+					}
+				},
+				"averages": {
+					"description": "場均：該項加總 ÷ games，取到小數第二位；還沒對過時為 null",
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["points_per_game", "attack_points_per_game", "blocks_per_game", "serve_points_per_game"],
+					"properties": {
+						"points_per_game": {
+							"$ref": "#/$defs/average"
+						},
+						"attack_points_per_game": {
+							"$ref": "#/$defs/average"
+						},
+						"blocks_per_game": {
+							"$ref": "#/$defs/average"
+						},
+						"serve_points_per_game": {
+							"$ref": "#/$defs/average"
+						}
 					}
 				}
 			}

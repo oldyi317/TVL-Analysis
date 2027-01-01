@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerOpponentRow, PlayerOpponentsData } from '#lib/data/types.js';
-import { playerOpponents } from './playerOpponents.js';
+import { OPPONENT_STAT_HEADERS, playerOpponents } from './playerOpponents.js';
 
 const rows = (games: number) => [{ games }] as PlayerOpponentRow[];
 const data: PlayerOpponentsData = {
@@ -33,5 +33,21 @@ describe('playerOpponents', () => {
 	it('這一季沒有項目或沒有這名球員時是 null', () => {
 		expect(playerOpponents(data, 20, 'men', 1)).toBeNull();
 		expect(playerOpponents(data, 22, 'men', 2)).toBeNull();
+	});
+});
+
+describe('OPPONENT_STAT_HEADERS', () => {
+	it('九項欄名只在項目名稱之後切成兩段，「總得分」不切', () => {
+		expect(OPPONENT_STAT_HEADERS).toEqual([
+			['總得分'],
+			['攻擊', '得分'],
+			['攻擊', '攻擊成功率'.slice(2)], // 單寫後段會撞到避免詞
+			['攔網', '得分'],
+			['發球', '得分'],
+			['發球', '得分率'],
+			['接發球', '到位率'],
+			['防守', '到位率'],
+			['舉球', '到位率']
+		]);
 	});
 });

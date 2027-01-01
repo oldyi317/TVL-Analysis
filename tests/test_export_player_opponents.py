@@ -106,6 +106,38 @@ def test_matches_missing_receive_dig_and_set_count_as_played_but_add_nothing(exp
             row["rates"]["set_excellent_rate"]) == (50.0, 50.0, 50.0)
 
 
+AVERAGE_KEYS = ("points_per_game", "attack_points_per_game", "blocks_per_game", "serve_points_per_game")
+
+
+def averaged(row):
+    return [row["averages"][key] for key in AVERAGE_KEYS]
+
+
+def test_averages_are_totals_over_counted_games(export_json):
+    def build(conn):
+        faced(conn, 1, 2, stats(total_points=7, attack_points=2, block_points=1, serve_points=4))
+        faced(conn, 2, 2, stats(total_points=3, attack_total=1))
+        faced(conn, 3, 2, stats(attack_total=1))
+        faced(conn, 4, 2, stats(sets_played=3))
+
+    row = versus(season_rows(export(export_json, build)), 2)
+    assert row["games"] == 3
+    assert averaged(row) == [3.33, 0.67, 0.33, 1.33]
+
+
+def test_all_time_averages_use_cross_season_totals_not_the_mean_of_seasons(export_json):
+    def build(conn):
+        faced(conn, 1, 2, stats(total_points=10, attack_points=8, attack_total=20, serve_points=4, serve_total=20,
+                                block_points=6), cup=20)
+        faced(conn, 2, 2, stats(total_points=2, attack_points=1, attack_total=5, block_points=1,
+                                serve_points=1, serve_total=5))
+        faced(conn, 3, 2, stats(attack_total=1))
+        faced(conn, 4, 2, stats(attack_total=1))
+
+    rows = player(export(export_json, build))["all_time"]
+    assert averaged(versus(rows, 2)) == [3.0, 2.25, 1.75, 1.25]
+
+
 def test_season_lists_standings_order_with_empty_unfaced_teams_and_without_own_team(export_json):
     def build(conn):
         faced(conn, 1, 2)
@@ -121,6 +153,7 @@ def test_season_lists_standings_order_with_empty_unfaced_teams_and_without_own_t
     assert empty["games"] == 0
     assert [empty[k] for k in PLAY_FIELDS] == [None] * 12
     assert set(empty["rates"].values()) == {None}
+    assert empty["averages"] == dict.fromkeys(AVERAGE_KEYS)
     assert empty["low_sample"] == []
 
 
