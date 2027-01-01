@@ -716,9 +716,8 @@ test('手機（390x844）與桌機（1280x800）在整季與選週時圓點 aria
 	expect(mobile.allLabels).toEqual(desktop.allLabels);
 });
 
-test('現行賽季（2026-27）男子組整季地圖有高雄鳳山與屏東合併圓點', async ({ page }) => {
-	skipIf(currentSeason !== '2026-27', '季節', '現行賽季非 2026-27，無該季固定場館組合');
-	await page.goto(`${BASE}/${currentSeason}/men/`);
+test('2025-26 男子組整季地圖有高雄鳳山與屏東合併圓點', async ({ page }) => {
+	await page.goto(`${BASE}/2025-26/men/`);
 	const section = venuesRegion(page);
 	await section
 		.getByRole('group', { name: '比賽週清單' })
