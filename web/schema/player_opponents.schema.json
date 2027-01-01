@@ -1,0 +1,218 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "player_opponents.schema.json",
+	"title": "PlayerOpponentsData",
+	"description": "球員對各隊數據：每名球員每個賽季對同組各隊，以及歷年累計的出賽場數、技術統計加總與比率；含季後賽、不含黃金決勝局、不分球員當時效力哪一隊；由 src.export.site_data 產出",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["first_season", "last_season", "players"],
+	"properties": {
+		"first_season": {
+			"description": "歷年累計涵蓋的第一個賽季名稱；沒有任何計入的出賽時為 null",
+			"type": ["string", "null"],
+			"minLength": 1
+		},
+		"last_season": {
+			"description": "歷年累計涵蓋的最後一個賽季名稱；只有一季時與 first_season 相同",
+			"type": ["string", "null"],
+			"minLength": 1
+		},
+		"players": {
+			"description": "至少有一場計入出賽的球員，依 player_id 由小到大",
+			"type": "array",
+			"items": {
+				"title": "PlayerOpponentRecord",
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["player_id", "group", "seasons", "all_time"],
+				"properties": {
+					"player_id": {
+						"type": "integer"
+					},
+					"group": {
+						"enum": ["men", "women"]
+					},
+					"seasons": {
+						"description": "這名球員有計入出賽的每個賽季一筆，依 cup_id 由小到大",
+						"type": "array",
+						"items": {
+							"title": "PlayerOpponentSeason",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["cup_id", "rows"],
+							"properties": {
+								"cup_id": {
+									"type": "integer"
+								},
+								"rows": {
+									"description": "那一季同組的球隊，順序同戰績表；球員那一季效力過的球隊只在他對過它時才列；還沒對過的球隊 games 為 0、各項加總與比率為 null",
+									"type": "array",
+									"items": {
+										"$ref": "#/$defs/row"
+									}
+								}
+							}
+						}
+					},
+					"all_time": {
+						"description": "所有賽季合計，只列對過的球隊；出賽場數多的在前，相同時得分多的在前，再相同依 team_id",
+						"type": "array",
+						"items": {
+							"$ref": "#/$defs/row"
+						}
+					}
+				}
+			}
+		}
+	},
+	"$defs": {
+		"opponent": {
+			"title": "PlayerSplitOpponent",
+			"description": "對手。賽季列帶那一季的隊名、cup_id 是那一季；歷年累計列帶現行隊名、cup_id 是對手最後一個有單場數據的賽季",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["team_id", "name", "short_name", "cup_id"],
+			"properties": {
+				"team_id": {
+					"type": "integer"
+				},
+				"name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"short_name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"cup_id": {
+					"type": "integer"
+				}
+			}
+		},
+		"count": {
+			"type": ["integer", "null"],
+			"minimum": 0
+		},
+		"rate": {
+			"description": "分子總和 ÷ 分母總和 × 100，取到小數第二位；分母為 0 或還沒對過時為 null",
+			"type": ["number", "null"],
+			"minimum": 0,
+			"maximum": 100
+		},
+		"rateKey": {
+			"title": "PlayerOpponentRateKey",
+			"enum": [
+				"attack_success_rate",
+				"serve_point_rate",
+				"receive_excellent_rate",
+				"dig_excellent_rate",
+				"set_excellent_rate"
+			]
+		},
+		"row": {
+			"title": "PlayerOpponentRow",
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"opponent",
+				"games",
+				"total_points",
+				"attack_points",
+				"attack_total",
+				"block_points",
+				"serve_points",
+				"serve_total",
+				"receive_excellent",
+				"receive_total",
+				"dig_excellent",
+				"dig_total",
+				"set_excellent",
+				"set_total",
+				"rates",
+				"low_sample"
+			],
+			"properties": {
+				"opponent": {
+					"$ref": "#/$defs/opponent"
+				},
+				"games": {
+					"description": "出賽場數，口徑同球員賽季數據：正賽各項技術統計全為 0 的場次不算",
+					"type": "integer",
+					"minimum": 0
+				},
+				"total_points": {
+					"$ref": "#/$defs/count"
+				},
+				"attack_points": {
+					"$ref": "#/$defs/count"
+				},
+				"attack_total": {
+					"$ref": "#/$defs/count"
+				},
+				"block_points": {
+					"$ref": "#/$defs/count"
+				},
+				"serve_points": {
+					"$ref": "#/$defs/count"
+				},
+				"serve_total": {
+					"$ref": "#/$defs/count"
+				},
+				"receive_excellent": {
+					"$ref": "#/$defs/count"
+				},
+				"receive_total": {
+					"$ref": "#/$defs/count"
+				},
+				"dig_excellent": {
+					"$ref": "#/$defs/count"
+				},
+				"dig_total": {
+					"$ref": "#/$defs/count"
+				},
+				"set_excellent": {
+					"$ref": "#/$defs/count"
+				},
+				"set_total": {
+					"$ref": "#/$defs/count"
+				},
+				"rates": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": [
+						"attack_success_rate",
+						"serve_point_rate",
+						"receive_excellent_rate",
+						"dig_excellent_rate",
+						"set_excellent_rate"
+					],
+					"properties": {
+						"attack_success_rate": {
+							"$ref": "#/$defs/rate"
+						},
+						"serve_point_rate": {
+							"$ref": "#/$defs/rate"
+						},
+						"receive_excellent_rate": {
+							"$ref": "#/$defs/rate"
+						},
+						"dig_excellent_rate": {
+							"$ref": "#/$defs/rate"
+						},
+						"set_excellent_rate": {
+							"$ref": "#/$defs/rate"
+						}
+					}
+				},
+				"low_sample": {
+					"description": "有值、但分母總和少於 10 次的比率；網站以淡色顯示，數字不隱藏",
+					"type": "array",
+					"uniqueItems": true,
+					"items": {
+						"$ref": "#/$defs/rateKey"
+					}
+				}
+			}
+		}
+	}
+}

@@ -12,6 +12,7 @@ const DATASETS = [
 	'teams',
 	'standings',
 	'team_opponents',
+	'player_opponents',
 	'matches',
 	'players',
 	'player_advanced',

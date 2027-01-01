@@ -13,8 +13,9 @@
 	import SplitTable from '#lib/components/SplitTable.svelte';
 	import { foldedMatches, isPlayed, stageLabel, WIN_PROB_NOTE } from '#lib/match.js';
 	import { detailLink, sectionLink } from '#lib/links.js';
+	import { opponentHref } from '#lib/opponentLink.js';
 	import { allTimeRange } from '#lib/teamOpponents.js';
-	import { EXTENDED_SET_NOTE, GROUP_LABEL, seasons } from '#lib/site.js';
+	import { EXTENDED_SET_NOTE, GROUP_LABEL } from '#lib/site.js';
 	import {
 		metricLabel,
 		metricsConclusion,
@@ -97,11 +98,6 @@
 	}
 
 	const pair = (a: number | null, b: number | null) => (a === null || b === null ? '—' : `${a}–${b}`);
-
-	function opponentHref(cupId: number, teamId: number): string {
-		const season = seasons.find((s) => s.cup_id === cupId)!.name;
-		return detailLink({ season, group: data.group }, 'teams', teamId);
-	}
 
 	function matchHref(gameId: number): string {
 		return detailLink({ season: data.season.name, group: data.group }, 'matches', gameId);
@@ -203,7 +199,9 @@
 					{#each rows as row (row.opponent.team_id)}
 						<tr>
 							<th scope="row">
-								<a href={opponentHref(row.opponent.cup_id, row.opponent.team_id)}>{row.opponent.short_name}</a>
+								<a href={opponentHref(row.opponent.cup_id, data.group, row.opponent.team_id)}>
+									{row.opponent.short_name}
+								</a>
 							</th>
 							<td class="num">{row.games || '—'}</td>
 							<td class="num">{pair(row.wins, row.losses)}</td>
