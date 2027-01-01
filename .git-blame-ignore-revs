@@ -1,0 +1,1 @@
+# git blame 略過的純排版 commit（一行一個完整雜湊）。本機啟用：git config blame.ignoreRevsFile .git-blame-ignore-revs

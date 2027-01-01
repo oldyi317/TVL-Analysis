@@ -15,7 +15,9 @@
 		"test:e2e": "npm run build && playwright test",
 		"test": "npm run test:unit && npm run test:e2e",
 		"test:unit": "vitest run",
-		"check:size": "node scripts/check-venue-size.mjs"
+		"check:size": "node scripts/check-venue-size.mjs",
+		"format": "prettier --write .",
+		"lint": "prettier --check ."
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.60.0",
@@ -26,6 +28,8 @@
 		"ajv": "8.20.0",
 		"ajv-formats": "3.0.1",
 		"json-schema-to-typescript": "16.0.0",
+		"prettier": "3.10.3",
+		"prettier-plugin-svelte": "4.2.0",
 		"svelte": "^5.57.1",
 		"svelte-check": "^4.6.0",
 		"typescript": "^6.0.3",

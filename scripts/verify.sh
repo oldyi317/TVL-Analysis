@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 收工各項：pytest、npm run check、npm run test:unit、npm run check:size、e2e（先 build，再跑 scripts/e2e.sh）。
+# 收工各項：pytest、web/ 的 npm run lint（排版檢查）、npm run check、npm run test:unit、npm run check:size、e2e（先 build，再跑 scripts/e2e.sh）。
 # check:size 量首頁「各週比賽場館」那一格 gzip 後的載入量。
 # 另外驗 push/、score/ 的 npm run check 與 npm test（CI 的 push、score job 同款），並用 actionlint 檢查 .github/workflows、用 shellcheck 檢查 scripts/、用 ruff 檢查 Python。
 # actionlint、shellcheck 找不到就算失敗（actionlint 版本以 .github/workflows/ci.yml 的 VERSION 為準）；push/、score/ 缺 node_modules 也算失敗，先在該目錄跑 npm ci，腳本不自己安裝。
@@ -61,6 +61,7 @@ step export "$repo" "$python" -m src.export.site_data
 # 背景的 step 改不到這裡的 failed：結果行先寫進檔案，網站那一串跑完再印
 step pytest "$repo" env OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}" "$python" -m pytest -q > "$logs/pytest.result" &
 pytest_pid=$!
+step format "$repo/web" npm run lint
 step check "$repo/web" npm run check
 step unit "$repo/web" npm run test:unit
 step size "$repo/web" npm run check:size
@@ -86,4 +87,4 @@ if [ ${#failed[@]} -gt 0 ]; then
 	echo "失敗：${failed[*]}（共 ${SECONDS}s，log 在 $logs）"
 	exit 1
 fi
-echo "收工全過：ruff、pytest、check、unit、size、e2e、lint、shell、push、score（export、build 為前置步驟；共 ${SECONDS}s，log 在 $logs）"
+echo "收工全過：ruff、pytest、format、check、unit、size、e2e、lint、shell、push、score（export、build 為前置步驟；共 ${SECONDS}s，log 在 $logs）"
