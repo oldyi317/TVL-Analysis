@@ -35,6 +35,7 @@
 
 	// 初始為 null，讓 today 在瀏覽器掛載更新時自然切換到訪客當天的焦點週
 	let manualSelected = $state<WeekSelection | null>(null);
+	let moved = $state(false);
 	let expanded = $state(false);
 	let pickedVenue = $state<string | null>(null);
 	let pickedCluster = $state<string[] | null>(null);
@@ -55,12 +56,14 @@
 
 	function selectWeek(week: WeekSelection) {
 		manualSelected = week;
+		moved = true;
 		pickedVenue = null;
 		pickedCluster = null;
 	}
 
 	function returnToFocus() {
 		manualSelected = null;
+		moved = true;
 		pickedVenue = null;
 		pickedCluster = null;
 	}
@@ -232,7 +235,7 @@
 				</div>
 
 				<div class="map-col">
-					<VenueMap {outline} dots={view.dots} onpick={pickDot} />
+					<VenueMap {outline} dots={view.dots} camera={view.camera} animate={moved} onpick={pickDot} />
 				</div>
 			</div>
 

@@ -56,6 +56,9 @@ export type MapDotsInput = {
 	zoom: number;
 };
 
+/** 鏡頭：畫面中央對著地圖上的哪一點（0 到 1，相對於地圖的寬與高），以及拉近幾倍 */
+export type MapCamera = { x: number; y: number; zoom: number };
+
 export type WeekRow = {
 	week: number;
 	label: string;
@@ -122,10 +125,16 @@ export type VenueWeeksView<M extends VenueWeekMatch = VenueWeekMatch> = {
 	otherGroups: OtherVenueGroup<M>[];
 	detail: VenueDetail<M>;
 	dots: MapDot[];
+	camera: MapCamera;
 };
 
 /** 兩個館的圓心距離小於地圖寬度的這個比例就合成一顆 */
 export const CLUSTER_THRESHOLD = 0.12;
+/** 鏡頭最多拉近幾倍 */
+const MAX_ZOOM = 1.7;
+/** 拉近後所選的館要落在畫面中央的這個比例以內 */
+const ZOOM_SPAN = 0.65;
+const WHOLE_ISLAND: MapCamera = { x: 0.5, y: 0.5, zoom: 1 };
 
 const VISIBLE_WINDOW_SIZE = 3;
 const EXPANDABLE_MIN_WEEKS = 4;
@@ -412,16 +421,40 @@ function buildDetail<M extends VenueWeekMatch>(
 	return { kind: 'unmapped', week: selected, items: unmapped };
 }
 
+function placeVenue(venue: VenueEntry, frame: MapFrame): { x: number; y: number } {
+	const { k, x0, y0, scale } = frame.projection;
+	return {
+		x: ((venue.lon * k - x0) * scale) / frame.width,
+		y: ((y0 - venue.lat) * scale) / frame.height
+	};
+}
+
+/** 鏡頭要對著哪裡：所選的館的正中間，拉近到它們都還在畫面中央；沒有所選的館時看整座島 */
+export function buildMapCamera(input: Omit<MapDotsInput, 'zoom'>): MapCamera {
+	const { venues, frame, selectedNames } = input;
+	const points = venues
+		.filter((v) => selectedNames?.includes(v.name))
+		.map((v) => placeVenue(v, frame));
+	if (points.length === 0) return WHOLE_ISLAND;
+	const xs = points.map((p) => p.x);
+	const ys = points.map((p) => p.y);
+	const spanX = Math.max(...xs) - Math.min(...xs);
+	const spanY = Math.max(...ys) - Math.min(...ys);
+	return {
+		x: Math.min(...xs) + spanX / 2,
+		y: Math.min(...ys) + spanY / 2,
+		zoom: Math.max(1, Math.min(MAX_ZOOM, ZOOM_SPAN / spanX, ZOOM_SPAN / spanY))
+	};
+}
+
 /** 把各館算成地圖上的圓點，相近的合成一顆；距離照拉近 `zoom` 倍之後的樣子算 */
 export function buildMapDots(input: MapDotsInput): MapDot[] {
 	const { venues, frame, selectedNames, zoom } = input;
-	const { k, x0, y0, scale } = frame.projection;
 	const placed = venues.map((venue, index) => ({
 		index,
 		name: venue.name,
 		shortName: venue.short_name,
-		x: ((venue.lon * k - x0) * scale) / frame.width,
-		y: ((y0 - venue.lat) * scale) / frame.height
+		...placeVenue(venue, frame)
 	}));
 	type Placed = (typeof placed)[number];
 	const near = (a: Placed, b: Placed) => 
@@ -501,6 +534,13 @@ export function buildVenueWeeks<M extends VenueWeekMatch = VenueWeekMatch>(
 		venueByName
 	);
 
+	const mapInput = input.frame && {
+		venues: venueGroups.map((g) => g.venue),
+		frame: input.frame,
+		selectedNames: selected === 'all' ? null : weekRowByNumber.get(selected)!.matchedVenueNames
+	};
+	const camera = mapInput ? buildMapCamera(mapInput) : WHOLE_ISLAND;
+
 	return {
 		visible: venueGroups.length > 0,
 		focusWeek,
@@ -515,14 +555,7 @@ export function buildVenueWeeks<M extends VenueWeekMatch = VenueWeekMatch>(
 		venueGroups,
 		otherGroups,
 		detail,
-		dots: input.frame
-			? buildMapDots({
-					venues: venueGroups.map((g) => g.venue),
-					frame: input.frame,
-					selectedNames:
-						selected === 'all' ? null : weekRowByNumber.get(selected)!.matchedVenueNames,
-					zoom: 1
-				})
-			: []
+		dots: mapInput ? buildMapDots({ ...mapInput, zoom: camera.zoom }) : [],
+		camera
 	};
 }
