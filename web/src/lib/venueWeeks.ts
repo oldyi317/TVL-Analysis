@@ -25,6 +25,35 @@ export type VenueWeeksInput<M extends VenueWeekMatch = VenueWeekMatch> = {
 	selected?: WeekSelection | null;
 	expanded?: boolean;
 	pickedVenue?: string | null;
+	pickedCluster?: readonly string[] | null;
+	frame?: MapFrame | null;
+};
+
+/** 輪廓成品的畫布與投影參數（`taiwanOutline.json` 的 width、height、projection） */
+export type MapFrame = {
+	width: number;
+	height: number;
+	projection: { k: number; x0: number; y0: number; scale: number };
+};
+
+export type MapDot = {
+	key: string;
+	kind: 'venue' | 'cluster';
+	venueNames: string[];
+	/** 圓心在地圖上的位置，0 到 1，分別相對於地圖的寬與高 */
+	x: number;
+	y: number;
+	state: 'selected' | 'normal' | 'dimmed';
+	label: string | null;
+	ariaLabel: string;
+};
+
+export type MapDotsInput = {
+	venues: readonly VenueEntry[];
+	frame: MapFrame;
+	/** null：選的是「整季」；空陣列：選了某一週但那一週的館畫不出來 */
+	selectedNames: readonly string[] | null;
+	zoom: number;
 };
 
 export type WeekRow = {
@@ -72,6 +101,7 @@ export type UnmappedWeekDetail<M extends VenueWeekMatch = VenueWeekMatch> = {
 };
 
 export type VenueDetail<M extends VenueWeekMatch = VenueWeekMatch> =
+	| { kind: 'cluster'; venues: SeasonVenueGroup<M>[] }
 	| { kind: 'picked'; venue: SeasonVenueGroup<M> }
 	| { kind: 'prompt' }
 	| { kind: 'week'; week: number; venues: SeasonVenueGroup<M>[]; unmapped: UnmappedWeekDetail<M>[] }
@@ -91,7 +121,11 @@ export type VenueWeeksView<M extends VenueWeekMatch = VenueWeekMatch> = {
 	venueGroups: SeasonVenueGroup<M>[];
 	otherGroups: OtherVenueGroup<M>[];
 	detail: VenueDetail<M>;
+	dots: MapDot[];
 };
+
+/** 兩個館的圓心距離小於地圖寬度的這個比例就合成一顆 */
+export const CLUSTER_THRESHOLD = 0.12;
 
 const VISIBLE_WINDOW_SIZE = 3;
 const EXPANDABLE_MIN_WEEKS = 4;
@@ -353,6 +387,7 @@ function buildUnmappedWeekDetails<M extends VenueWeekMatch>(
 }
 
 function buildDetail<M extends VenueWeekMatch>(
+	pickedCluster: readonly string[] | null,
 	pickedVenue: string | null,
 	selected: WeekSelection,
 	venueGroupByName: ReadonlyMap<string, SeasonVenueGroup<M>>,
@@ -360,6 +395,8 @@ function buildDetail<M extends VenueWeekMatch>(
 	matchesByWeek: ReadonlyMap<number, M[]>,
 	venueByName: ReadonlyMap<string, VenueEntry>
 ): VenueDetail<M> {
+	const cluster = (pickedCluster ?? []).flatMap((name) => venueGroupByName.get(name) ?? []);
+	if (cluster.length > 0) return { kind: 'cluster', venues: cluster };
 	if (pickedVenue) {
 		const picked = venueGroupByName.get(pickedVenue);
 		if (picked) return { kind: 'picked', venue: picked };
@@ -373,6 +410,56 @@ function buildDetail<M extends VenueWeekMatch>(
 		return { kind: 'week', week: selected, venues, unmapped };
 	}
 	return { kind: 'unmapped', week: selected, items: unmapped };
+}
+
+/** 把各館算成地圖上的圓點，相近的合成一顆；距離照拉近 `zoom` 倍之後的樣子算 */
+export function buildMapDots(input: MapDotsInput): MapDot[] {
+	const { venues, frame, selectedNames, zoom } = input;
+	const { k, x0, y0, scale } = frame.projection;
+	const placed = venues.map((venue, index) => ({
+		index,
+		name: venue.name,
+		shortName: venue.short_name,
+		x: ((venue.lon * k - x0) * scale) / frame.width,
+		y: ((y0 - venue.lat) * scale) / frame.height
+	}));
+	type Placed = (typeof placed)[number];
+	const near = (a: Placed, b: Placed) => 
+		(Math.hypot((a.x - b.x) * frame.width, (a.y - b.y) * frame.height) / frame.width) *
+			zoom <
+		CLUSTER_THRESHOLD;
+
+	const isSelected = (p: Placed) => selectedNames?.includes(p.name) ?? false;
+
+	let groups: Placed[][] = placed.filter(isSelected).map((p) => [p]);
+	for (const p of placed.filter((q) => !isSelected(q))) {
+		const joined = groups.filter((g) => g.some((q) => !isSelected(q) && near(p, q)));
+		const merged = [...joined.flat(), p].sort((a, b) => a.index - b.index);
+		groups = [...groups.filter((g) => !joined.includes(g)), merged];
+	}
+
+	return groups
+		.sort((a, b) => a[0].index - b[0].index)
+		.map((members): MapDot => {
+		const venueNames = members.map((m) => m.name);
+		return {
+			key: venueNames.join('|'),
+			kind: members.length > 1 ? 'cluster' : 'venue',
+			venueNames,
+			x: members.reduce((sum, m) => sum + m.x, 0) / members.length,
+			y: members.reduce((sum, m) => sum + m.y, 0) / members.length,
+			state: isSelected(members[0])
+				? 'selected'
+				: selectedNames === null
+					? 'normal'
+					: 'dimmed',
+			label: isSelected(members[0]) ? members[0].shortName : null,
+			ariaLabel:
+				members.length > 1
+					? `${members.length} 個場館：${venueNames.join('、')}`
+					: venueNames[0]
+		};
+	});
 }
 
 /** 整理單一組別單一賽季的場館週次清單、各館賽事與資訊區塊狀態 */
@@ -405,6 +492,7 @@ export function buildVenueWeeks<M extends VenueWeekMatch = VenueWeekMatch>(
 	const venueGroupByName = new Map(venueGroups.map((g) => [g.venue.name, g]));
 	const weekRowByNumber = new Map(allWeeks.map((r) => [r.week, r]));
 	const detail = buildDetail(
+		input.pickedCluster ?? null,
 		input.pickedVenue ?? null,
 		selected,
 		venueGroupByName,
@@ -426,6 +514,15 @@ export function buildVenueWeeks<M extends VenueWeekMatch = VenueWeekMatch>(
 		expanded,
 		venueGroups,
 		otherGroups,
-		detail
+		detail,
+		dots: input.frame
+			? buildMapDots({
+					venues: venueGroups.map((g) => g.venue),
+					frame: input.frame,
+					selectedNames:
+						selected === 'all' ? null : weekRowByNumber.get(selected)!.matchedVenueNames,
+					zoom: 1
+				})
+			: []
 	};
 }

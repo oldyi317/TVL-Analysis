@@ -50,6 +50,9 @@ jobs:
       - name: 單元測試
         working-directory: web
         run: npm run test:unit
+      - name: 首頁「各週比賽場館」那一格的載入量
+        working-directory: web
+        run: npm run check:size
       - name: 安裝 Playwright 的 Chromium
         working-directory: web
         run: npx playwright install --with-deps chromium

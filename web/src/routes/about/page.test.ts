@@ -35,11 +35,15 @@ describe('/about/ 頁', () => {
 
 	it('每一段文案逐字相符', () => {
 		const paragraphs = [...body.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].map((m) => stripTags(m[1]));
-		expect(paragraphs).toHaveLength(18);
+		expect(paragraphs).toHaveLength(22);
 		expect(paragraphs.slice(0, -1)).toEqual([
 			'VStat 企排是台灣企業排球聯賽（TVL）的球迷自製數據站，整理賽事比分、球隊與球員數據，並提供賽前勝率。',
 			'比賽與球員數據整理自 TVL 企業排球聯賽官網與其技術統計系統。本站為球迷自製的非官方網站，與聯賽及各球隊無關。',
 			'原始數據屬原主辦單位，本站只做整理與呈現。',
+			'首頁地圖的台灣輪廓與縣市界線，是本站用下列政府開放資料裁切、簡化而成：',
+			'內政部國土測繪中心 2025 直轄市、縣市界線(TWD97經緯度) 1140318',
+			'此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。',
+			'政府資料開放授權條款：https://data.gov.tw/license',
 			'本站照官網數據呈現，不自行更改原始數據。官網有誤時本站會跟著錯，直到官網更正。',
 			'本站自己抓取或計算的錯誤，歡迎到 GitHub 回報，會修正。',
 			'賽前勝率是統計模型的估計，僅供參考，不構成投注建議。',
@@ -55,7 +59,7 @@ describe('/about/ 頁', () => {
 			'回報錯誤或許願：GitHub Issues',
 			'其他事項：contact@vstat.tw'
 		]);
-		expect(paragraphs.at(-1)).toMatch(/^© 2026(–\d{4})? VStat 企排　最後修訂 2026-12-29$/);
+		expect(paragraphs.at(-1)).toMatch(/^© 2026(–\d{4})? VStat 企排　最後修訂 2027-01-01$/);
 	});
 
 	it('四類連結皆存在，外部連結帶 target="_blank" 與 noopener', () => {
@@ -67,9 +71,12 @@ describe('/about/ 頁', () => {
 		expect(body).toMatch(/<a[^>]*href="https:\/\/github\.com\/oldyi317\/TVL-Analysis\/issues"[^>]*>GitHub<\/a>/);
 		expect(body).toMatch(/<a[^>]*href="https:\/\/github\.com\/oldyi317\/TVL-Analysis\/issues"[^>]*>GitHub Issues<\/a>/);
 		expect(body).toMatch(/<a[^>]*href="\/notifications\/"[^>]*>通知頁<\/a>/);
+		expect(body).toMatch(
+			/<a[^>]*href="https:\/\/data\.gov\.tw\/license"[^>]*>https:\/\/data\.gov\.tw\/license<\/a>/
+		);
 
 		const external = body.match(/<a [^>]*href="https?:[^>]*>/g) ?? [];
-		expect(external).toHaveLength(3);
+		expect(external).toHaveLength(4);
 		for (const tag of external) {
 			expect(tag).toContain('target="_blank"');
 			expect(tag).toMatch(/rel="[^"]*noopener[^"]*"/);

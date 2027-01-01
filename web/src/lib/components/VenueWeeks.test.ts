@@ -1,6 +1,7 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { VenueEntry } from '#lib/data/types.js';
+import outline from '#lib/taiwanOutline.json';
 import type { VenueWeekMatch } from '#lib/venueWeeks.js';
 import VenueWeeks from './VenueWeeks.svelte';
 
@@ -20,7 +21,15 @@ const XINZHUANG: VenueEntry = {
 	lon: 121.4487
 };
 
-const VENUES: readonly VenueEntry[] = [TAIPEI, XINZHUANG];
+const KAOHSIUNG: VenueEntry = {
+	name: '高雄市鳳山體育館',
+	short_name: '鳳山館',
+	county: '高雄市',
+	lat: 22.6219,
+	lon: 120.3547
+};
+
+const VENUES: readonly VenueEntry[] = [TAIPEI, XINZHUANG, KAOHSIUNG];
 
 function stripComments(html: string): string {
 	return html.replace(/<!--[\s\S]*?-->/g, '');
@@ -50,6 +59,12 @@ function numberedWeekButtons(html: string): string[] {
 	return [...html.matchAll(/<button[^>]*class="[^"]*\bweek-row\b[^"]*"[^>]*>[\s\S]*?<\/button>/g)]
 		.map((m) => m[0])
 		.filter((btn) => !btn.includes('all-row'));
+}
+
+function dotButtons(html: string): string[] {
+	return [...html.matchAll(/<button[^>]*class="[^"]*\bdot\b[^"]*"[^>]*>[\s\S]*?<\/button>/g)].map(
+		(m) => m[0]
+	);
 }
 
 function sectionOf(html: string, className: string, nextRegex: RegExp): string {
@@ -260,7 +275,130 @@ describe('VenueWeeks SSR', () => {
 		expect(html).not.toContain('回到焦點週');
 		expect(html).not.toContain('焦點週');
 		expect(textOf(html)).toContain(
-			'點選上方任一比賽週，或展開下方場館與賽事清單，查看各館賽事與地圖連結。'
+			'點選上方任一比賽週或地圖上的圓點，或展開下方場館與賽事清單，查看各館賽事與地圖連結。'
 		);
+	});
+
+	it('小地圖選中焦點週時：輸出輪廓與界線路徑、該季各館圓點按鈕、焦點館為 selected 附短名稱且其餘 dimmed', () => {
+		const matches = [
+			makeMatch({ game_id: 701, date: '2026-01-03', week: 1, venue: TAIPEI.name }),
+			makeMatch({ game_id: 702, date: '2026-01-10', week: 2, venue: KAOHSIUNG.name })
+		];
+		const html = stripComments(
+			render(VenueWeeks, {
+				props: {
+					matches,
+					venues: VENUES,
+					today: '2026-01-10',
+					season: '2025-26',
+					group: 'men'
+				}
+			}).body
+		);
+
+		const landPath = html.match(/<path[^>]*class="[^"]*\bland\b[^"]*"[^>]*>/)?.[0] ?? '';
+		const bordersPath = html.match(/<path[^>]*class="[^"]*\bborders\b[^"]*"[^>]*>/)?.[0] ?? '';
+		expect(landPath).toContain(`d="${outline.land}"`);
+		expect(bordersPath).toContain(`d="${outline.borders}"`);
+
+		const dots = dotButtons(html);
+		expect(dots).toHaveLength(2);
+		const taipeiDot = dots.find((d) => d.includes(`aria-label="${TAIPEI.name}"`));
+		const kaohsiungDot = dots.find((d) => d.includes(`aria-label="${KAOHSIUNG.name}"`));
+		expect(taipeiDot).toBeDefined();
+		expect(kaohsiungDot).toBeDefined();
+		expect(taipeiDot).toContain('data-state="dimmed"');
+		expect(kaohsiungDot).toContain('data-state="selected"');
+
+		const labelMatch = html.match(/<span[^>]*class="[^"]*\bdot-label\b[^"]*"[^>]*>([\s\S]*?)<\/span>/);
+		expect(labelMatch).not.toBeNull();
+		expect(textOf(labelMatch![1])).toBe(KAOHSIUNG.short_name);
+		const expectedX =
+			((KAOHSIUNG.lon * outline.projection.k - outline.projection.x0) * outline.projection.scale) /
+			outline.width;
+		const shiftMatch = labelMatch![0].match(/--shift:\s*([^;%]+)%/);
+		expect(shiftMatch).not.toBeNull();
+		expect(Number(shiftMatch![1])).toBeCloseTo(-expectedX * 100, 6);
+	});
+
+	it('小地圖無焦點週（今天在最後一場之後）：圓點皆為 normal、沒有 selected 與 .dot-label', () => {
+		const matches = [
+			makeMatch({ game_id: 801, date: '2026-01-03', week: 1, venue: TAIPEI.name }),
+			makeMatch({ game_id: 802, date: '2026-01-10', week: 2, venue: KAOHSIUNG.name })
+		];
+		const html = stripComments(
+			render(VenueWeeks, {
+				props: {
+					matches,
+					venues: VENUES,
+					today: '2026-02-01',
+					season: '2025-26',
+					group: 'men'
+				}
+			}).body
+		);
+
+		const dots = dotButtons(html);
+		expect(dots).toHaveLength(2);
+		for (const dot of dots) {
+			expect(dot).toContain('data-state="normal"');
+		}
+		expect(html).not.toContain('data-state="selected"');
+		expect(html).not.toContain('dot-label');
+	});
+
+	it('小地圖所選週寫法對不到場館表時：沒有 selected，其餘的館皆為 dimmed', () => {
+		const matches = [
+			makeMatch({ game_id: 901, date: '2026-01-03', week: 1, venue: TAIPEI.name }),
+			makeMatch({ game_id: 902, date: '2026-01-10', week: 2, venue: KAOHSIUNG.name }),
+			makeMatch({ game_id: 903, date: '2026-01-17', week: 3, venue: '未知場館' })
+		];
+		const html = stripComments(
+			render(VenueWeeks, {
+				props: {
+					matches,
+					venues: VENUES,
+					today: '2026-01-17',
+					season: '2025-26',
+					group: 'men'
+				}
+			}).body
+		);
+
+		const dots = dotButtons(html);
+		expect(dots).toHaveLength(2);
+		for (const dot of dots) {
+			expect(dot).toContain('data-state="dimmed"');
+		}
+		expect(html).not.toContain('data-state="selected"');
+		expect(html).not.toContain('dot-label');
+	});
+
+	it('小地圖兩個座標很近的假場館：合成一顆且 aria-label 為「2 個場館：甲、乙」並顯示數字 2', () => {
+		const closeVenues: VenueEntry[] = [
+			{ name: '甲', short_name: '甲', county: '臺北市', lat: 25.05, lon: 121.55 },
+			{ name: '乙', short_name: '乙', county: '臺北市', lat: 25.051, lon: 121.551 }
+		];
+		const matches = [
+			makeMatch({ game_id: 1001, date: '2026-01-03', week: 1, venue: '甲' }),
+			makeMatch({ game_id: 1002, date: '2026-01-10', week: 2, venue: '乙' })
+		];
+		const html = stripComments(
+			render(VenueWeeks, {
+				props: {
+					matches,
+					venues: closeVenues,
+					today: '2026-02-01',
+					season: '2025-26',
+					group: 'men'
+				}
+			}).body
+		);
+
+		const dots = dotButtons(html);
+		expect(dots).toHaveLength(1);
+		expect(dots[0]).toContain('data-kind="cluster"');
+		expect(dots[0]).toContain('aria-label="2 個場館：甲、乙"');
+		expect(textOf(dots[0])).toBe('2');
 	});
 });

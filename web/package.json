@@ -14,7 +14,8 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:e2e": "npm run build && playwright test",
 		"test": "npm run test:unit && npm run test:e2e",
-		"test:unit": "vitest run"
+		"test:unit": "vitest run",
+		"check:size": "node scripts/check-venue-size.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.60.0",

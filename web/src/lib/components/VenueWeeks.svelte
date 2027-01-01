@@ -1,16 +1,20 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { VenueEntry } from '#lib/data/types.js';
 	import { detailLink } from '#lib/links.js';
 	import type { Group } from '#lib/site.js';
+	import outline from '#lib/taiwanOutline.json';
 	import {
 		buildVenueWeeks,
 		formatVenueMatch,
+		type MapDot,
 		type SeasonVenueGroup,
 		type UnmappedWeekDetail,
 		type VenueWeekMatch,
 		type WeekSelection
 	} from '#lib/venueWeeks.js';
 	import Icon from './Icon.svelte';
+	import VenueMap from './VenueMap.svelte';
 
 	let {
 		matches,
@@ -33,6 +37,8 @@
 	let manualSelected = $state<WeekSelection | null>(null);
 	let expanded = $state(false);
 	let pickedVenue = $state<string | null>(null);
+	let pickedCluster = $state<string[] | null>(null);
+	let clearBtn = $state<HTMLButtonElement>();
 
 	const view = $derived(
 		buildVenueWeeks({
@@ -41,18 +47,22 @@
 			today,
 			selected: manualSelected,
 			expanded,
-			pickedVenue
+			pickedVenue,
+			pickedCluster,
+			frame: outline
 		})
 	);
 
 	function selectWeek(week: WeekSelection) {
 		manualSelected = week;
 		pickedVenue = null;
+		pickedCluster = null;
 	}
 
 	function returnToFocus() {
 		manualSelected = null;
 		pickedVenue = null;
+		pickedCluster = null;
 	}
 
 	function toggleExpand() {
@@ -61,10 +71,28 @@
 
 	function pickVenue(name: string) {
 		pickedVenue = name;
+		pickedCluster = null;
+	}
+
+	async function pickClusterVenue(name: string) {
+		pickVenue(name);
+		await tick();
+		clearBtn?.focus();
+	}
+
+	function pickDot(dot: MapDot) {
+		if (dot.kind === 'cluster') {
+			pickedCluster = [...dot.venueNames];
+			pickedVenue = null;
+		} else {
+			pickedVenue = dot.venueNames[0];
+			pickedCluster = null;
+		}
 	}
 
 	function clearPicked() {
 		pickedVenue = null;
+		pickedCluster = null;
 	}
 </script>
 
@@ -156,55 +184,83 @@
 		</div>
 
 		<div class="card venue-card">
-			<div class="week-list" role="group" aria-label="比賽週清單">
-				<button
-					type="button"
-					class="week-row all-row"
-					aria-pressed={view.selected === 'all'}
-					onclick={() => selectWeek('all')}
-				>
-					<span class="week-label">整季</span>
-				</button>
-				{#each view.visibleWeeks as row (row.week)}
-					<button
-						type="button"
-						class="week-row"
-						aria-pressed={row.isSelected}
-						onclick={() => selectWeek(row.week)}
-					>
-						<span class="week-main">
-							<span class="week-label">{row.label}</span>
-							{#if row.isFocus}
-								<span class="tag tag-pending">焦點週</span>
-							{/if}
-							<span class="week-dates">{row.datesText}</span>
-						</span>
-						<span class="week-venue">
-							<span class="venue-label">{row.venueLabel}</span>
-							{#if row.county}
-								<span class="venue-county">{row.county}</span>
-							{/if}
-						</span>
-					</button>
-				{/each}
+			<div class="venue-top">
+				<div class="week-col">
+					<div class="week-list" role="group" aria-label="比賽週清單">
+						<button
+							type="button"
+							class="week-row all-row"
+							aria-pressed={view.selected === 'all'}
+							onclick={() => selectWeek('all')}
+						>
+							<span class="week-label">整季</span>
+						</button>
+						{#each view.visibleWeeks as row (row.week)}
+							<button
+								type="button"
+								class="week-row"
+								aria-pressed={row.isSelected}
+								onclick={() => selectWeek(row.week)}
+							>
+								<span class="week-main">
+									<span class="week-label">{row.label}</span>
+									{#if row.isFocus}
+										<span class="tag tag-pending">焦點週</span>
+									{/if}
+									<span class="week-dates">{row.datesText}</span>
+								</span>
+								<span class="week-venue">
+									<span class="venue-label">{row.venueLabel}</span>
+									{#if row.county}
+										<span class="venue-county">{row.county}</span>
+									{/if}
+								</span>
+							</button>
+						{/each}
+					</div>
+
+					{#if view.canExpand}
+						<button
+							type="button"
+							class="expand-btn"
+							aria-expanded={view.expanded}
+							onclick={toggleExpand}
+						>
+							{view.expanded ? '只看前後週' : `全部 ${view.totalWeeks} 週`}
+						</button>
+					{/if}
+				</div>
+
+				<div class="map-col">
+					<VenueMap {outline} dots={view.dots} onpick={pickDot} />
+				</div>
 			</div>
 
-			{#if view.canExpand}
-				<button
-					type="button"
-					class="expand-btn"
-					aria-expanded={view.expanded}
-					onclick={toggleExpand}
-				>
-					{view.expanded ? '只看前後週' : `全部 ${view.totalWeeks} 週`}
-				</button>
-			{/if}
-
 			<div class="detail-panel" aria-live="polite">
-				{#if view.detail.kind === 'picked'}
+				{#if view.detail.kind === 'cluster'}
+					<div class="cluster-picker">
+						<p class="cluster-lead">這裡有 {view.detail.venues.length} 個場館，選一個：</p>
+						<ul class="cluster-choices">
+							{#each view.detail.venues as g (g.venue.name)}
+								<li>
+									<button
+										type="button"
+										class="chip cluster-pick"
+										onclick={() => pickClusterVenue(g.venue.name)}
+									>
+										<span>{g.venue.name}</span>
+										<span class="cluster-county">{g.venue.county}</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{:else if view.detail.kind === 'picked'}
 					<div class="picked-bar">
 						<span>已選場館</span>
-						<button type="button" class="clear-btn" onclick={clearPicked}>清除選取</button>
+						<button type="button" class="clear-btn" bind:this={clearBtn} onclick={clearPicked}>
+							清除選取
+						</button>
 					</div>
 					{@render venueBlock(view.detail.venue, null)}
 				{:else if view.detail.kind === 'week'}
@@ -220,7 +276,7 @@
 					{/each}
 				{:else}
 					<p class="prompt-text">
-						點選上方任一比賽週，或展開下方場館與賽事清單，查看各館賽事與地圖連結。
+						點選上方任一比賽週或地圖上的圓點，或展開下方場館與賽事清單，查看各館賽事與地圖連結。
 					</p>
 				{/if}
 			</div>
@@ -311,6 +367,33 @@
 	.venue-card {
 		display: grid;
 		gap: var(--space-4);
+		min-inline-size: 0;
+	}
+
+	.venue-top {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 8.25rem;
+		gap: var(--space-3);
+		align-items: start;
+		min-inline-size: 0;
+	}
+
+	@media (min-width: 48rem) {
+		.venue-top {
+			grid-template-columns: minmax(0, 1fr) 12.5rem;
+		}
+	}
+
+	.week-col {
+		display: grid;
+		gap: var(--space-3);
+		min-inline-size: 0;
+	}
+
+	.map-col {
+		align-self: start;
+		position: sticky;
+		inset-block-start: calc(var(--shell-top) + var(--space-4));
 		min-inline-size: 0;
 	}
 
@@ -411,6 +494,48 @@
 		min-inline-size: 0;
 		padding-block-start: var(--space-4);
 		border-block-start: 1px solid var(--line);
+	}
+
+	.cluster-picker {
+		display: grid;
+		gap: var(--space-3);
+		min-inline-size: 0;
+	}
+
+	.cluster-lead {
+		margin: 0;
+		font-size: var(--text-md);
+		font-weight: 600;
+	}
+
+	.cluster-choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.cluster-pick {
+		flex-wrap: wrap;
+		gap: var(--space-1) var(--space-2);
+		padding-block: var(--space-2);
+		background: var(--surface-2);
+		color: var(--text);
+		font-size: var(--text-md);
+		font-weight: 700;
+		text-align: start;
+	}
+
+	.cluster-pick:hover {
+		background: var(--accent-tint);
+	}
+
+	.cluster-county {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--text-muted);
 	}
 
 	.picked-bar {
