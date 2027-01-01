@@ -44,7 +44,7 @@ test.describe('手機底部分頁列', () => {
 		['球隊', () => `${group}/teams/`, '球隊'],
 		['球員', () => `${group}/players/`, '更多'],
 		['排行榜', () => `${group}/leaders/`, '更多'],
-		['歷史紀錄', () => `${BASE}/records/men/`, '更多'],
+		['歷史紀錄', () => `${BASE}/records/men/`, '更多']
 	];
 
 	for (const [name, url, currentTab] of cases) {

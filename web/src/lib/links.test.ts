@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { aboutLink, detailLink, listLinkOf, notificationsLink, recordsLink, seasonPagePaths, sectionLink, switchLink } from '#lib/links.js';
+import {
+	aboutLink,
+	detailLink,
+	listLinkOf,
+	notificationsLink,
+	recordsLink,
+	seasonPagePaths,
+	sectionLink,
+	switchLink
+} from '#lib/links.js';
 
 const place = { season: '2025-26', group: 'men' } as const;
 const home = '/[season]/[group]';
@@ -145,8 +154,6 @@ describe('seasonPagePaths', () => {
 	});
 
 	it('賽季名含空白時編碼', () => {
-		expect(seasonPagePaths('a b', [{ season: 'a b', group: 'men', game: '1' }], [])).toEqual([
-			'/a%20b/men/matches/1/'
-		]);
+		expect(seasonPagePaths('a b', [{ season: 'a b', group: 'men', game: '1' }], [])).toEqual(['/a%20b/men/matches/1/']);
 	});
 });

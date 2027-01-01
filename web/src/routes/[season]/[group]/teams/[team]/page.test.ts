@@ -9,9 +9,7 @@ const season = seasons[0];
 const team = teams.find((t) => t.group === 'men')!;
 const st = seasonTeam(team, season.cup_id);
 
-const context = new Map([
-	['__request__', { page: { url: new URL('http://localhost/22/men/teams/1/') } }]
-]);
+const context = new Map([['__request__', { page: { url: new URL('http://localhost/22/men/teams/1/') } }]]);
 
 function sectionOf(html: string, label: string): string {
 	return html.match(new RegExp(`<section[^>]*aria-label="${label}"[^>]*>[\\s\\S]*?<\\/section>`))?.[0] ?? '';

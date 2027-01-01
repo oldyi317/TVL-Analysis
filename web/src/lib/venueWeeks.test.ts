@@ -112,10 +112,7 @@ describe('焦點週與預設選取', () => {
 	});
 
 	it('開季前還沒開打時，焦點週是第一週', () => {
-		const matches = [
-			makeMatch({ date: '2026-01-10', week: 1 }),
-			makeMatch({ date: '2026-01-17', week: 2 })
-		];
+		const matches = [makeMatch({ date: '2026-01-10', week: 1 }), makeMatch({ date: '2026-01-17', week: 2 })];
 		const res = buildVenueWeeks({ matches, venues: ALL_VENUES, today: '2025-12-20' });
 		expect(res.focusWeek).toBe(1);
 	});
@@ -168,10 +165,7 @@ describe('焦點週與預設選取', () => {
 
 	it('某一週該組沒有賽事時直接跳過該週', () => {
 		// 此組沒有第 3 週賽事，第 2 週結束隔天應直接跳到第 4 週
-		const matches = [
-			makeMatch({ date: '2026-01-10', week: 2 }),
-			makeMatch({ date: '2026-01-24', week: 4 })
-		];
+		const matches = [makeMatch({ date: '2026-01-10', week: 2 }), makeMatch({ date: '2026-01-24', week: 4 })];
 		const res = buildVenueWeeks({ matches, venues: ALL_VENUES, today: '2026-01-11' });
 		expect(res.focusWeek).toBe(4);
 	});
@@ -190,10 +184,7 @@ describe('焦點週與預設選取', () => {
 	});
 
 	it('選取不同週或整季時顯示「回到焦點週」條件正確，無效週次落回預設選取', () => {
-		const matches = [
-			makeMatch({ date: '2026-01-10', week: 1 }),
-			makeMatch({ date: '2026-01-17', week: 2 })
-		];
+		const matches = [makeMatch({ date: '2026-01-10', week: 1 }), makeMatch({ date: '2026-01-17', week: 2 })];
 		const pick1 = buildVenueWeeks({
 			matches,
 			venues: ALL_VENUES,
@@ -555,9 +546,7 @@ describe('各館比賽週、otherGroups、地圖網址與資訊區塊', () => {
 
 describe('helper 函式', () => {
 	it('venueMapUrl 產生正確 Google 地圖搜尋網址', () => {
-		expect(venueMapUrl(KAOHSIUNG)).toBe(
-			'https://www.google.com/maps/search/?api=1&query=22.6219,120.3547'
-		);
+		expect(venueMapUrl(KAOHSIUNG)).toBe('https://www.google.com/maps/search/?api=1&query=22.6219,120.3547');
 	});
 
 	it('formatVenueMatch 格式化已完賽、未開打有時間與未開打無時間', () => {
@@ -595,21 +584,13 @@ function venueAt(name: string, lon: number, lat = 50): VenueEntry {
 	return { name, short_name: `${name}短`, county: '臺北市', lat, lon };
 }
 
-function dotsOf(
-	venues: VenueEntry[],
-	selectedNames: string[] | null = null,
-	zoom = 1,
-	frame = FRAME
-) {
+function dotsOf(venues: VenueEntry[], selectedNames: string[] | null = null, zoom = 1, frame = FRAME) {
 	return buildMapDots({ venues, frame, selectedNames, zoom });
 }
 
 describe('地圖圓點', () => {
-
 	it('距離嚴格小於門檻才合成一顆，恰好 0.12 不合', () => {
-		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 11.9)]).map((d) => d.kind)).toEqual([
-			'cluster'
-		]);
+		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 11.9)]).map((d) => d.kind)).toEqual(['cluster']);
 		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 12.1)])).toHaveLength(2);
 		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 12)])).toHaveLength(2);
 	});
@@ -747,8 +728,7 @@ describe('場館週次的圓點', () => {
 	];
 	const build = (extra: object = {}) =>
 		buildVenueWeeks({ matches, venues: ALL_VENUES, today: '2026-01-10', frame: outline, ...extra });
-	const states = (extra: object = {}) =>
-		build(extra).dots.map((d) => [d.venueNames.join(), d.state]);
+	const states = (extra: object = {}) => build(extra).dots.map((d) => [d.venueNames.join(), d.state]);
 
 	it('沒給輪廓參數時沒有圓點', () => {
 		expect(build({ frame: undefined }).dots).toEqual([]);
@@ -843,23 +823,17 @@ describe('場館週次的圓點', () => {
 		const pickedCluster = [TAICHUNG.name, TAIPEI.name];
 		for (const pickedVenue of [null, TAIPEI.name]) {
 			const { detail } = build({ pickedCluster, pickedVenue });
-			expect(detail.kind === 'cluster' && detail.venues.map((g) => g.venue.name)).toEqual(
-				pickedCluster
-			);
+			expect(detail.kind === 'cluster' && detail.venues.map((g) => g.venue.name)).toEqual(pickedCluster);
 		}
 	});
 
 	it('合併圓點裡不認得的名字丟掉', () => {
 		const { detail } = build({ pickedCluster: ['不存在', TAIPEI.name] });
-		expect(detail.kind === 'cluster' && detail.venues.map((g) => g.venue.name)).toEqual([
-			TAIPEI.name
-		]);
+		expect(detail.kind === 'cluster' && detail.venues.map((g) => g.venue.name)).toEqual([TAIPEI.name]);
 	});
 
 	it('合併圓點的名字全都不認得時照原本的判斷', () => {
-		expect(build({ pickedCluster: ['不存在'], pickedVenue: TAIPEI.name }).detail.kind).toBe(
-			'picked'
-		);
+		expect(build({ pickedCluster: ['不存在'], pickedVenue: TAIPEI.name }).detail.kind).toBe('picked');
 		expect(build({ pickedCluster: [], selected: 'all' }).detail.kind).toBe('prompt');
 	});
 });

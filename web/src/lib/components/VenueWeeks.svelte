@@ -199,12 +199,7 @@
 							<span class="week-label">整季</span>
 						</button>
 						{#each view.visibleWeeks as row (row.week)}
-							<button
-								type="button"
-								class="week-row"
-								aria-pressed={row.isSelected}
-								onclick={() => selectWeek(row.week)}
-							>
+							<button type="button" class="week-row" aria-pressed={row.isSelected} onclick={() => selectWeek(row.week)}>
 								<span class="week-main">
 									<span class="week-label">{row.label}</span>
 									{#if row.isFocus}
@@ -223,12 +218,7 @@
 					</div>
 
 					{#if view.canExpand}
-						<button
-							type="button"
-							class="expand-btn"
-							aria-expanded={view.expanded}
-							onclick={toggleExpand}
-						>
+						<button type="button" class="expand-btn" aria-expanded={view.expanded} onclick={toggleExpand}>
 							{view.expanded ? '只看前後週' : `全部 ${view.totalWeeks} 週`}
 						</button>
 					{/if}
@@ -246,11 +236,7 @@
 						<ul class="cluster-choices">
 							{#each view.detail.venues as g (g.venue.name)}
 								<li>
-									<button
-										type="button"
-										class="chip cluster-pick"
-										onclick={() => pickClusterVenue(g.venue.name)}
-									>
+									<button type="button" class="chip cluster-pick" onclick={() => pickClusterVenue(g.venue.name)}>
 										<span>{g.venue.name}</span>
 										<span class="cluster-county">{g.venue.county}</span>
 									</button>
@@ -261,9 +247,7 @@
 				{:else if view.detail.kind === 'picked'}
 					<div class="picked-bar">
 						<span>已選場館</span>
-						<button type="button" class="clear-btn" bind:this={clearBtn} onclick={clearPicked}>
-							清除選取
-						</button>
+						<button type="button" class="clear-btn" bind:this={clearBtn} onclick={clearPicked}> 清除選取 </button>
 					</div>
 					{@render venueBlock(view.detail.venue, null)}
 				{:else if view.detail.kind === 'week'}
@@ -304,9 +288,7 @@
 								<span class="dir-county">
 									{v.venue.county} · 本季 {v.weeks.length} 週 {v.matchCount} 場
 								</span>
-								<a class="dir-map" href={v.mapUrl} target="_blank" rel="noopener">
-									在地圖 App 開啟
-								</a>
+								<a class="dir-map" href={v.mapUrl} target="_blank" rel="noopener"> 在地圖 App 開啟 </a>
 							</div>
 							{#each v.weeks as wk (wk.week ?? 'none')}
 								<div class="dir-week">

@@ -70,7 +70,9 @@ test('無法辨識的參數顯示全部且不報錯，320px 寬度不橫向溢�
 	expect(errors).toEqual([]);
 
 	await page.setViewportSize({ width: 320, height: 900 });
-	expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+	).toBeLessThanOrEqual(0);
 });
 
 test('量率散點依所選位置篩選', async ({ page }) => {
@@ -87,9 +89,14 @@ test('量率散點依所選位置篩選', async ({ page }) => {
 test('整張都是 0 的計數榜不列人，篩位置時寫明原因', async ({ page }) => {
 	const position = { OH: '主攻', MB: '攔中', OP: '副攻', S: '舉球', L: '自由' } as const;
 	const counts = latestMen.boards.filter((b: { kind: string }) => b.kind === 'count');
-	const empty = (Object.keys(position) as (keyof typeof position)[]).flatMap((code) => counts
-		.filter((b: { key: string; rows: { position: string | null; value: number }[] }) => b.key !== 'set_excellent' && !b.rows.some((r) => r.position === code && r.value > 0))
-		.map((b: { key: string }) => ({ code, key: b.key })));
+	const empty = (Object.keys(position) as (keyof typeof position)[]).flatMap((code) =>
+		counts
+			.filter(
+				(b: { key: string; rows: { position: string | null; value: number }[] }) =>
+					b.key !== 'set_excellent' && !b.rows.some((r) => r.position === code && r.value > 0)
+			)
+			.map((b: { key: string }) => ({ code, key: b.key }))
+	);
 	skipIf(!empty.length, '稀有樣本', '最新一季男子組每個位置在每張計數榜都有大於 0 的球員');
 	const { code, key } = empty.find((e) => e.key === 'total_points') ?? empty[0];
 	await page.goto(`${leadersUrl}?pos=${code}`);

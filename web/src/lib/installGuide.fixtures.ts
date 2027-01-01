@@ -86,8 +86,7 @@ export const UA = {
 	androidOpera:
 		'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36 OPR/92.0.0.0',
 	// https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/User-Agent/Firefox
-	androidFirefox:
-		'Mozilla/5.0 (Android 4.4; Mobile; rv:41.0) Gecko/41.0 Firefox/41.0',
+	androidFirefox: 'Mozilla/5.0 (Android 4.4; Mobile; rv:41.0) Gecko/41.0 Firefox/41.0',
 
 	// Android 的內建瀏覽器
 	// https://android-developers.googleblog.com/2024/12/user-agent-reduction-on-android-webview.html

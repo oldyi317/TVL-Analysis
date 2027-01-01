@@ -5,7 +5,10 @@ import { ANALYTICS_NOTICE, COPYRIGHT_NOTICE, TRADEMARK_NOTICE } from '#lib/legal
 import Page from './+page.svelte';
 
 function stripTags(html: string): string {
-	return html.replace(/<[^>]+>/g, '').replace(/[ \t\r\n]+/g, ' ').trim();
+	return html
+		.replace(/<[^>]+>/g, '')
+		.replace(/[ \t\r\n]+/g, ' ')
+		.trim();
 }
 
 describe('/about/ 頁', () => {
@@ -63,17 +66,14 @@ describe('/about/ 頁', () => {
 	});
 
 	it('四類連結皆存在，外部連結帶 target="_blank" 與 noopener', () => {
-		const mailtoMatches =
-			body.match(/<a[^>]*href="mailto:contact@vstat\.tw"[^>]*>contact@vstat\.tw<\/a>/g) ?? [];
+		const mailtoMatches = body.match(/<a[^>]*href="mailto:contact@vstat\.tw"[^>]*>contact@vstat\.tw<\/a>/g) ?? [];
 		expect(mailtoMatches).toHaveLength(2);
 
 		expect(body).toMatch(/<a[^>]*href="https:\/\/github\.com\/oldyi317\/TVL-Analysis"[^>]*>GitHub<\/a>/);
 		expect(body).toMatch(/<a[^>]*href="https:\/\/github\.com\/oldyi317\/TVL-Analysis\/issues"[^>]*>GitHub<\/a>/);
 		expect(body).toMatch(/<a[^>]*href="https:\/\/github\.com\/oldyi317\/TVL-Analysis\/issues"[^>]*>GitHub Issues<\/a>/);
 		expect(body).toMatch(/<a[^>]*href="\/notifications\/"[^>]*>通知頁<\/a>/);
-		expect(body).toMatch(
-			/<a[^>]*href="https:\/\/data\.gov\.tw\/license"[^>]*>https:\/\/data\.gov\.tw\/license<\/a>/
-		);
+		expect(body).toMatch(/<a[^>]*href="https:\/\/data\.gov\.tw\/license"[^>]*>https:\/\/data\.gov\.tw\/license<\/a>/);
 
 		const external = body.match(/<a [^>]*href="https?:[^>]*>/g) ?? [];
 		expect(external).toHaveLength(4);

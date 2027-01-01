@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const directSkips = (source: string) =>
-	source.match(/\btest\s*\.\s*(?:describe\s*\.\s*)?(?:skip|fixme)\s*\(/g) ?? [];
+const directSkips = (source: string) => source.match(/\btest\s*\.\s*(?:describe\s*\.\s*)?(?:skip|fixme)\s*\(/g) ?? [];
 
 const seasonLockedSkips = (source: string) =>
 	source.match(/\bskipIf\s*\(\s*currentSeason\s*[!=]==?\s*['"`][^'"`]*['"`]/g) ?? [];
@@ -27,7 +26,9 @@ describe('seasonLockedSkips', () => {
 	});
 
 	it('允許看資料有沒有的跳過', () => {
-		expect(seasonLockedSkips("skipIf(!match, '季節', '尚未開季'); skipIf(weeks.length < 4, '稀有樣本', '不滿四週');")).toEqual([]);
+		expect(
+			seasonLockedSkips("skipIf(!match, '季節', '尚未開季'); skipIf(weeks.length < 4, '稀有樣本', '不滿四週');")
+		).toEqual([]);
 	});
 });
 

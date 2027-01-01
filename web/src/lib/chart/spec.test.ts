@@ -2,7 +2,9 @@ import { expect, it, vi } from 'vitest';
 import { chartOption, type ChartSpec } from './spec.js';
 
 const base: ChartSpec = {
-	xAxis: {}, yAxis: {}, series: [],
+	xAxis: {},
+	yAxis: {},
+	series: [],
 	tooltip: { trigger: 'axis', lines: () => [] }
 };
 
@@ -28,7 +30,10 @@ it('橫軸有軸名、沒有圖例時底部留 28', () => {
 
 it('只有一項圖例時各寬度都留一行，有軸名留 64、無軸名留 40', () => {
 	const legend = ['屏東台電'];
-	for (const [xAxis, bottom] of [[{}, 40], [{ name: '得分' }, 64]] as const) {
+	for (const [xAxis, bottom] of [
+		[{}, 40],
+		[{ name: '得分' }, 64]
+	] as const) {
 		const { option } = chartOption({ ...base, xAxis, legend });
 		expect(option.grid).toMatchObject({ bottom });
 		expect(option.legend).toEqual({ data: legend, bottom: 0 });
@@ -42,17 +47,16 @@ type Tier = { query: { minWidth?: number; maxWidth?: number }; option: Obj };
 function overlay(main: Obj, changes: Obj): Obj {
 	const result = { ...main };
 	for (const [key, value] of Object.entries(changes)) {
-		result[key] = value && typeof value === 'object' && !Array.isArray(value)
-			? overlay(main[key] as Obj, value as Obj)
-			: value;
+		result[key] =
+			value && typeof value === 'object' && !Array.isArray(value) ? overlay(main[key] as Obj, value as Obj) : value;
 	}
 	return result;
 }
 
 function atWidth(option: Obj, width: number): Obj {
 	if (!option.media) return option;
-	const matches = (option.media as Tier[]).filter(({ query }) =>
-		width >= (query.minWidth ?? 0) && width <= (query.maxWidth ?? Infinity)
+	const matches = (option.media as Tier[]).filter(
+		({ query }) => width >= (query.minWidth ?? 0) && width <= (query.maxWidth ?? Infinity)
 	);
 	expect(matches).toHaveLength(1);
 	return overlay(option, matches[0].option);
@@ -64,8 +68,15 @@ it('五隊圖例依寬度折成五至一行，各段依軸名留白', () => {
 	const named = chartOption({ ...base, legend: men, xAxis: { name: '得分' } }).option;
 	const unnamed = chartOption({ ...base, legend: men }).option;
 	for (const [width, withName, withoutName] of [
-		[0, 152, 128], [167, 152, 128], [168, 130, 106], [195, 130, 106],
-		[196, 108, 84], [271, 108, 84], [272, 86, 62], [465, 86, 62], [466, 64, 40]
+		[0, 152, 128],
+		[167, 152, 128],
+		[168, 130, 106],
+		[195, 130, 106],
+		[196, 108, 84],
+		[271, 108, 84],
+		[272, 86, 62],
+		[465, 86, 62],
+		[466, 64, 40]
 	]) {
 		expect(atWidth(named, width).grid).toMatchObject({ bottom: withName });
 		expect(atWidth(unnamed, width).grid).toMatchObject({ bottom: withoutName });
@@ -94,31 +105,44 @@ it('480 用窄圖值，481 恢復主設定與預設留白，陣列與函式整�
 		xAxis: { interval: 20 },
 		yAxis: { axisLabel: { padding: [1, 2], formatter: wideLabel, margin: 8 } },
 		narrow: {
-			grid: { left: 2, right: 3 }, xAxis: { interval: 50 },
+			grid: { left: 2, right: 3 },
+			xAxis: { interval: 50 },
 			yAxis: { axisLabel: { padding: [3], formatter: narrowLabel } }
 		}
 	});
 	expect(atWidth(option, 480)).toMatchObject({
-		grid: { left: 2, right: 3, bottom: 8 }, xAxis: { interval: 50 },
+		grid: { left: 2, right: 3, bottom: 8 },
+		xAxis: { interval: 50 },
 		yAxis: { axisLabel: { padding: [3], formatter: narrowLabel, margin: 8 } }
 	});
 	expect(atWidth(option, 481)).toMatchObject({
-		grid: { left: 8, right: 16, bottom: 8 }, xAxis: { interval: 20 },
+		grid: { left: 8, right: 16, bottom: 8 },
+		xAxis: { interval: 20 },
 		yAxis: { axisLabel: { padding: [1, 2], formatter: wideLabel, margin: 8 } }
 	});
 	expect((option.media as Tier[])[1].option).toEqual({
-		grid: { left: 8, right: 16, bottom: 8 }, xAxis: { interval: 20 },
+		grid: { left: 8, right: 16, bottom: 8 },
+		xAxis: { interval: 20 },
 		yAxis: { axisLabel: { padding: [1, 2], formatter: wideLabel } }
 	});
 });
 
 it('五隊圖例與窄圖同時存在時每段都帶齊底部留白與軸間隔', () => {
 	const { option } = chartOption({
-		...base, legend: men, xAxis: { name: '得分', interval: 20 }, narrow: { xAxis: { interval: 50 } }
+		...base,
+		legend: men,
+		xAxis: { name: '得分', interval: 20 },
+		narrow: { xAxis: { interval: 50 } }
 	});
 	for (const [width, bottom, interval] of [
-		[0, 152, 50], [168, 130, 50], [196, 108, 50], [272, 86, 50],
-		[465, 86, 50], [466, 64, 50], [480, 64, 50], [481, 64, 20]
+		[0, 152, 50],
+		[168, 130, 50],
+		[196, 108, 50],
+		[272, 86, 50],
+		[465, 86, 50],
+		[466, 64, 50],
+		[480, 64, 50],
+		[481, 64, 20]
 	]) {
 		expect(atWidth(option, width)).toMatchObject({ grid: { bottom }, xAxis: { interval } });
 	}
@@ -130,7 +154,8 @@ it('窄圖路徑缺少寬圖值時丟錯並指出路徑', () => {
 
 it('提示文字每行跳脫五個特殊字元，粗體行加粗並以換行接起', () => {
 	const { option } = chartOption({
-		...base, tooltip: { trigger: 'axis', lines: () => [`&<>"'`, { bold: `&<>"'` }] }
+		...base,
+		tooltip: { trigger: 'axis', lines: () => [`&<>"'`, { bold: `&<>"'` }] }
 	});
 	const tip = option.tooltip as { formatter: (params: { dataIndex: number }[]) => string };
 	expect(tip.formatter([{ dataIndex: 0 }])).toBe('&amp;&lt;&gt;&quot;&#39;<br/><b>&amp;&lt;&gt;&quot;&#39;</b>');

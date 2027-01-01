@@ -20,10 +20,7 @@
 
 	const card = $derived(resolveMatchCard(match, currentScore));
 	const showSetScores = $derived(
-		(card.kind === 'played' && showSets) ||
-			card.kind === 'ongoing' ||
-			card.kind === 'stale' ||
-			card.kind === 'finished'
+		(card.kind === 'played' && showSets) || card.kind === 'ongoing' || card.kind === 'stale' || card.kind === 'finished'
 	);
 	const prob = $derived(winProbPercent(match.home_win_prob));
 	const sides = $derived([
@@ -34,7 +31,9 @@
 
 <article class="card {size}" aria-label="{match.home.short_name} 對 {match.away.short_name}">
 	<p class="meta">
-		<span>{match.date} 星期{match.weekday}{card.kind !== 'pending' && match.start_time ? ` ${match.start_time}` : ''} · {match.venue}</span>
+		<span>
+			{match.date} 星期{match.weekday}{card.kind !== 'pending' && match.start_time ? ` ${match.start_time}` : ''} · {match.venue}
+		</span>
 		{#if stage}
 			<span class="tag tag-stage">{stage}</span>
 		{/if}
@@ -42,7 +41,11 @@
 
 	<div class="face">
 		{#each sides as row, i (row.side)}
-			<div class="team" class:lose={card.winner !== null && card.winner !== row.side} style="grid-column:{i === 0 ? 1 : 3};grid-row:1">
+			<div
+				class="team"
+				class:lose={card.winner !== null && card.winner !== row.side}
+				style="grid-column:{i === 0 ? 1 : 3};grid-row:1"
+			>
 				<TeamBadge team={row.team} size={size === 'lg' ? 'lg' : 'md'} />
 				<span class="who">
 					<span class="name">{row.team.short_name}</span>
@@ -98,7 +101,13 @@
 			{#if card.goldenScore}
 				<span class="golden">
 					<span class="tag">黃金決勝局</span>
-					<span><span class:strong={card.goldenScore[0] > card.goldenScore[1]}>{card.goldenScore[0]}</span>-<span class:strong={card.goldenScore[1] > card.goldenScore[0]}>{card.goldenScore[1]}</span></span>
+					<span>
+						<span class:strong={card.goldenScore[0] > card.goldenScore[1]}>{card.goldenScore[0]}</span>-<span
+							class:strong={card.goldenScore[1] > card.goldenScore[0]}
+						>
+							{card.goldenScore[1]}
+						</span>
+					</span>
 				</span>
 			{/if}
 		</p>

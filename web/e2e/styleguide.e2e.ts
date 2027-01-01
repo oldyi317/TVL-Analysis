@@ -39,24 +39,24 @@ test.describe('淺色', () => {
 	test('五局逐局比分在手機排成一行', async ({ page }) => {
 		await page.goto(URL);
 		const card = page.locator('article', { has: page.locator('.golden') });
-		const tops = await card.locator('.set').evaluateAll((els) =>
-			els.map((el) => el.getBoundingClientRect().top)
-		);
+		const tops = await card.locator('.set').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
 		expect(tops).toHaveLength(5);
 		expect(new Set(tops).size).toBe(1);
 	});
 
 	test('隊色圓標文字不超出圓形', async ({ page }) => {
 		await page.goto(URL);
-		const overflowing = await page.locator('.badge').evaluateAll((badges) =>
-			badges
-				.filter((badge) =>
-					[...badge.children].some(
-						(child) => child.getBoundingClientRect().width > badge.getBoundingClientRect().width
+		const overflowing = await page
+			.locator('.badge')
+			.evaluateAll((badges) =>
+				badges
+					.filter((badge) =>
+						[...badge.children].some(
+							(child) => child.getBoundingClientRect().width > badge.getBoundingClientRect().width
+						)
 					)
-				)
-				.map((badge) => badge.textContent)
-		);
+					.map((badge) => badge.textContent)
+			);
 		expect(overflowing).toEqual([]);
 	});
 

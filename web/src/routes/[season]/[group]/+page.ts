@@ -2,12 +2,7 @@ import venuesJson from '#lib/data/venues.json';
 import type { VenuesData } from '#lib/data/types.js';
 import { latestMatchDay, unplayedMatches } from '#lib/match.js';
 import { requireSeasonGroup } from '#lib/route.js';
-import {
-	matchesFor,
-	seasonGroupEntries,
-	standingsFor,
-	toStandingsRow
-} from '#lib/site.js';
+import { matchesFor, seasonGroupEntries, standingsFor, toStandingsRow } from '#lib/site.js';
 import type { EntryGenerator, PageLoad } from './$types';
 
 export const entries: EntryGenerator = seasonGroupEntries;

@@ -160,15 +160,9 @@ export function formatVenueMatch(
 	return match.start_time ? `${md} ${match.start_time} ${matchup}` : `${md} ${matchup}`;
 }
 
-type VenueKind =
-	| { kind: 'missing' }
-	| { kind: 'matched'; venue: VenueEntry }
-	| { kind: 'unmatched'; name: string };
+type VenueKind = { kind: 'missing' } | { kind: 'matched'; venue: VenueEntry } | { kind: 'unmatched'; name: string };
 
-function classifyVenue(
-	venue: string | null,
-	venueByName: ReadonlyMap<string, VenueEntry>
-): VenueKind {
+function classifyVenue(venue: string | null, venueByName: ReadonlyMap<string, VenueEntry>): VenueKind {
 	if (venue === null || venue === '' || venue === UNKNOWN_VENUE) return { kind: 'missing' };
 	const entry = venueByName.get(venue);
 	return entry ? { kind: 'matched', venue: entry } : { kind: 'unmatched', name: venue };
@@ -354,8 +348,7 @@ function sliceVisibleWeeks(
 	if (expanded || total < EXPANDABLE_MIN_WEEKS) return [...allWeeks];
 	const anchor = selected === 'all' ? focusWeek : selected;
 	const idx = anchor === null ? -1 : allWeeks.findIndex((r) => r.week === anchor);
-	const start =
-		idx === -1 ? 0 : Math.max(0, Math.min(idx - 1, total - VISIBLE_WINDOW_SIZE));
+	const start = idx === -1 ? 0 : Math.max(0, Math.min(idx - 1, total - VISIBLE_WINDOW_SIZE));
 	return allWeeks.slice(start, start + VISIBLE_WINDOW_SIZE);
 }
 
@@ -373,11 +366,7 @@ function buildUnmappedWeekDetails<M extends VenueWeekMatch>(
 	}
 
 	const label = formatWeekLabel(week);
-	const toDetail = (
-		kind: 'unmatched' | 'missing',
-		name: string,
-		matches: M[]
-	): UnmappedWeekDetail<M> => ({
+	const toDetail = (kind: 'unmatched' | 'missing', name: string, matches: M[]): UnmappedWeekDetail<M> => ({
 		kind,
 		name,
 		week,
@@ -386,9 +375,7 @@ function buildUnmappedWeekDetails<M extends VenueWeekMatch>(
 		matches
 	});
 
-	const items = [...unmatchedBuckets.entries()].map(([name, matches]) =>
-		toDetail('unmatched', name, matches)
-	);
+	const items = [...unmatchedBuckets.entries()].map(([name, matches]) => toDetail('unmatched', name, matches));
 	if (missingMatches.length > 0) {
 		items.push(toDetail('missing', UNKNOWN_VENUE, missingMatches));
 	}
@@ -432,9 +419,7 @@ function placeVenue(venue: VenueEntry, frame: MapFrame): { x: number; y: number 
 /** 鏡頭要對著哪裡：所選的館的正中間，拉近到它們都還在畫面中央；沒有所選的館時看整座島 */
 export function buildMapCamera(input: Omit<MapDotsInput, 'zoom'>): MapCamera {
 	const { venues, frame, selectedNames } = input;
-	const points = venues
-		.filter((v) => selectedNames?.includes(v.name))
-		.map((v) => placeVenue(v, frame));
+	const points = venues.filter((v) => selectedNames?.includes(v.name)).map((v) => placeVenue(v, frame));
 	if (points.length === 0) return WHOLE_ISLAND;
 	const xs = points.map((p) => p.x);
 	const ys = points.map((p) => p.y);
@@ -457,10 +442,8 @@ export function buildMapDots(input: MapDotsInput): MapDot[] {
 		...placeVenue(venue, frame)
 	}));
 	type Placed = (typeof placed)[number];
-	const near = (a: Placed, b: Placed) => 
-		(Math.hypot((a.x - b.x) * frame.width, (a.y - b.y) * frame.height) / frame.width) *
-			zoom <
-		CLUSTER_THRESHOLD;
+	const near = (a: Placed, b: Placed) =>
+		(Math.hypot((a.x - b.x) * frame.width, (a.y - b.y) * frame.height) / frame.width) * zoom < CLUSTER_THRESHOLD;
 
 	const isSelected = (p: Placed) => selectedNames?.includes(p.name) ?? false;
 
@@ -474,25 +457,18 @@ export function buildMapDots(input: MapDotsInput): MapDot[] {
 	return groups
 		.sort((a, b) => a[0].index - b[0].index)
 		.map((members): MapDot => {
-		const venueNames = members.map((m) => m.name);
-		return {
-			key: venueNames.join('|'),
-			kind: members.length > 1 ? 'cluster' : 'venue',
-			venueNames,
-			x: members.reduce((sum, m) => sum + m.x, 0) / members.length,
-			y: members.reduce((sum, m) => sum + m.y, 0) / members.length,
-			state: isSelected(members[0])
-				? 'selected'
-				: selectedNames === null
-					? 'normal'
-					: 'dimmed',
-			label: isSelected(members[0]) ? members[0].shortName : null,
-			ariaLabel:
-				members.length > 1
-					? `${members.length} 個場館：${venueNames.join('、')}`
-					: venueNames[0]
-		};
-	});
+			const venueNames = members.map((m) => m.name);
+			return {
+				key: venueNames.join('|'),
+				kind: members.length > 1 ? 'cluster' : 'venue',
+				venueNames,
+				x: members.reduce((sum, m) => sum + m.x, 0) / members.length,
+				y: members.reduce((sum, m) => sum + m.y, 0) / members.length,
+				state: isSelected(members[0]) ? 'selected' : selectedNames === null ? 'normal' : 'dimmed',
+				label: isSelected(members[0]) ? members[0].shortName : null,
+				ariaLabel: members.length > 1 ? `${members.length} 個場館：${venueNames.join('、')}` : venueNames[0]
+			};
+		});
 }
 
 /** 整理單一組別單一賽季的場館週次清單、各館賽事與資訊區塊狀態 */
@@ -511,11 +487,7 @@ export function buildVenueWeeks<M extends VenueWeekMatch = VenueWeekMatch>(
 
 	const focusWeek = findFocusWeek(sortedMatches, input.today);
 	const defaultSelection: WeekSelection = focusWeek ?? 'all';
-	const selected = resolveSelection(
-		input.selected,
-		new Set(matchesByWeek.keys()),
-		defaultSelection
-	);
+	const selected = resolveSelection(input.selected, new Set(matchesByWeek.keys()), defaultSelection);
 	const expanded = input.expanded ?? false;
 
 	const allWeeks = buildWeekRows(matchesByWeek, venueByName, focusWeek, selected);

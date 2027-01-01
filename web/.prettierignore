@@ -1,0 +1,16 @@
+# 建置與工具產物
+build/
+build-remove/
+.svelte-kit/
+test-results/
+node_modules/
+package-lock.json
+# 腳本產生的資料與型別（匯出器、gen-data.mjs）
+src/lib/data/
+# 由 scripts/taiwan-outline.mjs 產生
+src/lib/taiwanOutline.json
+static/
+# impeccable 產生與維護
+.impeccable/
+# 人寫的長文不自動重排
+*.md

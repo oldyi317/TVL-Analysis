@@ -25,7 +25,9 @@ describe('textColorOn', () => {
 describe('inkOn', () => {
 	it('淺色模式：每一隊的文字色對白色表面達 4.5:1', () => {
 		for (const team of teams) {
-			expect(contrastRatio(inkOn(team.color, SURFACE.light), SURFACE.light), team.short_name).toBeGreaterThanOrEqual(4.5);
+			expect(contrastRatio(inkOn(team.color, SURFACE.light), SURFACE.light), team.short_name).toBeGreaterThanOrEqual(
+				4.5
+			);
 		}
 	});
 	it('深色模式：每一隊的文字色對深色表面達 4.5:1', () => {

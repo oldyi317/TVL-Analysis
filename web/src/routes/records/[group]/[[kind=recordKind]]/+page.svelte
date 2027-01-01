@@ -27,7 +27,12 @@
 	<div class="kinds">
 		<SegmentNav
 			label="紀錄類型"
-			items={RECORD_KINDS.map((k) => ({ key: k.key, label: k.label, href: kindHref(k.path), current: k.key === data.kind.key }))}
+			items={RECORD_KINDS.map((k) => ({
+				key: k.key,
+				label: k.label,
+				href: kindHref(k.path),
+				current: k.key === data.kind.key
+			}))}
 			stay
 		/>
 	</div>
@@ -36,12 +41,7 @@
 		<p class="intro">{data.kind.intro}</p>
 		<div class="boards">
 			{#each data.boards as board (board.key)}
-				<RecordBoard
-					{board}
-					rows={rowsOf(board, data.kind.key)}
-					kindLabel={data.kind.label}
-					group={data.group}
-				/>
+				<RecordBoard {board} rows={rowsOf(board, data.kind.key)} kindLabel={data.kind.label} group={data.group} />
 			{/each}
 		</div>
 	</section>

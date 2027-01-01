@@ -93,13 +93,7 @@
 	{/if}
 
 	{#key `${data.season.name}/${data.group}`}
-		<VenueWeeks
-			matches={data.matches}
-			venues={data.venues}
-			{today}
-			season={data.season.name}
-			group={data.group}
-		/>
+		<VenueWeeks matches={data.matches} venues={data.venues} {today} season={data.season.name} group={data.group} />
 	{/key}
 </div>
 

@@ -1,19 +1,12 @@
 <script lang="ts">
 	import { seasons } from '#lib/site.js';
 
-	let {
-		current,
-		hrefFor
-	}: { current: string; hrefFor: (season: string) => string | undefined } = $props();
+	let { current, hrefFor }: { current: string; hrefFor: (season: string) => string | undefined } = $props();
 </script>
 
 <nav aria-label="賽季">
 	{#each seasons as season (season.cup_id)}
-		<a
-			class="chip"
-			href={hrefFor(season.name)}
-			aria-current={current === season.name ? 'page' : undefined}
-		>
+		<a class="chip" href={hrefFor(season.name)} aria-current={current === season.name ? 'page' : undefined}>
 			{season.name}
 		</a>
 	{/each}

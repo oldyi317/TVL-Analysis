@@ -369,7 +369,10 @@ describeExpandTable('ExpandTable 共用骨架', () => render(ExpandTableFixture)
 describe('ExpandTable 共用骨架額外契約', () => {
 	it('ExpandTable：收合時展開列仍渲染 detail snippet 內容', () => {
 		const html = render(ExpandTableFixture).body.replace(/<!--[\s\S]*?-->/g, '');
-		const detailMatches = Array.from(html.matchAll(/<tr\b[^>]*class="[^"]*\bdetail\b[^"]*"[^>]*>[\s\S]*?<\/tr>/g), (m) => m[0]);
+		const detailMatches = Array.from(
+			html.matchAll(/<tr\b[^>]*class="[^"]*\bdetail\b[^"]*"[^>]*>[\s\S]*?<\/tr>/g),
+			(m) => m[0]
+		);
 		expect(detailMatches).toHaveLength(2);
 		expect(detailMatches[0]).toContain('甲-次要一');
 		expect(detailMatches[0]).toContain('甲-次要二');

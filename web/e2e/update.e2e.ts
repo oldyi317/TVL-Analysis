@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
-import { BASE, asStandalone, currentSeason, expect, loadAndWaitControlled, setVisibility, test as base } from './helpers.js';
+import {
+	BASE,
+	asStandalone,
+	currentSeason,
+	expect,
+	loadAndWaitControlled,
+	setVisibility,
+	test as base
+} from './helpers.js';
 import { startSite, type Site } from './site-server.js';
 
 const { version } = JSON.parse(readFileSync('build/_app/version.json', 'utf8'));
@@ -137,8 +145,7 @@ async function leaveAndReturn(page: Page, away: string) {
 
 // 第一次進站伺服器會收到兩次腳本請求：註冊一次、啟動檢查一次。等兩次都到了再往下，之後多出來的才算得清楚是誰發的
 const FIRST_VISIT_REQUESTS = 2;
-const firstVisitSettled = (site: Site) =>
-	expect.poll(() => site.scriptRequests.length).toBe(FIRST_VISIT_REQUESTS);
+const firstVisitSettled = (site: Site) => expect.poll(() => site.scriptRequests.length).toBe(FIRST_VISIT_REQUESTS);
 
 // 檢查還在進行中時再呼叫 update()，瀏覽器會併進同一個工作、伺服器不會多收一次請求；
 // 所以記下頁面發的每次檢查，要數請求前先等它們做完，不能只等請求到了伺服器

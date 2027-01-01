@@ -1,4 +1,11 @@
-import type { TeamAdvanced, TeamAdvancedData, TeamMetric, TeamMetrics, TeamScoring, TeamTrendGame } from '#lib/data/types.js';
+import type {
+	TeamAdvanced,
+	TeamAdvancedData,
+	TeamMetric,
+	TeamMetrics,
+	TeamScoring,
+	TeamTrendGame
+} from '#lib/data/types.js';
 import { chartOption, type ChartOption } from '#lib/chart/spec.js';
 import { formatMetricValue, METRIC_LABELS, trendDetail, trendLineOption } from '#lib/advanced.js';
 import { teamPalette } from '#lib/color.js';
@@ -111,7 +118,11 @@ function dotChartOption(yLabels: readonly string[], seriesName: string, points: 
 			min: 0,
 			max: 100,
 			interval: 100,
-			axisLabel: { formatter: (v: number) => (v === 0 ? '組內最低' : '組內最高'), alignMinLabel: 'left', alignMaxLabel: 'right' }
+			axisLabel: {
+				formatter: (v: number) => (v === 0 ? '組內最低' : '組內最高'),
+				alignMinLabel: 'left',
+				alignMaxLabel: 'right'
+			}
 		},
 		yAxis: { type: 'category', data: [...yLabels], inverse: true },
 		series: [
@@ -179,8 +190,7 @@ export const SCORING_LABELS: Record<TeamScoringKey, string> = {
 	opponent_error_points_per_game: '場均對手失誤得分'
 };
 
-export const scoringKeys = (mode: ScoringMode): readonly TeamScoringKey[] =>
-	SCORING_ROWS.map((r) => r[mode]);
+export const scoringKeys = (mode: ScoringMode): readonly TeamScoringKey[] => SCORING_ROWS.map((r) => r[mode]);
 
 export const scoringLabel = (key: TeamScoringKey): string => SCORING_LABELS[key];
 
@@ -214,7 +224,11 @@ export type ScoringTableRow = {
 	cells: { key: TeamScoringKey; value: string; rank: string }[];
 };
 
-export function scoringTable(c: TeamComparison, mode: ScoringMode, teamName: (id: number) => string): ScoringTableRow[] {
+export function scoringTable(
+	c: TeamComparison,
+	mode: ScoringMode,
+	teamName: (id: number) => string
+): ScoringTableRow[] {
 	const keys = scoringKeys(mode);
 	return orderedTeams(c).map((t) => ({
 		team_id: t.team_id,
@@ -273,9 +287,7 @@ export function sourcesBarOption(c: TeamComparison, teamName: (id: number) => st
 	const teams = sourceTeams(c);
 	const tooltipLines = (t: TeamAdvanced) => [
 		teamName(t.team_id),
-		...SCORE_SOURCES.map(
-			({ key, label }) => `${label}：${t.points[key]} 分（${percent(share(t, key))}）`
-		),
+		...SCORE_SOURCES.map(({ key, label }) => `${label}：${t.points[key]} 分（${percent(share(t, key))}）`),
 		`比分總分：${t.points.total} 分`,
 		OPPONENT_ERROR_NOTE
 	];
@@ -400,19 +412,26 @@ export function pregameBarOption(m: PregameComparison, names: Pair<string>, colo
 			trigger: 'axis',
 			axisPointer: { type: 'shadow' },
 			lines: (row) => [
-				metricLabel(TEAM_METRIC_KEYS[row]), ...sides.map(({ side, bars }) => `${names[side]}：${bars[row].actual}`)
+				metricLabel(TEAM_METRIC_KEYS[row]),
+				...sides.map(({ side, bars }) => `${names[side]}：${bars[row].actual}`)
 			]
 		},
 		xAxis: { type: 'value', show: false, min: -170, max: 170 },
 		yAxis: {
-			type: 'category', inverse: true, data: TEAM_METRIC_KEYS.map(metricLabel), axisTick: { show: false },
+			type: 'category',
+			inverse: true,
+			data: TEAM_METRIC_KEYS.map(metricLabel),
+			axisTick: { show: false },
 			axisLabel: { inside: false, margin: 8, verticalAlign: 'middle', padding: 0 }
 		},
 		series: sides.map(({ side, bars }) => ({
 			type: 'bar',
 			name: names[side],
 			stack: 'pregame',
-			itemStyle: { color: teamPalette(colors[side]).chart, borderRadius: side === 'home' ? [6, 0, 0, 6] : [0, 6, 6, 0] },
+			itemStyle: {
+				color: teamPalette(colors[side]).chart,
+				borderRadius: side === 'home' ? [6, 0, 0, 6] : [0, 6, 6, 0]
+			},
 			label: {
 				show: true,
 				position: side === 'home' ? 'left' : 'right',
@@ -431,7 +450,12 @@ export function pregameTable(m: PregameComparison): PregameTableRow[] {
 		value: formatMetricValue(key, t.metrics[key].value),
 		rank: rankText(m.teams, t, key)
 	});
-	return TEAM_METRIC_KEYS.map((key) => ({ key, label: metricLabel(key), home: cell(m.home, key), away: cell(m.away, key) }));
+	return TEAM_METRIC_KEYS.map((key) => ({
+		key,
+		label: metricLabel(key),
+		home: cell(m.home, key),
+		away: cell(m.away, key)
+	}));
 }
 
 export const TREND_RECENT_GAMES = 3;

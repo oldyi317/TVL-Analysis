@@ -45,9 +45,7 @@
 	const metric = $derived(pickMetric(menu.distribution, selectedMetric));
 	const hasMissingPr = $derived(advanced ? menu.pr.some((key) => advanced.pr[key] === null) : false);
 
-	const positionText = $derived(
-		advanced?.position ? positionLabel(advanced.position, true) : ''
-	);
+	const positionText = $derived(advanced?.position ? positionLabel(advanced.position, true) : '');
 	const noPrReason = $derived(prReason(advanced));
 	const fmt = formatMetricValue;
 	const distOption = $derived(
@@ -59,9 +57,11 @@
 	const trendMetric = $derived(pickMetric(menu.trend, selectedTrend));
 	const points = $derived(trendPoints(gameLog, trendMetric));
 	const trend = $derived(points.length ? trendLineOption(points, trendMetric) : null);
-	const distSummary = $derived(distribution && metric
-		? distributionSummary(distribution.metrics[metric], advanced?.ratios[metric].value ?? null, metric)
-		: null);
+	const distSummary = $derived(
+		distribution && metric
+			? distributionSummary(distribution.metrics[metric], advanced?.ratios[metric].value ?? null, metric)
+			: null
+	);
 </script>
 
 <h2 class="card">
@@ -95,7 +95,9 @@
 								<td class="num strong">
 									<span class="pr">
 										{#if advanced.pr[key] !== null && advanced.pr[key] !== undefined}
-											<span class="track" aria-hidden="true"><span class="fill" style:inline-size="{advanced.pr[key]}%"></span></span>
+											<span class="track" aria-hidden="true">
+												<span class="fill" style:inline-size="{advanced.pr[key]}%"></span>
+											</span>
 										{/if}
 										<span class="pr-value">{advanced.pr[key] ?? '—'}</span>
 									</span>
@@ -123,7 +125,12 @@
 				{#snippet controls()}
 					<div class="metrics" role="group" aria-label="選擇分佈指標">
 						{#each menu.distribution.keys as key (key)}
-							<button type="button" class="chip" aria-pressed={metric === key ? 'true' : 'false'} onclick={() => (selectedMetric = key)}>
+							<button
+								type="button"
+								class="chip"
+								aria-pressed={metric === key ? 'true' : 'false'}
+								onclick={() => (selectedMetric = key)}
+							>
 								{METRIC_LABELS[key]}
 							</button>
 						{/each}
@@ -132,7 +139,15 @@
 				{#snippet table()}
 					<table style:font-size="var(--text-md)" aria-label="同位置分佈：{METRIC_LABELS[metric]}">
 						<caption>{distSummary}</caption>
-						<thead><tr><th scope="col">由低到高位置</th><th scope="col" class="num">{METRIC_LABELS[metric]}</th><th scope="col">標記</th></tr></thead>
+						<thead>
+							<tr>
+								<th scope="col">由低到高位置</th><th scope="col" class="num">{METRIC_LABELS[metric]}</th><th
+									scope="col"
+								>
+									標記
+								</th>
+							</tr>
+						</thead>
 						<tbody>
 							{#each distribution.metrics[metric].values as value, i (i)}
 								<tr>
@@ -160,7 +175,12 @@
 				{#if gameLog.length}
 					<div class="metrics" role="group" aria-label="選擇逐場趨勢指標">
 						{#each menu.trend.keys as key (key)}
-							<button type="button" class="chip" aria-pressed={trendMetric === key ? 'true' : 'false'} onclick={() => (selectedTrend = key)}>
+							<button
+								type="button"
+								class="chip"
+								aria-pressed={trendMetric === key ? 'true' : 'false'}
+								onclick={() => (selectedTrend = key)}
+							>
 								{trendLabel(key)}
 							</button>
 						{/each}
@@ -169,13 +189,23 @@
 			{/snippet}
 			{#snippet table()}
 				<table style:font-size="var(--text-md)" aria-label="逐場趨勢：{trendLabel(trendMetric)}">
-					<thead><tr><th scope="col">日期</th><th scope="col" class="num">{trendLabel(trendMetric)}</th><th scope="col">說明</th></tr></thead>
+					<thead>
+						<tr>
+							<th scope="col">日期</th><th scope="col" class="num">{trendLabel(trendMetric)}</th><th scope="col">
+								說明
+							</th>
+						</tr>
+					</thead>
 					<tbody>
 						{#each points as point, i (i)}
 							<tr>
 								<th scope="row">{point.date}</th>
 								<td class="num">{fmt(trendMetric, point.value)}</td>
-								<td>{point.value === null ? '無數據' : point.detail ?? '—'}{point.golden ? '；此場另有黃金決勝局，未計入' : ''}</td>
+								<td>
+									{point.value === null ? '無數據' : (point.detail ?? '—')}{point.golden
+										? '；此場另有黃金決勝局，未計入'
+										: ''}
+								</td>
 							</tr>
 						{/each}
 					</tbody>

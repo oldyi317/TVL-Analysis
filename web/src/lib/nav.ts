@@ -32,7 +32,9 @@ export function sectionOf(routeId: string | null): Section | null {
 	if (!match) return null;
 	const segment = match[1];
 	if (segment === undefined) return 'home';
-	return NAV_ITEMS.find((i) => i.section === segment && i.section !== 'home' && i.section !== 'records')?.section ?? null;
+	return (
+		NAV_ITEMS.find((i) => i.section === segment && i.section !== 'home' && i.section !== 'records')?.section ?? null
+	);
 }
 
 export function tabOf(routeId: string | null): Tab | null {

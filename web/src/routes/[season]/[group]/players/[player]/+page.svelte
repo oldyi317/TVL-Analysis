@@ -74,7 +74,7 @@
 {:else}
 	<div class="stats">
 		{#each headline.items as item, i (item.label)}
-			<BigStat label={item.label} value={item.value} detail={item.detail} tone={(i % 3) + 1 as 1 | 2 | 3} />
+			<BigStat label={item.label} value={item.value} detail={item.detail} tone={((i % 3) + 1) as 1 | 2 | 3} />
 		{/each}
 	</div>
 	<dl class="totals card">
@@ -89,7 +89,12 @@
 	</dl>
 {/if}
 
-<AdvancedStats position={displayPosition(stats)} advanced={data.advanced} distribution={data.distribution} gameLog={data.gameLog} />
+<AdvancedStats
+	position={displayPosition(stats)}
+	advanced={data.advanced}
+	distribution={data.distribution}
+	gameLog={data.gameLog}
+/>
 
 {#key data.gameLog}
 	<PlayerGameLog gameLog={data.gameLog} season={data.season.name} group={data.group} />

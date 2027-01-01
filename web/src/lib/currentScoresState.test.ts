@@ -36,11 +36,7 @@ function score(
 	};
 }
 
-function response(
-	matches: CurrentScore[],
-	next: number | null = 15,
-	generatedAt = '2026-12-19T14:05:00+08:00'
-) {
+function response(matches: CurrentScore[], next: number | null = 15, generatedAt = '2026-12-19T14:05:00+08:00') {
 	const body: CurrentScores = {
 		version: 1,
 		generated_at: generatedAt,
@@ -53,12 +49,14 @@ function response(
 type ReadResponse = Awaited<ReturnType<CurrentScoresAdapter['read']>>;
 type PendingRead = PromiseWithResolvers<ReadResponse> & { signal: AbortSignal };
 
-function createHarness(options: {
-	nowMs?: number;
-	visible?: boolean;
-	offline?: boolean;
-	matches?: CardMatchInput[];
-} = {}) {
+function createHarness(
+	options: {
+		nowMs?: number;
+		visible?: boolean;
+		offline?: boolean;
+		matches?: CardMatchInput[];
+	} = {}
+) {
 	let nowMs = options.nowMs ?? startMs + 300_000;
 	let visible = options.visible ?? true;
 	let offline = options.offline ?? false;
@@ -165,10 +163,16 @@ describe('即時比分輪詢', () => {
 		['連不上', (read) => read.reject(new Error('連線失敗'))],
 		['狀態碼為 500', (read) => read.resolve({ ...response([score(9)]), status: 500 })],
 		['狀態碼為 201', (read) => read.resolve({ ...response([score(9)]), status: 201 })],
-		['JSON 損壞', (read) => read.resolve({
-			status: 200,
-			json: async () => { throw new SyntaxError(); }
-		})],
+		[
+			'JSON 損壞',
+			(read) =>
+				read.resolve({
+					status: 200,
+					json: async () => {
+						throw new SyntaxError();
+					}
+				})
+		],
 		['格式不合', (read) => read.resolve(response([score(9)], 14))]
 	])('%s 時保留比分，60 秒後再試', async (_, fail) => {
 		const h = createHarness();
@@ -264,10 +268,14 @@ describe('即時比分輪詢', () => {
 describe('讀取、計時與事件交錯', () => {
 	it.each<[string, (h: ReturnType<typeof createHarness>) => void, number[]]>([
 		['切到背景', (h) => h.setVisible(false), []],
-		['離線', (h) => {
-			h.setOffline(true);
-			h.state.reevaluate();
-		}, [285_000]]
+		[
+			'離線',
+			(h) => {
+				h.setOffline(true);
+				h.state.reevaluate();
+			},
+			[285_000]
+		]
 	])('讀取途中%s，取消讀取，晚到的回應不改比分也不計時', async (_, interrupt, expectedDelays) => {
 		const h = createHarness();
 		h.reads[0].resolve(response([score(8)]));
@@ -440,11 +448,7 @@ describe('即時比分停住判斷', () => {
 		h.advance(300_000);
 		expect(h.state.of('men', 351)?.stale).toBe(true);
 		h.reads[1].resolve(
-			response(
-				[score(9, 351, { fetched_at: '2026-12-19T14:10:00+08:00' })],
-				15,
-				'2026-12-19T14:10:00+08:00'
-			)
+			response([score(9, 351, { fetched_at: '2026-12-19T14:10:00+08:00' })], 15, '2026-12-19T14:10:00+08:00')
 		);
 		await flush();
 		expect(h.state.of('men', 351)?.stale).toBe(false);
@@ -517,9 +521,7 @@ describe('即時比分停住判斷', () => {
 
 	it('兩場進行中、到期時間不同時，各自在自己的五分鐘到了才停住', async () => {
 		const h = createHarness({ matches: [match, { ...match, game_id: 352 }] });
-		h.reads[0].resolve(
-			response([score(8, 351), score(5, 352, { fetched_at: '2026-12-19T14:03:00+08:00' })])
-		);
+		h.reads[0].resolve(response([score(8, 351), score(5, 352, { fetched_at: '2026-12-19T14:03:00+08:00' })]));
 		await flush();
 		h.advance(179_999);
 		expect(h.state.of('men', 352)?.stale).toBe(false);

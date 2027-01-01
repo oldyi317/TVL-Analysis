@@ -21,11 +21,13 @@ export const load: PageServerLoad = ({ params }) => {
 	const pregame = played
 		? null
 		: {
-				comparison: pregameComparison(teamAdvanced, season.cup_id, group, match.home.team_id, match.away.team_id) ?? null,
+				comparison:
+					pregameComparison(teamAdvanced, season.cup_id, group, match.home.team_id, match.away.team_id) ?? null,
 				record: headToHead(matchesFor(season.cup_id, group), match.home.team_id, match.away.team_id)
 			};
 	const postgame = played
-		? (postgameComparison(teamAdvanced, season.cup_id, group, match.game_id, match.home.team_id, match.away.team_id) ?? null)
+		? (postgameComparison(teamAdvanced, season.cup_id, group, match.game_id, match.home.team_id, match.away.team_id) ??
+			null)
 		: null;
 	const game = findBoxScore(boxScores, season.cup_id, group, match.game_id);
 	return {

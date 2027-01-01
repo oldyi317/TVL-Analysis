@@ -10,9 +10,7 @@ const [homeRaw, awayRaw] = teams.filter((t) => t.group === 'men');
 const home = seasonTeam(homeRaw, season.cup_id);
 const away = seasonTeam(awayRaw, season.cup_id);
 
-const context = new Map([
-	['__request__', { page: { url: new URL('http://localhost/22/men/matches/1/') } }]
-]);
+const context = new Map([['__request__', { page: { url: new URL('http://localhost/22/men/matches/1/') } }]]);
 
 function boxRow(player_id: number, name: string): BoxRow {
 	return {

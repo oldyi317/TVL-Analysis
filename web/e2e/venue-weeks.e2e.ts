@@ -100,14 +100,10 @@ for (const w of menWeeks) {
 const realToday = formatTaipeiDate(new Date());
 const realFocusWeek = focusWeekFor(menMatches, realToday);
 
-const selectableWeeks = menWeeks.filter(
-	(w) => focusWeekFor(menMatches, w.earliestDate) === w.week
-);
+const selectableWeeks = menWeeks.filter((w) => focusWeekFor(menMatches, w.earliestDate) === w.week);
 const primaryCase =
 	selectableWeeks.find(
-		(w) =>
-			w.week !== realFocusWeek &&
-			w.matchedVenues.some((v) => (venueWeekCount.get(v.name) ?? 0) >= 2)
+		(w) => w.week !== realFocusWeek && w.matchedVenues.some((v) => (venueWeekCount.get(v.name) ?? 0) >= 2)
 	) ??
 	selectableWeeks.find((w) => w.week !== realFocusWeek && w.matchedVenues.length > 0) ??
 	selectableWeeks.find((w) => w.matchedVenues.length > 0) ??
@@ -184,9 +180,7 @@ async function watchWorldTransformEnd(world: Locator) {
 async function waitForMapSettled(map: Locator) {
 	await map.evaluate((el) =>
 		Promise.all(
-			[...el.querySelectorAll('.world, .borders')].flatMap((node) =>
-				node.getAnimations().map((a) => a.finished)
-			)
+			[...el.querySelectorAll('.world, .borders')].flatMap((node) => node.getAnimations().map((a) => a.finished))
 		)
 	);
 }
@@ -194,9 +188,7 @@ async function waitForMapSettled(map: Locator) {
 async function openWithClock(page: Page, url: string, matchDate?: string) {
 	if (matchDate) {
 		// 避免假時鐘與離線探測的 5 秒逾時互相干擾
-		await page.route('**/_app/version.json', (route) =>
-			route.fulfill({ path: 'build/_app/version.json' })
-		);
+		await page.route('**/_app/version.json', (route) => route.fulfill({ path: 'build/_app/version.json' }));
 		await page.route('https://score.vstat.tw/**', (route) => route.abort());
 		await page.clock.install({ time: Date.parse(`${matchDate}T12:00:00+08:00`) });
 	}
@@ -406,9 +398,7 @@ test('從場館與賽事清單點選場館、清除選取與切換週次自動�
 	const focusVenueNames = new Set(focus.matchedVenues.map((v) => v.name));
 	const pickButtons = textList.locator('button.dir-pick');
 	const allPickNames = await pickButtons.allInnerTexts();
-	const targetName =
-		allPickNames.find((name) => !focusVenueNames.has(name.trim()))?.trim() ??
-		allPickNames[0].trim();
+	const targetName = allPickNames.find((name) => !focusVenueNames.has(name.trim()))?.trim() ?? allPickNames[0].trim();
 	const pickBtn = pickButtons.filter({ hasText: targetName }).first();
 
 	await pickBtn.click();
@@ -421,9 +411,7 @@ test('從場館與賽事清單點選場館、清除選取與切換週次自動�
 	await expect(clearBtn).toHaveCount(0);
 	await expect(pickBtn).toHaveAttribute('aria-pressed', 'false');
 	if (focus.matchedVenues[0]) {
-		await expect(
-			detailPanel.getByRole('heading', { level: 3, name: focus.matchedVenues[0].name })
-		).toBeVisible();
+		await expect(detailPanel.getByRole('heading', { level: 3, name: focus.matchedVenues[0].name })).toBeVisible();
 	}
 
 	await pickBtn.click();
@@ -632,9 +620,7 @@ test('小地圖隨焦點週、切換週次與選取整季更新圓點狀態與�
 	expect(await map.locator('button.dot[data-state="normal"]').count()).toBeGreaterThan(0);
 });
 
-test('點一般圓點與合併圓點更新資訊區塊，鍵盤選合併清單後焦點移到清除選取，切換週次後清掉選取', async ({
-	page
-}) => {
+test('點一般圓點與合併圓點更新資訊區塊，鍵盤選合併清單後焦點移到清除選取，切換週次後清掉選取', async ({ page }) => {
 	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
 	const focus = primaryCase!;
 
@@ -643,9 +629,7 @@ test('點一般圓點與合併圓點更新資訊區塊，鍵盤選合併清單�
 	const map = section.getByRole('group', { name: '場館地圖' });
 	const detailPanel = section.locator('.detail-panel');
 
-	const singleDots = map.locator(
-		'button.dot[data-kind="venue"][data-state="dimmed"]:not([tabindex="-1"])'
-	);
+	const singleDots = map.locator('button.dot[data-kind="venue"][data-state="dimmed"]:not([tabindex="-1"])');
 	const clusterDots = map.locator('button.dot[data-kind="cluster"]');
 	expect(await singleDots.count()).toBeGreaterThan(0);
 	expect(await clusterDots.count()).toBeGreaterThan(0);
@@ -656,10 +640,7 @@ test('點一般圓點與合併圓點更新資訊區塊，鍵盤選合併清單�
 	await expect(detailPanel.getByRole('button', { name: '清除選取' })).toBeVisible();
 
 	// 切到整季讓全台所有合併圓點都在舞台裁切範圍內，再測合併圓點點擊與切週清除
-	await section
-		.getByRole('group', { name: '比賽週清單' })
-		.getByRole('button', { name: '整季', exact: true })
-		.click();
+	await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 	await waitForMapSettled(map);
 	expect(await clusterDots.count()).toBeGreaterThan(0);
 
@@ -686,9 +667,7 @@ test('點一般圓點與合併圓點更新資訊區塊，鍵盤選合併清單�
 	await expect(detailPanel.getByRole('button', { name: '清除選取' })).toHaveCount(0);
 });
 
-test('手機（390x844）與桌機（1280x800）在整季與選週時圓點 aria-label 集合完全相同', async ({
-	page
-}) => {
+test('手機（390x844）與桌機（1280x800）在整季與選週時圓點 aria-label 集合完全相同', async ({ page }) => {
 	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
 	const focus = primaryCase!;
 
@@ -699,10 +678,7 @@ test('手機（390x844）與桌機（1280x800）在整季與選週時圓點 aria
 		const map = section.getByRole('group', { name: '場館地圖' });
 		const dots = map.locator('button.dot');
 		const weekLabels = await dots.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-		await section
-			.getByRole('group', { name: '比賽週清單' })
-			.getByRole('button', { name: '整季', exact: true })
-			.click();
+		await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 		const allLabels = await dots.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
 		return { weekLabels, allLabels };
 	};
@@ -719,10 +695,7 @@ test('手機（390x844）與桌機（1280x800）在整季與選週時圓點 aria
 test('2025-26 男子組整季地圖有高雄鳳山與屏東合併圓點', async ({ page }) => {
 	await page.goto(`${BASE}/2025-26/men/`);
 	const section = venuesRegion(page);
-	await section
-		.getByRole('group', { name: '比賽週清單' })
-		.getByRole('button', { name: '整季', exact: true })
-		.click();
+	await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 	await expect(
 		section
 			.getByRole('group', { name: '場館地圖' })
@@ -730,9 +703,7 @@ test('2025-26 男子組整季地圖有高雄鳳山與屏東合併圓點', async 
 	).toBeVisible();
 });
 
-test('圓點可用鍵盤 Tab 聚焦與 Enter 選取、非選中與選中圓點皆有焦點框且無障礙名稱正確', async ({
-	page
-}) => {
+test('圓點可用鍵盤 Tab 聚焦與 Enter 選取、非選中與選中圓點皆有焦點框且無障礙名稱正確', async ({ page }) => {
 	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
 	const focus = primaryCase!;
 
@@ -803,9 +774,7 @@ test('圓點可用鍵盤 Tab 聚焦與 Enter 選取、非選中與選中圓點�
 	await expect.poll(() => detailPanel.innerText()).not.toBe(beforeDetailText);
 });
 
-test('手機寬度 390x844 下每一顆圓點的觸控範圍寬高皆不小於 44px（整季與拉近狀態）', async ({
-	page
-}) => {
+test('手機寬度 390x844 下每一顆圓點的觸控範圍寬高皆不小於 44px（整季與拉近狀態）', async ({ page }) => {
 	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openWithClock(page, `${BASE}/${currentSeason}/men/`, primaryCase!.earliestDate);
@@ -823,17 +792,12 @@ test('手機寬度 390x844 下每一顆圓點的觸控範圍寬高皆不小於 4
 	};
 
 	await checkBoxes();
-	await section
-		.getByRole('group', { name: '比賽週清單' })
-		.getByRole('button', { name: '整季', exact: true })
-		.click();
+	await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 	await expect(section.locator('.venue-map .dot-label')).toHaveCount(0);
 	await checkBoxes();
 });
 
-test('手機寬度展開全部週次往下捲時地圖黏在頂部列下方且完整在視窗內，收回後回到卡片上緣', async ({
-	page
-}) => {
+test('手機寬度展開全部週次往下捲時地圖黏在頂部列下方且完整在視窗內，收回後回到卡片上緣', async ({ page }) => {
 	skipIf(!primaryCase || totalWeeks < 4, '季節', '現行賽季男子組週數不足 4 週');
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openWithClock(page, `${BASE}/${currentSeason}/men/`, primaryCase!.earliestDate);
@@ -843,9 +807,7 @@ test('手機寬度展開全部週次往下捲時地圖黏在頂部列下方且�
 	const map = section.locator('.venue-map');
 	const weekCol = section.locator('.week-col');
 
-	const beforeOffset = await Promise.all([map.boundingBox(), weekCol.boundingBox()]).then(
-		([m, w]) => m!.y - w!.y
-	);
+	const beforeOffset = await Promise.all([map.boundingBox(), weekCol.boundingBox()]).then(([m, w]) => m!.y - w!.y);
 
 	await section.getByRole('button', { name: `全部 ${totalWeeks} 週` }).click();
 	const midWeek = section.locator('button.week-row:not(.all-row)').nth(Math.floor(totalWeeks / 2));
@@ -867,9 +829,7 @@ test('手機寬度展開全部週次往下捲時地圖黏在頂部列下方且�
 		const top = el.getBoundingClientRect().top + window.scrollY;
 		window.scrollTo(0, Math.max(0, top - 120));
 	});
-	const afterOffset = await Promise.all([map.boundingBox(), weekCol.boundingBox()]).then(
-		([m, w]) => m!.y - w!.y
-	);
+	const afterOffset = await Promise.all([map.boundingBox(), weekCol.boundingBox()]).then(([m, w]) => m!.y - w!.y);
 	expect(Math.abs(afterOffset - beforeOffset)).toBeLessThanOrEqual(1);
 });
 
@@ -931,10 +891,7 @@ test('縣市界線在整座島為 1.275px、拉近為 0.75px 且 stroke 等於 -
 		expect(layer.fill).toBe(zoomedDark.expectedTextMuted);
 	}
 
-	await section
-		.getByRole('group', { name: '比賽週清單' })
-		.getByRole('button', { name: '整季', exact: true })
-		.click();
+	await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 	await waitForMapSettled(map);
 
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -948,9 +905,7 @@ test('縣市界線在整座島為 1.275px、拉近為 0.75px 且 stroke 等於 -
 	expect(allDark.stroke).toBe(allDark.expectedLine);
 });
 
-test('停用 JavaScript 打開首頁時頁面內已有 .land 路徑與至少一顆 .dot 按鈕', async ({
-	browser
-}) => {
+test('停用 JavaScript 打開首頁時頁面內已有 .land 路徑與至少一顆 .dot 按鈕', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const noJsPage = await context.newPage();
 	try {
@@ -1024,10 +979,7 @@ for (const [width, height] of [
 		}
 		expect(sawLabel).toBe(true);
 
-		await section
-			.getByRole('group', { name: '比賽週清單' })
-			.getByRole('button', { name: '整季', exact: true })
-			.click();
+		await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 		await expect(map.locator('.dot-label')).toHaveCount(0);
 		const overflowAll = await page.evaluate(
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -1056,13 +1008,9 @@ test('切週時有約 800ms 的 transform 過渡', async ({ page }) => {
 	await weekButton(weekGroup, other.week).click();
 
 	await expect
-		.poll(() =>
-			page.evaluate(() => (window as unknown as { __worldTxEnds?: number[] }).__worldTxEnds?.length ?? 0)
-		)
+		.poll(() => page.evaluate(() => (window as unknown as { __worldTxEnds?: number[] }).__worldTxEnds?.length ?? 0))
 		.toBeGreaterThanOrEqual(1);
-	const elapsed = await page.evaluate(
-		() => (window as unknown as { __worldTxEnds: number[] }).__worldTxEnds[0]
-	);
+	const elapsed = await page.evaluate(() => (window as unknown as { __worldTxEnds: number[] }).__worldTxEnds[0]);
 	expect(elapsed).toBeGreaterThanOrEqual(0.75);
 	expect(elapsed).toBeLessThanOrEqual(0.85);
 });
@@ -1134,9 +1082,7 @@ test('載入與假時鐘接手校正焦點週時不播過渡，手動切週才�
 	await watchWorldTransformEnd(world);
 	await weekButton(weekGroup, focus.week).click();
 	await expect
-		.poll(() =>
-			page.evaluate(() => (window as unknown as { __worldTxEnds?: number[] }).__worldTxEnds?.length ?? 0)
-		)
+		.poll(() => page.evaluate(() => (window as unknown as { __worldTxEnds?: number[] }).__worldTxEnds?.length ?? 0))
 		.toBeGreaterThanOrEqual(1);
 	const settledTransform = await world.evaluate((el) => getComputedStyle(el).transform);
 	expect(settledTransform).toBe(initialTransform);
@@ -1197,9 +1143,7 @@ test('連續兩週在同一個館時切換週次鏡頭不動且無 transform 過
 		.toBeGreaterThanOrEqual(2);
 });
 
-test('2025-26 男子組拉近後合併圓點由整季 3 顆減為第 2 週 1 顆、第 11 週 0 顆', async ({
-	page
-}) => {
+test('2025-26 男子組拉近後合併圓點由整季 3 顆減為第 2 週 1 顆、第 11 週 0 顆', async ({ page }) => {
 	await openWithClock(page, `${BASE}/2025-26/men/`, '2025-11-08');
 	const section = venuesRegion(page);
 	const map = section.getByRole('group', { name: '場館地圖' });

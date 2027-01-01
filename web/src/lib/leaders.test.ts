@@ -53,10 +53,18 @@ describe('統計至日期', () => {
 describe('量率散點', () => {
 	const men = teams.find((t) => t.group === 'men')!;
 	const point = (player_id: number, count: number, rate: number, position: string | null = 'OH') => ({
-		player_id, name: `球員${player_id}`, team_id: men.team_id, team_short: men.short_name, position, count, rate
+		player_id,
+		name: `球員${player_id}`,
+		team_id: men.team_id,
+		team_short: men.short_name,
+		position,
+		count,
+		rate
 	});
 	const attack: VolumeRate = {
-		key: 'attack_success_rate', median_count: 30, median_rate: 50,
+		key: 'attack_success_rate',
+		median_count: 30,
+		median_rate: 50,
 		points: [point(1, 40, 60), point(2, 20, 40)]
 	};
 	const view = toVolumeRateView(attack, 'men', seasons[0].cup_id);
@@ -78,7 +86,10 @@ describe('量率散點', () => {
 		expect(option.yAxis.name).toBe('攻擊成功率（%）');
 		const [series] = option.series;
 		expect(series.type).toBe('scatter');
-		expect(series.data.map((d: { value: number[] }) => d.value)).toEqual([[40, 60], [20, 40]]);
+		expect(series.data.map((d: { value: number[] }) => d.value)).toEqual([
+			[40, 60],
+			[20, 40]
+		]);
 		const medians = option.series.at(-1);
 		expect(medians.markLine.data).toEqual([{ xAxis: 30 }, { yAxis: 50 }]);
 		expect(medians.markLine.lineStyle.type).toBe('dashed');
@@ -102,7 +113,10 @@ describe('量率散點', () => {
 		const [sa, sb, medians] = option.series;
 		expect([sa.name, sb.name]).toEqual([a.short_name, b.short_name]);
 		expect([sa.itemStyle.color, sb.itemStyle.color]).toEqual([a, b].map((t) => teamPalette(t.color).chart));
-		expect(sb.data.map((d: { value: number[] }) => d.value)).toEqual([[40, 60], [25, 45]]);
+		expect(sb.data.map((d: { value: number[] }) => d.value)).toEqual([
+			[40, 60],
+			[25, 45]
+		]);
 		expect([sa.markLine, sb.markLine]).toEqual([undefined, undefined]);
 		expect(medians.markLine.data).toEqual([{ xAxis: 30 }, { yAxis: 50 }]);
 		expect(option.legend.data).not.toContain(medians.name);
@@ -125,12 +139,15 @@ describe('量率散點', () => {
 
 	it('提示行保留球員與隊名的原文', () => {
 		const name = '<img src=x onerror=alert(1)>';
-		const option = volumeRateOption({ ...view, points: [{ ...view.points[0], name, team: '<b>隊</b>' }] })!.option as any;
+		const option = volumeRateOption({ ...view, points: [{ ...view.points[0], name, team: '<b>隊</b>' }] })!
+			.option as any;
 		const tip = lastSpec().tooltip;
 		if (tip.trigger !== 'item') throw new Error('散點提示應使用 item');
 		const data = option.series[0].data[0];
 		expect(tip.lines({ name, value: data.value, data })).toEqual([
-			`${name}（<b>隊</b>）`, '攻擊次數：40', '攻擊成功率：60%'
+			`${name}（<b>隊</b>）`,
+			'攻擊次數：40',
+			'攻擊成功率：60%'
 		]);
 	});
 
@@ -146,7 +163,9 @@ describe('量率散點', () => {
 
 	it('篩位置時說明寫明虛線是全部位置的中位數，其餘文字不變', () => {
 		const all = volumeRateNote(view, '門檻：測試門檻', null);
-		expect(volumeRateNote(view, '門檻：測試門檻', 'MB')).toBe(all.replace('虛線是兩軸中位數', '虛線是全部位置的兩軸中位數'));
+		expect(volumeRateNote(view, '門檻：測試門檻', 'MB')).toBe(
+			all.replace('虛線是兩軸中位數', '虛線是全部位置的兩軸中位數')
+		);
 		expect(all).not.toContain('全部位置');
 	});
 
@@ -236,7 +255,9 @@ describe('位置篩選', () => {
 		};
 		const mb = filterBoard(board, 'MB');
 		expect(mb.threshold).toBe('門檻：測試門檻');
-		expect(mb.rows.map((r) => ({ player_id: r.player_id, rank: r.rank, value: r.value, title: r.title, makeup: r.makeup }))).toEqual([
+		expect(
+			mb.rows.map((r) => ({ player_id: r.player_id, rank: r.rank, value: r.value, title: r.title, makeup: r.makeup }))
+		).toEqual([
 			{ player_id: 2, rank: 1, value: 90, title: null, makeup: false },
 			{ player_id: 3, rank: 1, value: 90, title: null, makeup: false },
 			{ player_id: 5, rank: 3, value: 70, title: null, makeup: true }
@@ -256,9 +277,9 @@ describe('位置篩選', () => {
 			position: null,
 			rows: [makeRow(1, 10, 'MB', 30, '攔網王'), makeRow(2, 11, 'OH', 25)]
 		};
-		expect(filterBoard(blockBoard, 'MB').rows.map((r) => ({ player_id: r.player_id, rank: r.rank, title: r.title }))).toEqual([
-			{ player_id: 10, rank: 1, title: '攔網王' }
-		]);
+		expect(
+			filterBoard(blockBoard, 'MB').rows.map((r) => ({ player_id: r.player_id, rank: r.rank, title: r.title }))
+		).toEqual([{ player_id: 10, rank: 1, title: '攔網王' }]);
 	});
 
 	it('沒有位置的球員選任何位置都不出現，選全部時在', () => {
@@ -283,9 +304,33 @@ describe('位置篩選', () => {
 			median_count: 30,
 			median_rate: 50,
 			points: [
-				{ player_id: 1, name: '球員1', team_id: a.team_id, team_short: a.short_name, position: 'OH', count: 40, rate: 60 },
-				{ player_id: 2, name: '球員2', team_id: b.team_id, team_short: b.short_name, position: 'MB', count: 35, rate: 55 },
-				{ player_id: 3, name: '球員3', team_id: a.team_id, team_short: a.short_name, position: null, count: 25, rate: 45 }
+				{
+					player_id: 1,
+					name: '球員1',
+					team_id: a.team_id,
+					team_short: a.short_name,
+					position: 'OH',
+					count: 40,
+					rate: 60
+				},
+				{
+					player_id: 2,
+					name: '球員2',
+					team_id: b.team_id,
+					team_short: b.short_name,
+					position: 'MB',
+					count: 35,
+					rate: 55
+				},
+				{
+					player_id: 3,
+					name: '球員3',
+					team_id: a.team_id,
+					team_short: a.short_name,
+					position: null,
+					count: 25,
+					rate: 45
+				}
 			]
 		};
 		const full = toVolumeRateView(raw, 'men', seasons[0].cup_id);

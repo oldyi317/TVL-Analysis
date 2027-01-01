@@ -13,10 +13,9 @@ export const load: PageServerLoad = ({ params }) => {
 	const found = playerId === undefined ? undefined : findPlayerSeason(season.cup_id, group, playerId);
 	if (!found) error(404, '這一季沒有這位球員的登錄');
 	const advanced = findAdvanced(playerAdvanced, season.cup_id, group, found.player.player_id);
-	const distribution =
-		inPrPool(advanced)
-			? findDistribution(playerAdvanced, season.cup_id, group, advanced.position)
-			: undefined;
+	const distribution = inPrPool(advanced)
+		? findDistribution(playerAdvanced, season.cup_id, group, advanced.position)
+		: undefined;
 	return {
 		season,
 		group,
@@ -25,12 +24,6 @@ export const load: PageServerLoad = ({ params }) => {
 		team: found.team,
 		advanced: advanced ?? null,
 		distribution: distribution ?? null,
-		gameLog: playerGameLog(
-			boxScores,
-			matchesFor(season.cup_id, group),
-			season.cup_id,
-			group,
-			found.player.player_id
-		)
+		gameLog: playerGameLog(boxScores, matchesFor(season.cup_id, group), season.cup_id, group, found.player.player_id)
 	};
 };

@@ -33,8 +33,10 @@ const sampleBoards: MatchTopBoardView[] = [
 
 describe('MatchTopPerformers', () => {
 	const html = (boards = sampleBoards) =>
-		render(MatchTopPerformers, { props: { boards, season: '2026-27', group: 'men' } })
-			.body.replace(/<!--[\s\S]*?-->/g, '');
+		render(MatchTopPerformers, { props: { boards, season: '2026-27', group: 'men' } }).body.replace(
+			/<!--[\s\S]*?-->/g,
+			''
+		);
 
 	it('每個非空項目各出一張卡片與表格，具欄列標頭、名次、隊色圓標與簡稱、數值', () => {
 		const body = html();

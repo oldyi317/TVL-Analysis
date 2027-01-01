@@ -37,11 +37,7 @@
 	import ExpandTable from './ExpandTable.svelte';
 	import TeamBadge from './TeamBadge.svelte';
 
-	let {
-		rows,
-		note,
-		extendedSets = false
-	}: { rows: StandingsRow[]; note?: string; extendedSets?: boolean } = $props();
+	let { rows, note, extendedSets = false }: { rows: StandingsRow[]; note?: string; extendedSets?: boolean } = $props();
 </script>
 
 {#snippet last5Tags(row: StandingsRow)}
@@ -63,88 +59,88 @@
 {/if}
 
 <div class="standings">
-<div class="card">
-<div class="scroll">
-	<ExpandTable
-		columns={columnsFor(extendedSets)}
-		{rows}
-		key={keyOf}
-		toggleLabel={(row) => `${row.team.short_name}詳細數據`}
-	>
-		{#snippet cells(row)}
-			<td class="rank"><span class="pos" class:top={row.rank <= 3}>{row.rank}</span></td>
-			<td class="team">
-				<span class="team-cell">
-					<TeamBadge team={row.team} size="sm" />
-					<span class="name">{row.team.short_name}</span>
-				</span>
-			</td>
-			<td class="num wins">{row.wins}</td>
-			<td class="num">{row.losses}</td>
-			<td class="num wide small">{ratio(row.win_pct)}</td>
-			<td class="num">{row.points}</td>
-			{#each RECORD_KEYS as key (key)}
-				<td class="num wide small">{row.set_record[key]}</td>
-			{/each}
-			<td class="num wide small">{row.sets_won}</td>
-			<td class="num wide small">{row.sets_lost}</td>
-			<td class="num wide small">{ratio(row.set_ratio)}</td>
-			{#if extendedSets}
-				<td class="num wide small">{extendedRecord(row)}</td>
-			{/if}
-			<td class="num wide small">{row.points_for}</td>
-			<td class="num wide small">{row.points_against}</td>
-			<td class="num wide small">{ratio(row.point_ratio)}</td>
-			<td class="wide">{@render last5Tags(row)}</td>
-		{/snippet}
-		{#snippet detail(row)}
-			<dl>
-				<div class="full">
-					<dt>局數比分布</dt>
-					<dd class="records">
-						{#each RECORD_KEYS as key (key)}
-							<span><span class="k">{key}</span> <b>{row.set_record[key]}</b></span>
-						{/each}
-					</dd>
-				</div>
-				<div>
-					<dt>勝率</dt>
-					<dd><b>{ratio(row.win_pct)}</b></dd>
-				</div>
-				<div>
-					<dt>局數比</dt>
-					<dd><b>{ratio(row.set_ratio)}</b></dd>
-				</div>
-				{#if extendedSets}
-					<div>
-						<dt>延長局</dt>
-						<dd><b>{extendedRecord(row)}</b></dd>
-					</div>
-				{/if}
-				<div>
-					<dt>勝局／敗局</dt>
-					<dd><b>{row.sets_won}／{row.sets_lost}</b></dd>
-				</div>
-				<div>
-					<dt>得失分比</dt>
-					<dd><b>{ratio(row.point_ratio)}</b></dd>
-				</div>
-				<div>
-					<dt>得分／失分</dt>
-					<dd><b>{row.points_for}／{row.points_against}</b></dd>
-				</div>
-				<div class="full">
-					<dt>近五場</dt>
-					<dd>{@render last5Tags(row)}</dd>
-				</div>
-			</dl>
-		{/snippet}
-	</ExpandTable>
-</div>
-</div>
-{#if extendedSets}
-	<div class="foot-note"><DataNote text={EXTENDED_SET_NOTE} /></div>
-{/if}
+	<div class="card">
+		<div class="scroll">
+			<ExpandTable
+				columns={columnsFor(extendedSets)}
+				{rows}
+				key={keyOf}
+				toggleLabel={(row) => `${row.team.short_name}詳細數據`}
+			>
+				{#snippet cells(row)}
+					<td class="rank"><span class="pos" class:top={row.rank <= 3}>{row.rank}</span></td>
+					<td class="team">
+						<span class="team-cell">
+							<TeamBadge team={row.team} size="sm" />
+							<span class="name">{row.team.short_name}</span>
+						</span>
+					</td>
+					<td class="num wins">{row.wins}</td>
+					<td class="num">{row.losses}</td>
+					<td class="num wide small">{ratio(row.win_pct)}</td>
+					<td class="num">{row.points}</td>
+					{#each RECORD_KEYS as key (key)}
+						<td class="num wide small">{row.set_record[key]}</td>
+					{/each}
+					<td class="num wide small">{row.sets_won}</td>
+					<td class="num wide small">{row.sets_lost}</td>
+					<td class="num wide small">{ratio(row.set_ratio)}</td>
+					{#if extendedSets}
+						<td class="num wide small">{extendedRecord(row)}</td>
+					{/if}
+					<td class="num wide small">{row.points_for}</td>
+					<td class="num wide small">{row.points_against}</td>
+					<td class="num wide small">{ratio(row.point_ratio)}</td>
+					<td class="wide">{@render last5Tags(row)}</td>
+				{/snippet}
+				{#snippet detail(row)}
+					<dl>
+						<div class="full">
+							<dt>局數比分布</dt>
+							<dd class="records">
+								{#each RECORD_KEYS as key (key)}
+									<span><span class="k">{key}</span> <b>{row.set_record[key]}</b></span>
+								{/each}
+							</dd>
+						</div>
+						<div>
+							<dt>勝率</dt>
+							<dd><b>{ratio(row.win_pct)}</b></dd>
+						</div>
+						<div>
+							<dt>局數比</dt>
+							<dd><b>{ratio(row.set_ratio)}</b></dd>
+						</div>
+						{#if extendedSets}
+							<div>
+								<dt>延長局</dt>
+								<dd><b>{extendedRecord(row)}</b></dd>
+							</div>
+						{/if}
+						<div>
+							<dt>勝局／敗局</dt>
+							<dd><b>{row.sets_won}／{row.sets_lost}</b></dd>
+						</div>
+						<div>
+							<dt>得失分比</dt>
+							<dd><b>{ratio(row.point_ratio)}</b></dd>
+						</div>
+						<div>
+							<dt>得分／失分</dt>
+							<dd><b>{row.points_for}／{row.points_against}</b></dd>
+						</div>
+						<div class="full">
+							<dt>近五場</dt>
+							<dd>{@render last5Tags(row)}</dd>
+						</div>
+					</dl>
+				{/snippet}
+			</ExpandTable>
+		</div>
+	</div>
+	{#if extendedSets}
+		<div class="foot-note"><DataNote text={EXTENDED_SET_NOTE} /></div>
+	{/if}
 </div>
 
 <style>

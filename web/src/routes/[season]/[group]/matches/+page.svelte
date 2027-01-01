@@ -50,12 +50,9 @@
 	const currentScores = createCurrentScores(() => ({ group: data.group, matches: allMatches }));
 	const anchors = $derived(dayAnchors(allMatches));
 
-	const hasWinProb = $derived(
-		allMatches.some((m) => resolveMatchCard(m, currentScores.of(m.game_id)).showWinProb)
-	);
+	const hasWinProb = $derived(allMatches.some((m) => resolveMatchCard(m, currentScores.of(m.game_id)).showWinProb));
 
-	const matchHref = (game: number) =>
-		detailLink({ season: data.season.name, group: data.group }, 'matches', game);
+	const matchHref = (game: number) => detailLink({ season: data.season.name, group: data.group }, 'matches', game);
 </script>
 
 <SiteHead title="{data.season.name} {GROUP_LABEL[data.group]} 賽事｜VStat 企排" />

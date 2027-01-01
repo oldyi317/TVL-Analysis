@@ -44,9 +44,12 @@ describe('installGuideOf', () => {
 		expect(tab(key)).toBe(expected);
 	});
 
-	it.each<keyof typeof UA>(['iphoneSafari', 'androidChrome', 'desktopChrome'])('獨立視窗不看 UA：%s 回 standalone', (key) => {
-		expect(installGuideOf({ userAgent: UA[key], standalone: true })).toBe('standalone');
-	});
+	it.each<keyof typeof UA>(['iphoneSafari', 'androidChrome', 'desktopChrome'])(
+		'獨立視窗不看 UA：%s 回 standalone',
+		(key) => {
+			expect(installGuideOf({ userAgent: UA[key], standalone: true })).toBe('standalone');
+		}
+	);
 });
 
 describe('inPhoneBrowserTab', () => {

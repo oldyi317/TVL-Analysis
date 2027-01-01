@@ -32,13 +32,16 @@ type DetailStats = Pick<
 	| 'set_total'
 >;
 
-type DetailCol ={ label: string; value: (s: DetailStats) => string };
+type DetailCol = { label: string; value: (s: DetailStats) => string };
 
 // zeroTotal：總數為 0 時顯示的字；不給就照樣組成「0／0」
 export const goodOverTotal = (good: number, total: number, zeroTotal?: string): string =>
 	total === 0 && zeroTotal !== undefined ? zeroTotal : `${good}／${total}`;
 
-export function detailCols({ receiveLabel = '接發球', zeroTotal }: { receiveLabel?: string; zeroTotal?: string } = {}): DetailCol[] {
+export function detailCols({
+	receiveLabel = '接發球',
+	zeroTotal
+}: { receiveLabel?: string; zeroTotal?: string } = {}): DetailCol[] {
 	return [
 		{ label: '攻擊次數', value: (s) => String(s.attack_total) },
 		{ label: '發球次數', value: (s) => String(s.serve_total) },
@@ -60,9 +63,7 @@ export function findBoxScore(
 	group: Group,
 	gameId: number
 ): GameBoxScore | undefined {
-	return data.box_scores
-		.find((b) => b.cup_id === cupId && b.group === group)
-		?.games.find((g) => g.game_id === gameId);
+	return data.box_scores.find((b) => b.cup_id === cupId && b.group === group)?.games.find((g) => g.game_id === gameId);
 }
 
 function toRow(row: StatRow, group: Group, players: readonly PlayerEntry[]): BoxRow {
@@ -86,18 +87,12 @@ function toRow(row: StatRow, group: Group, players: readonly PlayerEntry[]): Box
 	};
 }
 
-export function toBoxScoreView(
-	game: GameBoxScore,
-	group: Group,
-	players: readonly PlayerEntry[]
-): BoxScoreView {
+export function toBoxScoreView(game: GameBoxScore, group: Group, players: readonly PlayerEntry[]): BoxScoreView {
 	const rows = (list: StatRow[]) => list.map((r) => toRow(r, group, players));
 	return {
 		home: rows(game.home),
 		away: rows(game.away),
-		golden_set: game.golden_set
-			? { home: rows(game.golden_set.home), away: rows(game.golden_set.away) }
-			: null
+		golden_set: game.golden_set ? { home: rows(game.golden_set.home), away: rows(game.golden_set.away) } : null
 	};
 }
 

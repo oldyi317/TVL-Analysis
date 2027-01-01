@@ -60,11 +60,7 @@
 	style:--heading="{HEADING_DEG}deg"
 	style:--p="{PERSPECTIVE_CQI}cqi"
 >
-	<div
-		class="world"
-		class:animate
-		style="--cx:{camera.x};--cy:{camera.y};--zoom:{camera.zoom};--tilt:{tiltDeg}deg"
-	>
+	<div class="world" class:animate style="--cx:{camera.x};--cy:{camera.y};--zoom:{camera.zoom};--tilt:{tiltDeg}deg">
 		{#each { length: LAYERS } as _, i (i)}
 			<svg
 				viewBox="0 0 {outline.width} {outline.height}"
@@ -89,7 +85,9 @@
 				data-kind={dot.kind}
 				aria-label={dot.ariaLabel}
 				tabindex={m.offstage ? -1 : undefined}
-				style="left:{dot.x * 100}%;top:{dot.y * 100}%;z-index:{dot.state === 'selected' ? 20000 : Math.round(dot.y * 10000)};--k:{m.k}"
+				style="left:{dot.x * 100}%;top:{dot.y * 100}%;z-index:{dot.state === 'selected'
+					? 20000
+					: Math.round(dot.y * 10000)};--k:{m.k}"
 				onclick={() => onpick(dot)}
 			>
 				<span class="mark" aria-hidden="true">
@@ -124,8 +122,7 @@
 		inset: calc((1 - var(--res)) * 50%);
 		transform-style: preserve-3d;
 		pointer-events: none;
-		transform: perspective(var(--p)) rotateX(var(--tilt)) rotateZ(var(--heading))
-			scale3d(var(--s), var(--s), var(--s))
+		transform: perspective(var(--p)) rotateX(var(--tilt)) rotateZ(var(--heading)) scale3d(var(--s), var(--s), var(--s))
 			translate(calc((0.5 - var(--cx)) * 100%), calc((0.5 - var(--cy)) * 100%));
 	}
 
@@ -272,7 +269,6 @@
 		white-space: nowrap;
 		transform-origin: 0 0;
 		transform: rotateZ(calc(-1 * var(--heading))) rotateX(calc(-1 * var(--tilt)))
-			scale3d(var(--inv), var(--inv), var(--inv)) translateZ(52px) scale(var(--k))
-			translate(var(--shift), 0.75rem);
+			scale3d(var(--inv), var(--inv), var(--inv)) translateZ(52px) scale(var(--k)) translate(var(--shift), 0.75rem);
 	}
 </style>

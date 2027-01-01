@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type {
-	BoxScoresData,
-	GameBoxScore,
-	PlayerSeason,
-	RegularStatRow,
-	StatRow
-} from '#lib/data/types.js';
+import type { BoxScoresData, GameBoxScore, PlayerSeason, RegularStatRow, StatRow } from '#lib/data/types.js';
 import type { MatchView } from '#lib/site.js';
 import {
 	METRIC_KEYS,
@@ -70,7 +64,11 @@ const regularRow = (row: StatRow): RegularStatRow => ({
 
 const game = (
 	game_id: number,
-	{ home = [], away = [], golden_set = null }: { home?: StatRow[]; away?: StatRow[]; golden_set?: GameBoxScore['golden_set'] } = {}
+	{
+		home = [],
+		away = [],
+		golden_set = null
+	}: { home?: StatRow[]; away?: StatRow[]; golden_set?: GameBoxScore['golden_set'] } = {}
 ): GameBoxScore => ({
 	game_id,
 	home: home.map(regularRow),
@@ -84,15 +82,20 @@ const boxes = (games: GameBoxScore[]): BoxScoresData => ({
 });
 
 describe('playerGameLog', () => {
-	const matches = [
-		match(1, '2026-01-10', 10, 20),
-		match(2, '2026-01-03', 30, 10),
-		match(3, '2026-01-17', 10, 40)
-	];
+	const matches = [match(1, '2026-01-10', 10, 20), match(2, '2026-01-03', 30, 10), match(3, '2026-01-17', 10, 40)];
 	const zero = stat(7, {
-		attack_total: 0, attack_points: 0, block_points: 0, serve_total: 0, serve_points: 0,
-		receive_total: 0, receive_excellent: 0, dig_total: 0, dig_excellent: 0,
-		set_total: 0, set_excellent: 0, total_points: 0
+		attack_total: 0,
+		attack_points: 0,
+		block_points: 0,
+		serve_total: 0,
+		serve_points: 0,
+		receive_total: 0,
+		receive_excellent: 0,
+		dig_total: 0,
+		dig_excellent: 0,
+		set_total: 0,
+		set_excellent: 0,
+		total_points: 0
 	});
 
 	it('依日期升冪，各場保留該球員正規局的原始數字', () => {
@@ -126,7 +129,11 @@ describe('playerGameLog', () => {
 
 	it('每場保留匯出的每局攔網分母，缺局數記為 null', () => {
 		const withSets = [
-			match(1, '2026-01-10', 10, 20, [[25, 20], [20, 25], [15, 10]]),
+			match(1, '2026-01-10', 10, 20, [
+				[25, 20],
+				[20, 25],
+				[15, 10]
+			]),
 			match(2, '2026-01-03', 30, 10, [])
 		];
 		const data = boxes([game(1, { home: [stat(7)] }), game(2, { away: [stat(7)] })]);
@@ -147,7 +154,11 @@ describe('playerGameLog', () => {
 	});
 
 	it('季中換隊以每場統計所在的一方判對手、勝敗與局數比', () => {
-		const straightSets: [number, number][] = [[25, 21], [25, 18], [25, 22]];
+		const straightSets: [number, number][] = [
+			[25, 21],
+			[25, 18],
+			[25, 22]
+		];
 		const schedule = [
 			{ ...match(3, '2026-01-17', 10, 30, straightSets), stage: '例行賽' },
 			{ ...match(8, '2026-03-14', 10, 20, straightSets), stage: '總決賽' }
@@ -178,7 +189,8 @@ describe('playerGameLog', () => {
 		expect(playerGameLogRows(log).map((e) => e.playedGoldenSet)).toEqual([true, false]);
 		expect(log.map((e) => e.golden)).toEqual([true, true]);
 		expect(trendPoints(log, 'points').map((p) => [p.date, p.value])).toEqual([
-			['2026-01-03', 0], ['2026-01-17', 13]
+			['2026-01-03', 0],
+			['2026-01-17', 13]
 		]);
 	});
 
@@ -206,9 +218,7 @@ describe('playerGameLog', () => {
 	});
 
 	it('球員只出現在黃金局、正規局沒有他的列 → 跳過這場', () => {
-		const data = boxes([
-			game(1, { golden_set: { home: [stat(7)], away: [] } })
-		]);
+		const data = boxes([game(1, { golden_set: { home: [stat(7)], away: [] } })]);
 		expect(playerGameLog(data, matches, 21, 'men', 7)).toEqual([]);
 	});
 
@@ -264,7 +274,10 @@ describe('trendLineOption', () => {
 	const lineOption = (entries: Parameters<typeof trendPoints>[0], metric: TrendMetric) =>
 		trendLineOption(trendPoints(entries, metric), metric);
 	const entry = (
-		date: string, over: Partial<StatRow> = {}, golden = false, metrics: Partial<RegularStatRow['metrics']> = {}
+		date: string,
+		over: Partial<StatRow> = {},
+		golden = false,
+		metrics: Partial<RegularStatRow['metrics']> = {}
 	): GameLogEntry => ({
 		date,
 		golden,
@@ -272,9 +285,15 @@ describe('trendLineOption', () => {
 		stats: toGameStats(stat(7, over))
 	});
 	const log = [
-		entry('2026-01-03', { total_points: 8, attack_points: 3, attack_total: 12 }, false, { attack_success_rate: [3, 12, 25] }),
-		entry('2026-01-10', { total_points: 15, attack_points: 0, attack_total: 0 }, true, { attack_success_rate: [0, 0, null] }),
-		entry('2026-01-17', { total_points: 4, attack_points: 1, attack_total: 1 }, false, { attack_success_rate: [1, 1, 100] })
+		entry('2026-01-03', { total_points: 8, attack_points: 3, attack_total: 12 }, false, {
+			attack_success_rate: [3, 12, 25]
+		}),
+		entry('2026-01-10', { total_points: 15, attack_points: 0, attack_total: 0 }, true, {
+			attack_success_rate: [0, 0, null]
+		}),
+		entry('2026-01-17', { total_points: 4, attack_points: 1, attack_total: 1 }, false, {
+			attack_success_rate: [1, 1, 100]
+		})
 	];
 	type Fmt = (p: { dataIndex: number }[]) => string;
 	type O = {
@@ -312,7 +331,10 @@ describe('trendLineOption', () => {
 	});
 
 	it('攔網得分是每場原始計數，y 軸取整數', () => {
-		const blocks = [entry('2026-01-03', { block_points: 2, sets_played: null }), entry('2026-01-10', { block_points: 0 })];
+		const blocks = [
+			entry('2026-01-03', { block_points: 2, sets_played: null }),
+			entry('2026-01-10', { block_points: 0 })
+		];
 		const o = lineOption(blocks, 'block_points').option as O & { yAxis: { minInterval?: number } };
 		expect(o.series[0].data).toEqual([2, 0]);
 		expect(o.series[0].name).toBe('攔網得分');
@@ -333,8 +355,10 @@ describe('trendLineOption', () => {
 	it('其餘到位率與發球得分率讀取匯出的值', () => {
 		const one = [
 			entry('2026-01-03', {}, false, {
-				serve_point_rate: [1, 4, 25], receive_excellent_rate: [3, 4, 75],
-				dig_excellent_rate: [1, 8, 12.5], set_excellent_rate: [7, 10, 70]
+				serve_point_rate: [1, 4, 25],
+				receive_excellent_rate: [3, 4, 75],
+				dig_excellent_rate: [1, 8, 12.5],
+				set_excellent_rate: [7, 10, 70]
 			})
 		];
 		const value = (m: TrendMetric) => (lineOption(one, m).option as O).series[0].data[0];
@@ -363,9 +387,7 @@ describe('trendLineOption', () => {
 
 describe('noPrReason', () => {
 	it('未達浮動門檻、無位置各有說明，正常為 null，沒資料另有說明', () => {
-		expect(noPrReason({ below_threshold: true, position: 'OH' })).toBe(
-			'技術次數未達浮動門檻，不計算 PR 值與分佈'
-		);
+		expect(noPrReason({ below_threshold: true, position: 'OH' })).toBe('技術次數未達浮動門檻，不計算 PR 值與分佈');
 		expect(noPrReason({ below_threshold: false, position: null })).toContain('無登錄位置');
 		expect(noPrReason({ below_threshold: false, position: 'OH' })).toBeNull();
 		expect(noPrReason(null)).toContain('沒有進階數據');
@@ -439,8 +461,11 @@ const season = (over: Partial<PlayerSeason> = {}): PlayerSeason => ({
 	...over
 });
 
-const seasonMetric = (numerator: number, denominator: number | null, value: number | null) =>
-	({ numerator, denominator, value });
+const seasonMetric = (numerator: number, denominator: number | null, value: number | null) => ({
+	numerator,
+	denominator,
+	value
+});
 
 const advancedFor = (over: { below_threshold?: boolean; team_sets?: number; blocks_per_set?: number | null } = {}) => ({
 	below_threshold: over.below_threshold ?? false,
@@ -451,7 +476,11 @@ const advancedFor = (over: { below_threshold?: boolean; team_sets?: number; bloc
 		set_excellent_rate: seasonMetric(312, 480, 65),
 		dig_excellent_rate: seasonMetric(30, 80, 37.5),
 		receive_excellent_rate: seasonMetric(9, 20, 45),
-		blocks_per_set: seasonMetric(6, over.team_sets ?? 36, over.blocks_per_set === undefined ? 0.17 : over.blocks_per_set),
+		blocks_per_set: seasonMetric(
+			6,
+			over.team_sets ?? 36,
+			over.blocks_per_set === undefined ? 0.17 : over.blocks_per_set
+		),
 		blocks_per_game: seasonMetric(6, 10, 0.6),
 		points_per_game: seasonMetric(29, 10, 2.9),
 		defense_load: seasonMetric(100, null, 100),
@@ -500,20 +529,15 @@ describe('headlineStats', () => {
 			]
 		],
 		['OH', [attackRate, receiveRate, { label: '攔網得分', value: '6', detail: null }]],
-		[
-			'MB',
-			[attackRate, { label: '攔網得分', value: '6', detail: null }]
-		],
+		['MB', [attackRate, { label: '攔網得分', value: '6', detail: null }]],
 		[
 			'OP',
-			[
-				attackRate,
-				{ label: '攻擊得分', value: '18', detail: null },
-				{ label: '攔網得分', value: '6', detail: null }
-			]
+			[attackRate, { label: '攻擊得分', value: '18', detail: null }, { label: '攔網得分', value: '6', detail: null }]
 		]
 	])('%s 的主卡指標', (position, expected) => {
-		expect(headlineStats(season({ position }), advancedFor({ team_sets: 0, blocks_per_set: null })).items).toEqual(expected);
+		expect(headlineStats(season({ position }), advancedFor({ team_sets: 0, blocks_per_set: null })).items).toEqual(
+			expected
+		);
 	});
 
 	it.each(['S', 'OH', 'OP'])('%s 的攔網卡不看每局攔網有沒有值，照樣顯示攔網得分', (position) => {
@@ -555,7 +579,9 @@ describe('headlineStats', () => {
 
 	it('樣本少由 below_threshold 決定，沒有進階數據時不標', () => {
 		expect(headlineStats(season({ sets_played: 36 }), advancedFor({ below_threshold: true })).fewSets).toBe(true);
-		expect(headlineStats(season({ games: 1, sets_played: null }), advancedFor({ below_threshold: false })).fewSets).toBe(false);
+		expect(
+			headlineStats(season({ games: 1, sets_played: null }), advancedFor({ below_threshold: false })).fewSets
+		).toBe(false);
 		expect(headlineStats(season({ games: 1 })).fewSets).toBe(false);
 	});
 });
@@ -575,7 +601,6 @@ it('分佈與 PR 指標的標籤與晶片順序維持原樣', () => {
 	]);
 });
 
-
 describe('分佈圖數字摘要', () => {
 	it('說明本人值、由低到高的同值位置範圍與中位數', () => {
 		expect(distributionSummary({ values: [20, 40, 40, 80], median: 40 }, 40, 'attack_success_rate')).toBe(
@@ -583,7 +608,6 @@ describe('分佈圖數字摘要', () => {
 		);
 	});
 });
-
 
 it('分佈摘要區分缺值、零值與空分佈', () => {
 	expect(distributionSummary({ values: [0, 10], median: 5 }, 0, 'points_per_game')).toBe(
@@ -594,11 +618,15 @@ it('分佈摘要區分缺值、零值與空分佈', () => {
 	);
 });
 
-
 it('趨勢摘要包含場數與最新一場，不以舊有效值代替最新缺值', () => {
 	const log: GameLogEntry[] = [
 		{ date: '2026-01-01', golden: false, metrics: regularRow(stat(1)).metrics, stats: toGameStats(stat(1)) },
-		{ date: '2026-01-02', golden: true, metrics: { ...regularRow(stat(1)).metrics, attack_success_rate: [0, 0, null] }, stats: toGameStats(stat(1, { attack_total: 0, attack_points: 0 })) }
+		{
+			date: '2026-01-02',
+			golden: true,
+			metrics: { ...regularRow(stat(1)).metrics, attack_success_rate: [0, 0, null] },
+			stats: toGameStats(stat(1, { attack_total: 0, attack_points: 0 }))
+		}
 	];
 	const points = trendPoints(log, 'attack_success_rate');
 	expect(points.map((p) => p.value)).toEqual([50, null]);

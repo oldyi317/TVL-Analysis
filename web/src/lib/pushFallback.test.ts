@@ -91,7 +91,9 @@ describe('showPush', () => {
 	it('不看 web_push 的值，notification 完整就照它顯示', async () => {
 		const registration = fakeRegistration();
 		await showPush(registration, dataOf({ notification: valid }));
-		expect(registration.shown).toEqual([{ title: valid.title, options: { body: valid.body, data: { navigate: NAVIGATE } } }]);
+		expect(registration.shown).toEqual([
+			{ title: valid.title, options: { body: valid.body, data: { navigate: NAVIGATE } } }
+		]);
 	});
 
 	it('通知不帶 tag，同一天的兩則不會互相取代', async () => {

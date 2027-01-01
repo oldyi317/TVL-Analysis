@@ -44,6 +44,9 @@ jobs:
       - name: 安裝前端依賴
         working-directory: web
         run: npm ci
+      - name: 排版檢查
+        working-directory: web
+        run: npm run lint
       - name: 型別檢查（含 schema 驗證與型別產生）
         working-directory: web
         run: npm run check

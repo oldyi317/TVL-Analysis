@@ -45,6 +45,8 @@
 			<td>—</td>
 		{/snippet}
 		{#snippet detail(row)}
+			<!-- dt 與 dd 之間不能多出空白 -->
+			<!-- prettier-ignore -->
 			<dl>
 				<div><dt>次要一</dt><dd>{row.extraOne}</dd></div>
 				<div><dt>次要二</dt><dd>{row.extraTwo}</dd></div>
