@@ -296,7 +296,11 @@ describe('VenueWeeks SSR', () => {
 			}).body
 		);
 
-		const landPath = html.match(/<path[^>]*class="[^"]*\bland\b[^"]*"[^>]*>/)?.[0] ?? '';
+		const landUse = html.match(/<use[^>]*class="[^"]*\bland\b[^"]*"[^>]*>/)?.[0] ?? '';
+		const landHref = landUse.match(/href="#([^"]+)"/)?.[1] ?? '';
+		const landPath =
+			landHref &&
+			html.match(new RegExp(`<path[^>]*id="${landHref}"[^>]*>`))?.[0];
 		const bordersPath = html.match(/<path[^>]*class="[^"]*\bborders\b[^"]*"[^>]*>/)?.[0] ?? '';
 		expect(landPath).toContain(`d="${outline.land}"`);
 		expect(bordersPath).toContain(`d="${outline.borders}"`);
@@ -308,17 +312,25 @@ describe('VenueWeeks SSR', () => {
 		expect(taipeiDot).toBeDefined();
 		expect(kaohsiungDot).toBeDefined();
 		expect(taipeiDot).toContain('data-state="dimmed"');
+		expect(taipeiDot).toContain('tabindex="-1"');
+		expect(taipeiDot).not.toMatch(/\binert\b/);
 		expect(kaohsiungDot).toContain('data-state="selected"');
+		expect(kaohsiungDot).not.toMatch(/\btabindex=/);
+		expect(kaohsiungDot).not.toMatch(/\binert\b/);
 
 		const labelMatch = html.match(/<span[^>]*class="[^"]*\bdot-label\b[^"]*"[^>]*>([\s\S]*?)<\/span>/);
 		expect(labelMatch).not.toBeNull();
 		expect(textOf(labelMatch![1])).toBe(KAOHSIUNG.short_name);
-		const expectedX =
-			((KAOHSIUNG.lon * outline.projection.k - outline.projection.x0) * outline.projection.scale) /
-			outline.width;
 		const shiftMatch = labelMatch![0].match(/--shift:\s*([^;%]+)%/);
 		expect(shiftMatch).not.toBeNull();
-		expect(Number(shiftMatch![1])).toBeCloseTo(-expectedX * 100, 6);
+		expect(Number(shiftMatch![1])).toBeCloseTo(-50, 6);
+
+		const worldMatch = html.match(/<div[^>]*class="[^"]*\bworld\b[^"]*"[^>]*>/);
+		expect(worldMatch).not.toBeNull();
+		expect(Number(worldMatch![0].match(/--cx:\s*([^;"]+)/)?.[1])).toBeCloseTo(0.1762331, 6);
+		expect(Number(worldMatch![0].match(/--cy:\s*([^;"]+)/)?.[1])).toBeCloseTo(0.7812397, 6);
+		expect(Number(worldMatch![0].match(/--zoom:\s*([^;"]+)/)?.[1])).toBeCloseTo(1.7, 6);
+		expect(html.split(outline.land)).toHaveLength(2);
 	});
 
 	it('小地圖無焦點週（今天在最後一場之後）：圓點皆為 normal、沒有 selected 與 .dot-label', () => {
@@ -345,6 +357,12 @@ describe('VenueWeeks SSR', () => {
 		}
 		expect(html).not.toContain('data-state="selected"');
 		expect(html).not.toContain('dot-label');
+
+		const worldMatch = html.match(/<div[^>]*class="[^"]*\bworld\b[^"]*"[^>]*>/);
+		expect(worldMatch).not.toBeNull();
+		expect(Number(worldMatch![0].match(/--cx:\s*([^;"]+)/)?.[1])).toBeCloseTo(0.5, 6);
+		expect(Number(worldMatch![0].match(/--cy:\s*([^;"]+)/)?.[1])).toBeCloseTo(0.5, 6);
+		expect(Number(worldMatch![0].match(/--zoom:\s*([^;"]+)/)?.[1])).toBeCloseTo(1, 6);
 	});
 
 	it('小地圖所選週寫法對不到場館表時：沒有 selected，其餘的館皆為 dimmed', () => {
@@ -372,6 +390,12 @@ describe('VenueWeeks SSR', () => {
 		}
 		expect(html).not.toContain('data-state="selected"');
 		expect(html).not.toContain('dot-label');
+
+		const worldMatch = html.match(/<div[^>]*class="[^"]*\bworld\b[^"]*"[^>]*>/);
+		expect(worldMatch).not.toBeNull();
+		expect(Number(worldMatch![0].match(/--cx:\s*([^;"]+)/)?.[1])).toBeCloseTo(0.5, 6);
+		expect(Number(worldMatch![0].match(/--cy:\s*([^;"]+)/)?.[1])).toBeCloseTo(0.5, 6);
+		expect(Number(worldMatch![0].match(/--zoom:\s*([^;"]+)/)?.[1])).toBeCloseTo(1, 6);
 	});
 
 	it('小地圖兩個座標很近的假場館：合成一顆且 aria-label 為「2 個場館：甲、乙」並顯示數字 2', () => {

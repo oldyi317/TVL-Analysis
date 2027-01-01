@@ -3,11 +3,13 @@ import type { VenueEntry } from '#lib/data/types.js';
 import type { MatchView } from '#lib/site.js';
 import {
 	UNKNOWN_VENUE,
+	buildMapCamera,
 	buildMapDots,
 	buildVenueWeeks,
 	formatVenueMatch,
 	venueMapUrl,
-	type VenueWeekMatch
+	type VenueWeekMatch,
+	type WeekSelection
 } from './venueWeeks.js';
 import outline from '#lib/taiwanOutline.json';
 
@@ -682,6 +684,61 @@ describe('地圖圓點', () => {
 	});
 });
 
+describe('地圖鏡頭', () => {
+	const cameraOf = (venues: VenueEntry[], selectedNames: string[] | null) =>
+		buildMapCamera({ venues, frame: FRAME, selectedNames });
+
+	it('選整季時看整座島', () => {
+		expect(cameraOf([venueAt('甲', 20, 70)], null)).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+	});
+
+	it('單一個館時以它為中心拉到上限', () => {
+		const camera = cameraOf([venueAt('甲', 20, 70), venueAt('乙', 80, 10)], ['甲']);
+		expect(camera.x).toBeCloseTo(0.2);
+		expect(camera.y).toBeCloseTo(0.3);
+		expect(camera.zoom).toBe(1.7);
+	});
+
+	it('所選的館畫不出來時留在整座島', () => {
+		const venues = [venueAt('甲', 20, 70)];
+		expect(cameraOf(venues, [])).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+		expect(cameraOf(venues, ['沒登錄的館'])).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+	});
+
+	it('同一週兩個館時對著它們中間，兩個都落在畫面中央 65% 以內', () => {
+		const venues = [venueAt('甲', 20, 70), venueAt('乙', 80, 10), venueAt('丙', 50, 50)];
+		const camera = cameraOf(venues, ['甲', '乙']);
+		expect(camera.x).toBeCloseTo(0.5);
+		expect(camera.y).toBeCloseTo(0.6);
+		expect(camera.zoom).toBeCloseTo(1.0833, 3);
+		for (const [x, y] of [
+			[0.2, 0.3],
+			[0.8, 0.9]
+		]) {
+			const onScreen = [(x - camera.x) * camera.zoom + 0.5, (y - camera.y) * camera.zoom + 0.5];
+			for (const position of onScreen) {
+				expect(position).toBeGreaterThanOrEqual(0.175 - 1e-9);
+				expect(position).toBeLessThanOrEqual(0.825 + 1e-9);
+			}
+		}
+	});
+
+	it('兩個館只在一個方向離得遠時，照那個方向決定倍率', () => {
+		const eastWest = cameraOf([venueAt('甲', 20, 50), venueAt('乙', 80, 55)], ['甲', '乙']);
+		const northSouth = cameraOf([venueAt('甲', 50, 80), venueAt('乙', 55, 20)], ['甲', '乙']);
+		expect(eastWest.zoom).toBeCloseTo(1.0833, 3);
+		expect(northSouth.zoom).toBeCloseTo(1.0833, 3);
+	});
+
+	it('兩個館很近時拉到上限，離得太遠時不縮得比整座島小', () => {
+		const near = cameraOf([venueAt('甲', 40, 50), venueAt('乙', 50, 60)], ['甲', '乙']);
+		expect(near.x).toBeCloseTo(0.45);
+		expect(near.y).toBeCloseTo(0.45);
+		expect(near.zoom).toBe(1.7);
+		expect(cameraOf([venueAt('甲', 5, 50), venueAt('乙', 95, 50)], ['甲', '乙']).zoom).toBe(1);
+	});
+});
+
 describe('場館週次的圓點', () => {
 	const matches = [
 		makeMatch({ date: '2026-01-03', week: 1, venue: TAIPEI.name }),
@@ -736,6 +793,50 @@ describe('場館週次的圓點', () => {
 		});
 		expect(view.dots.map((d) => d.venueNames)).toEqual([['甲', '乙']]);
 		expect(dotsOf(near, null, 2).map((d) => d.venueNames)).toEqual([['甲'], ['乙']]);
+	});
+
+	it('選了某一週時，其餘的館照拉近後的距離合併', () => {
+		const venues = [venueAt('甲', 10), venueAt('乙', 18), venueAt('丙', 80)];
+		const names = (selected: WeekSelection) =>
+			buildVenueWeeks({
+				matches: [
+					makeMatch({ date: '2026-01-03', week: 1, venue: '甲' }),
+					makeMatch({ date: '2026-01-10', week: 2, venue: '乙' }),
+					makeMatch({ date: '2026-01-17', week: 3, venue: '丙' })
+				],
+				venues,
+				today: '2026-02-01',
+				frame: FRAME,
+				selected
+			}).dots.map((d) => d.venueNames);
+		expect(names('all')).toEqual([['甲', '乙'], ['丙']]);
+		expect(names(3)).toEqual([['甲'], ['乙'], ['丙']]);
+	});
+
+	it('鏡頭：整季與畫不出來的週看整座島，選了某一週拉近到那個館', () => {
+		const whole = { x: 0.5, y: 0.5, zoom: 1 };
+		expect(build({ selected: 'all' }).camera).toEqual(whole);
+		expect(build({ selected: 3 }).camera).toEqual(whole);
+		expect(build({ selected: 2, frame: null }).camera).toEqual(whole);
+		expect(build({ selected: 2 }).camera.zoom).toBe(1.7);
+		expect(build({ selected: 2 }).camera).not.toEqual(build({ selected: 1 }).camera);
+	});
+
+	it('連續兩週在同一個館時鏡頭相同', () => {
+		const sameVenue = [
+			makeMatch({ date: '2026-01-03', week: 1, venue: TAIPEI.name }),
+			makeMatch({ date: '2026-01-10', week: 2, venue: TAIPEI.name })
+		];
+		const cameraOf = (selected: WeekSelection) =>
+			buildVenueWeeks({
+				matches: sameVenue,
+				venues: ALL_VENUES,
+				today: '2026-01-03',
+				frame: outline,
+				selected
+			}).camera;
+		expect(cameraOf(1).zoom).toBe(1.7);
+		expect(cameraOf(2)).toEqual(cameraOf(1));
 	});
 
 	it('點合併圓點時資訊區塊照輸入順序列各館，優先於單一館', () => {
