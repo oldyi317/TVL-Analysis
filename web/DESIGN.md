@@ -446,6 +446,9 @@ h2 同列右側，`--text-sm` 700 靛藍；hover `accent-strong` + underline。�
 ### 名次表 `.rank-table`
 排行榜卡與單場前三名的表格共用 `app.css` 的 `.rank-table`，表頭、列、名次欄、數值欄、球員入口與姓名的規格同下方排行榜卡，另外定下那一段沒寫的三個值：數值欄 72px 寬、表頭不換行、姓名行高 1.4。元件裡只寫與它不同的部分：排行榜卡的數值欄表頭可換行（比率榜項目名最長六個字）；單場前三名的數值大一級（`--text-lg`），球員欄是列標題（`th scope="row"`，字重 400），姓名下方放球隊簡稱。歷史紀錄的表格（RecordBoard）還是自己的一份，尚未改用。
 
+### 兩種檢視的表 `SplitTable`／`.split-table`
+球隊頁「對各隊戰績」用 `SplitTable.svelte`：由上而下是分段切換（這一頁的賽季名稱／「歷年累計」，`role="group"`、`aria-pressed`，預設前者，≥64rem 寬度上限 20rem 靠左）、表格卡片、DataNote 說明句（歷年累計的起訖賽季與計入範圍，兩種檢視都在）。目前的檢視沒有列時卡片換成 EmptyState，切換與說明照舊。表格由呼叫端以 snippet 給；選了哪一個不寫進網址，呼叫端用 `{#key}` 包住，換頁面資料就回到預設。卡片內距手機 8px／4px、≥40rem 左右 12px。表格骨架在 `app.css` 的 `:where(.split-table)`：欄寬隨內容、首欄靠左其餘靠右、欄名只在「–」之後折行、數字 800 tabular 不折行。對手欄最多兩行。分段切換的樣式是 `app.css` 的全域 `.segments`，球隊頁與排行榜共用。
+
 ### 展開式明細表 `ExpandTable`／`.expand-table`
 單場數據表（BoxScoreTable）、球員頁逐場紀錄（PlayerGameLog）與戰績表（StandingsTable）共用 `ExpandTable.svelte` 與 `app.css` 的 `.expand-table`（加在 `<table>` 上，緊接在 `.rank-table` 之後）：窄版只顯示主要欄位，其餘欄（單場數據表與逐場紀錄是五項技術次數／到位；戰績表是勝率、局數比分布、勝敗局、得失分與近五場）收進每列的展開列，寬版全部顯示。戰績表的「延長局」欄、展開列的對應項目與表下小註由 `extendedSets` 開關一起控制，只有完整戰績頁打開，首頁前四名小表不開。`ExpandTable` 擁有展開狀態（可多列同時展開）、展開鈕與 `aria-controls`／`aria-expanded` 接線、`Icon` `chevron-down` 圖示（展開時旋轉 180 度）、展開列與由表頭資料算出的 `colspan`（不含 `wide` 的欄數 + 1），且展開內容一律渲染。各表擁有表頭資料（`ExpandColumn[]`）、主列儲存格與展開內容兩個 snippet、寬窄查詢與自己的外觀；呼叫端碰到骨架元素（`table`、`thead th`、`tr.main`、`tr.detail`、`td.toggle`、`button`）的樣式從自己的外層元素以 `:global(...)` 指過去。共用樣式在 `app.css` 以 `:where(.expand-table)` 提供：表格骨架、表頭與儲存格預設內距、表頭字級、數字欄與得分格（`td.points`）、寬欄顯示開關（`.wide`、`.toggle`、`.detail`）、展開鈕尺寸與置中、展開列底色與 `dl` 骨架、視覺隱藏文字 `.sr`，特異度為 0，元件樣式一定蓋得過。前兩張表的五個寬欄定義與「到位／總數」組字只有一份（`boxScore.ts` 的 `detailCols`）：接發球欄名預設「接發球」，單場數據表覆寫成「接發」；分母為 0 時單場數據表顯示「0／0」、逐場紀錄顯示「—」。
 

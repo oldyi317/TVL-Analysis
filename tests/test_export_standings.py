@@ -8,34 +8,11 @@ from jsonschema import Draft202012Validator, FormatChecker
 from src.export.site_data import export_site_data
 from src.utils.db_config import DB_PATH
 from src.utils.teams import apply_team_seed
+from tests.conftest import insert_matches, match, unplayed
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_SQL = ROOT / "sql" / "schema.sql"
 SCHEMA_PATH = ROOT / "web" / "schema" / "standings.schema.json"
-REGULAR = "例行賽 Week 1"
-
-
-def _set_scores(sets_won, sets_lost, win_pts, lose_pts):
-    winner = [win_pts] * sets_won + [lose_pts] * sets_lost
-    loser = [lose_pts] * sets_won + [win_pts] * sets_lost
-    pad = [None] * (5 - len(winner))
-    return winner + pad, loser + pad
-
-
-def match(game_id, home, away, home_sets_won, away_sets_won, *, date="2025-11-01", cup=21,
-          gender="M", round_name=REGULAR, golden=0, pts=(25, 20)):
-    if home_sets_won > away_sets_won:
-        home_sets, away_sets = _set_scores(home_sets_won, away_sets_won, *pts)
-    else:
-        away_sets, home_sets = _set_scores(away_sets_won, home_sets_won, *pts)
-    return (game_id, gender, cup, date, round_name, golden, home, away, home, away,
-            home_sets_won, away_sets_won, *home_sets, *away_sets)
-
-
-def unplayed(game_id, home, away, **kw):
-    row = list(match(game_id, home, away, 3, 0, **kw))
-    row[10:] = [None] * (len(row) - 10)
-    return tuple(row)
 
 
 @pytest.fixture
@@ -44,17 +21,7 @@ def export_matches(tmp_db_path, tmp_path):
         conn = sqlite3.connect(tmp_db_path)
         conn.executescript(SCHEMA_SQL.read_text(encoding="utf-8"))
         apply_team_seed(conn)
-        conn.executemany(
-            """
-            INSERT INTO matches (game_id, gender, cup_id, match_date, round_name, is_golden_set,
-                                 home_team, away_team, home_team_id, away_team_id,
-                                 home_sets_won, away_sets_won,
-                                 home_set1, home_set2, home_set3, home_set4, home_set5,
-                                 away_set1, away_set2, away_set3, away_set4, away_set5)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """,
-            [(r[0], r[1], r[2], r[3], r[4], r[5], str(r[6]), str(r[7]), *r[8:]) for r in rows],
-        )
+        insert_matches(conn, rows)
         conn.commit()
         conn.close()
         out_dir = tmp_path / "out"

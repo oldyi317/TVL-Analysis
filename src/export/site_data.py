@@ -12,6 +12,7 @@ from src.export.leaders import (
     compute_leaders, compute_match_top, compute_volume_rates, count_team_sets, regular_totals,
 )
 from src.export.metrics import measure
+from src.export.opponent_splits import compute_team_records
 from src.export.records import compute_records
 from src.export.player_advanced import compute_advanced, distributions
 from src.export.player_seasons import PLAY_FIELDS, STAT_FIELDS, Registration, SeasonRoster, SeasonTotals, compute_player_seasons
@@ -114,16 +115,8 @@ def _teams_payload(conn: sqlite3.Connection) -> dict:
     return {"teams": teams}
 
 
-def _group_standings(conn: sqlite3.Connection, cup_id: int, gender: str) -> list[dict]:
-    team_ids = conn.execute(
-        """
-        SELECT home_team_id FROM matches WHERE cup_id = ? AND gender = ? AND is_golden_set = 0
-        UNION
-        SELECT away_team_id FROM matches WHERE cup_id = ? AND gender = ? AND is_golden_set = 0
-        """,
-        (cup_id, gender, cup_id, gender),
-    ).fetchall()
-    results = conn.execute(
+def _regular_results(conn: sqlite3.Connection, cup_id: int, gender: str) -> list[tuple]:
+    return conn.execute(
         f"""
         SELECT home_team_id, away_team_id, home_sets_won, away_sets_won,
                home_set1, home_set2, home_set3, home_set4, home_set5,
@@ -135,7 +128,18 @@ def _group_standings(conn: sqlite3.Connection, cup_id: int, gender: str) -> list
         """,
         (cup_id, gender),
     ).fetchall()
-    return compute_standings([t for (t,) in team_ids if t is not None], results)
+
+
+def _group_standings(conn: sqlite3.Connection, cup_id: int, gender: str) -> list[dict]:
+    team_ids = conn.execute(
+        """
+        SELECT home_team_id FROM matches WHERE cup_id = ? AND gender = ? AND is_golden_set = 0
+        UNION
+        SELECT away_team_id FROM matches WHERE cup_id = ? AND gender = ? AND is_golden_set = 0
+        """,
+        (cup_id, gender, cup_id, gender),
+    ).fetchall()
+    return compute_standings([t for (t,) in team_ids if t is not None], _regular_results(conn, cup_id, gender))
 
 
 def _standings_payload(conn: sqlite3.Connection) -> dict:
@@ -150,6 +154,53 @@ def _standings_payload(conn: sqlite3.Connection) -> dict:
                 "rows": _group_standings(conn, cup_id, gender),
             })
     return {"standings": standings}
+
+
+def _team_opponents_payload(conn: sqlite3.Connection) -> dict:
+    seasons_by_cup = {s["cup_id"]: s["name"] for s in _seasons_payload(conn)["seasons"]}
+    season_names = _season_names_by_team(conn)
+    current = {
+        (team_id, gender): (team_name, short_name or team_name)
+        for team_id, gender, team_name, short_name in conn.execute(
+            "SELECT team_id, gender, team_name, short_name FROM teams"
+        )
+    }
+
+    def with_opponent(gender: str, row: dict, names_by_team: dict) -> dict:
+        opponent_id, cup_id = row.pop("opponent_id"), row.pop("cup_id")
+        key = (opponent_id, gender)
+        names = _names_by_cup([cup_id], names_by_team.get(key, {}), *current[key])[str(cup_id)]
+        return {"opponent": {"team_id": opponent_id, **names, "cup_id": cup_id}, **row}
+
+    teams = []
+    counted: set[int] = set()
+    for gender, group in GROUP_BY_GENDER.items():
+        scopes = []
+        unknown: set[int] = set()
+        for cup_id in seasons_by_cup:
+            ranked_ids = [r["team_id"] for r in _group_standings(conn, cup_id, gender)]
+            unknown.update(t for t in ranked_ids if (t, gender) not in current)
+            results = [
+                r for r in _regular_results(conn, cup_id, gender)
+                if (r[0], gender) in current and (r[1], gender) in current
+            ]
+            scopes.append((cup_id, [t for t in ranked_ids if (t, gender) in current], results))
+        if unknown:
+            logger.warning("對各隊戰績略過 teams 沒有的 team_id：%s %s", group, sorted(unknown))
+        records, counted_cups = compute_team_records(scopes)
+        counted |= counted_cups
+        for team_id, record in sorted(records.items()):
+            seasons = [
+                {"cup_id": s["cup_id"], "rows": [with_opponent(gender, r, season_names) for r in s["rows"]]}
+                for s in record["seasons"]
+            ]
+            teams.append({"team_id": team_id, "group": group, "seasons": seasons,
+                          "all_time": [with_opponent(gender, r, {}) for r in record["all_time"]]})
+    return {
+        "first_season": seasons_by_cup[min(counted)] if counted else None,
+        "last_season": seasons_by_cup[max(counted)] if counted else None,
+        "teams": teams,
+    }
 
 
 def parse_round_name(round_name: str | None) -> tuple[str | None, int | None]:
@@ -662,6 +713,7 @@ def export_site_data(
         _write_json(out_dir / "seasons.json", seasons)
         _write_json(out_dir / "teams.json", _teams_payload(conn))
         _write_json(out_dir / "standings.json", _standings_payload(conn))
+        _write_json(out_dir / "team_opponents.json", _team_opponents_payload(conn))
         matches = _matches_payload(conn)
         _use_official_venue_names(matches, venue_by_spelling)
         _warn_unmatched_venues(conn, venue_by_spelling)
