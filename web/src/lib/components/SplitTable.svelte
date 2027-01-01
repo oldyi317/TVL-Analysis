@@ -1,5 +1,5 @@
 <!--
-	「這一頁賽季／歷年累計」兩種檢視的外框：切換、說明、表格卡片與沒有列時的空狀態；表格本身由呼叫端給。
+	「這一頁賽季／歷年累計」兩種檢視的外框：切換、說明、表格卡片與沒有列時的空狀態；表格本身由呼叫端給（plain 時連外框也是）。
 	選了哪一個只留在元件裡：呼叫端以 {#key} 包住，換頁面資料時回到預設。
 -->
 <script lang="ts" generics="Row">
@@ -13,7 +13,8 @@
 		seasonRows,
 		allTimeRows,
 		note,
-		table
+		table,
+		plain = false
 	}: {
 		name: string;
 		season: string;
@@ -21,6 +22,8 @@
 		allTimeRows: readonly Row[];
 		note: string;
 		table: Snippet<[readonly Row[], string]>;
+		// 呼叫端自己負責外框
+		plain?: boolean;
 	} = $props();
 
 	let showAllTime = $state(false);
@@ -37,7 +40,9 @@
 		歷年累計
 	</button>
 </div>
-{#if rows.length > 0}
+{#if rows.length > 0 && plain}
+	{@render table(rows, label)}
+{:else if rows.length > 0}
 	<div class="card">
 		<div class="scroll">{@render table(rows, label)}</div>
 	</div>

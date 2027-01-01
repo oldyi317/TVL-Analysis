@@ -8,22 +8,39 @@ const SEASON = '2025-26';
 const PLAYER = `${BASE}/${SEASON}/men/players/72/`;
 const OPPONENT = '屏東台電';
 
-const splits = (page: Page) => page.getByRole('table', { name: new RegExp(`^${NAME}`) });
+const LABELS = [
+	'總得分',
+	'攻擊得分',
+	'攻擊成功率',
+	'攔網得分',
+	'發球得分',
+	'發球得分率',
+	'接發球到位率',
+	'防守到位率',
+	'舉球到位率'
+];
+
+// 窄版是卡片清單、寬版是表；藏起來的那一個不在無障礙樹裡
+const cards = (page: Page) => page.getByRole('list', { name: new RegExp(`^${NAME}`) });
+const table = (page: Page) => page.getByRole('table', { name: new RegExp(`^${NAME}`) });
 const button = (page: Page, name: string) =>
 	page.getByRole('group', { name: `${NAME}的範圍` }).getByRole('button', { name, exact: true });
-const splitRow = (page: Page, opponent: string) =>
-	splits(page)
-		.locator('tbody tr.main')
+const card = (page: Page, opponent: string) =>
+	cards(page)
+		.getByRole('listitem')
 		.filter({ has: page.getByRole('link', { name: opponent, exact: true }) });
-const mainRows = (page: Page) =>
-	splits(page)
-		.locator('tbody tr.main')
-		.evaluateAll((rows) => rows.map((row) => Array.from(row.children, (cell) => cell.textContent!.trim())));
+const stat = (page: Page, opponent: string, label: string) =>
+	card(page, opponent)
+		.locator('dl > div')
+		.filter({ has: page.locator('dt').getByText(label, { exact: true }) });
+const cardTexts = (page: Page) => cards(page).getByRole('listitem').allInnerTexts();
 
-// 整頁與表格卡片各超出幾像素
+// 整頁超出幾像素，以及卡片與每一格裡超出最多的那一個
 const overflow = async (page: Page) => ({
 	page: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-	card: await splits(page).evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)
+	card: await cards(page).evaluate((list) =>
+		Math.max(...Array.from(list.querySelectorAll('li, dt, dd'), (e) => e.scrollWidth - e.clientWidth))
+	)
 });
 
 async function expectView(page: Page, view: 'season' | 'all') {
@@ -31,7 +48,7 @@ async function expectView(page: Page, view: 'season' | 'all') {
 	await expect(button(page, '歷年累計')).toHaveAttribute('aria-pressed', String(view === 'all'));
 }
 
-test('賽季檢視的出賽與得分等於逐場紀錄中那個對手的加總', async ({ page }) => {
+test('卡片的出賽與得分等於逐場紀錄中那個對手的加總，場均得分是兩者相除', async ({ page }) => {
 	await page.goto(PLAYER);
 	const log = page.getByRole('table', { name: '逐場紀錄' }).locator('tbody tr.main');
 	await expect(log.first()).toBeVisible();
@@ -43,70 +60,106 @@ test('賽季檢視的出賽與得分等於逐場紀錄中那個對手的加總',
 	);
 	const against = games.filter((game) => game.opponent === OPPONENT);
 	expect(against.length).toBeGreaterThan(1);
+	const points = against.reduce((sum, game) => sum + game.points, 0);
 
-	const cells = splitRow(page, OPPONENT).locator('th, td');
-	await expect(cells.nth(1)).toHaveText(String(against.length));
-	await expect(cells.nth(2)).toHaveText(String(against.reduce((sum, game) => sum + game.points, 0)));
+	await expect(card(page, OPPONENT).getByText(`出賽 ${against.length} 場`, { exact: true })).toBeVisible();
+	const total = stat(page, OPPONENT, '總得分');
+	await expect(total.locator('.value')).toHaveText(String(points));
+	const note = total.locator('small');
+	await expect(note).toHaveText(/^場均 \d+(\.\d{1,2})?$/);
+	const average = Number((await note.innerText()).replace('場均 ', ''));
+	// 匯出器的進位方式與 toFixed 在 .5 邊界不同，比容差
+	expect(Math.abs(average - points / against.length)).toBeLessThanOrEqual(0.005 + 1e-9);
+});
+
+test('375px 每個對手一張卡片，不用點開就看得到九項與附註', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto(PLAYER);
+	await expect(cards(page).getByRole('listitem').first()).toBeVisible();
+	expect(await cards(page).getByRole('listitem').count()).toBeGreaterThan(1);
+	await expect(card(page, OPPONENT).locator('dt')).toHaveText(LABELS);
+	for (const dd of await card(page, OPPONENT).locator('dd').all()) await expect(dd).toBeVisible();
+	for (const label of ['總得分', '攻擊得分', '攔網得分', '發球得分'])
+		await expect(stat(page, OPPONENT, label).locator('small')).toHaveText(/^場均 [\d.]+$/);
+	await expect(stat(page, OPPONENT, '攻擊成功率').locator('.value')).toHaveText(/^[\d.]+%/);
+	await expect(stat(page, OPPONENT, '攻擊成功率').locator('small')).toHaveText(/^\d+／\d+$/);
+	// 舉球 0 次：沒有比率也沒有附註
+	await expect(stat(page, OPPONENT, '舉球到位率').locator('.value')).toHaveText('—');
+	await expect(stat(page, OPPONENT, '舉球到位率').locator('small')).toHaveCount(0);
+	await expect(cards(page).getByRole('button')).toHaveCount(0);
+	await expect(table(page)).toHaveCount(0);
+
+	const low = cards(page).locator('.value.low-sample').first();
+	await expect(low).toHaveText(/%（次數不到 10 次）$/);
+	const color = (locator: typeof low) => locator.evaluate((element) => getComputedStyle(element).color);
+	expect(await color(low)).not.toBe(await color(stat(page, OPPONENT, '總得分').locator('.value')));
 });
 
 test('切到歷年累計後內容換掉，切回來恢復；逐場紀錄的展開狀態不受影響', async ({ page }) => {
 	await page.goto(PLAYER);
 	await expectView(page, 'season');
-	const season = await mainRows(page);
-	expect(season.length).toBeGreaterThan(0);
+	await expect(cards(page).getByRole('listitem').first()).toBeVisible();
+	const season = await cardTexts(page);
 	const logToggle = page.getByRole('table', { name: '逐場紀錄' }).getByRole('button').first();
 	await logToggle.click();
 	await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
-	const toggle = splitRow(page, OPPONENT).getByRole('button');
-	await toggle.click();
-	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
 	await button(page, '歷年累計').click();
 	await expectView(page, 'all');
-	await expect.poll(() => mainRows(page)).not.toEqual(season);
-	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect.poll(() => cardTexts(page)).not.toEqual(season);
 
 	await button(page, SEASON).click();
 	await expectView(page, 'season');
-	await expect.poll(() => mainRows(page)).toEqual(season);
+	await expect.poll(() => cardTexts(page)).toEqual(season);
 	await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
 });
 
-test('賽季檢視的隊名連到同一季的球隊頁', async ({ page }) => {
+test('卡片的隊名連到同一季的球隊頁', async ({ page }) => {
 	await page.goto(PLAYER);
-	const link = splitRow(page, OPPONENT).getByRole('link');
+	const link = card(page, OPPONENT).getByRole('link');
 	await expect(link).toHaveAttribute('href', new RegExp(`/${SEASON}/men/teams/\\d+/$`));
+	expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	await link.click();
 	await expect(page).toHaveURL(new RegExp(`/${SEASON}/men/teams/\\d+/$`));
 	await expect(page.getByRole('heading', { level: 1 })).toContainText(OPPONENT);
 });
 
-test('375px 寬的過去賽季球員頁有這張表，兩種檢視都不橫向溢出', async ({ page }) => {
+test('375px 寬的過去賽季球員頁，兩種檢視都不橫向溢出', async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto(PLAYER);
-	await expect(splits(page)).toBeVisible();
+	await expect(cards(page)).toBeVisible();
 	expect(await overflow(page)).toEqual({ page: 0, card: 0 });
 	await button(page, '歷年累計').click();
 	await expectView(page, 'all');
 	expect(await overflow(page)).toEqual({ page: 0, card: 0 });
 });
 
-test('展開一列看得到五項明細與比率，不橫向溢出', async ({ page }) => {
-	await page.setViewportSize({ width: 375, height: 812 });
+test('寬版是一張十一欄的表、沒有卡片，兩種檢視都不橫向溢出', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto(PLAYER);
-	const toggle = splits(page).getByRole('button', { name: `對${OPPONENT}的詳細數據` });
-	await toggle.click();
-	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-	const detail = splits(page).locator(`[id="${await toggle.getAttribute('aria-controls')}"]`);
-	await expect(detail.locator('dt')).toHaveText(['攻擊次數', '發球次數', '接發球', '防守', '舉球']);
-	// 舉球 0 次，沒有比率行
-	await expect(detail.locator('.rate')).toHaveCount(4);
-	await expect(detail.locator('.rate').first()).toHaveText(/^[\d.]+%$/);
-	const low = detail.locator('.rate.low-sample');
-	await expect(low).toHaveText(/%（次數不到 10 次）$/);
-	const color = (locator: typeof low) => locator.evaluate((element) => getComputedStyle(element).color);
-	expect(await color(low)).not.toBe(await color(detail.locator('.rate').first()));
-	expect(await overflow(page)).toEqual({ page: 0, card: 0 });
+	await expect(table(page).locator('thead th')).toHaveText(['對手', '出賽', ...LABELS]);
+	await expect(table(page).getByRole('link', { name: OPPONENT, exact: true })).toBeVisible();
+	await expect(cards(page)).toHaveCount(0);
+	const scroll = () => table(page).evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+	expect(await scroll()).toBe(0);
+	await button(page, '歷年累計').click();
+	await expectView(page, 'all');
+	expect(await scroll()).toBe(0);
+});
+
+test('還沒對過的球隊，卡片只有隊名與「還沒對過」，比對過的卡片矮', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	// 打完的賽季，這名球員有兩隊沒對過
+	await page.goto(`${BASE}/2020-21/women/players/435/`);
+	const items = cards(page).getByRole('listitem');
+	const faced = items.filter({ has: page.locator('dl') }).first();
+	await expect(faced.locator('dt')).toHaveText(LABELS);
+	const unplayed = items.filter({ hasText: '還沒對過' }).first();
+	await expect(unplayed).toHaveText(/^\s*\S+\s*還沒對過\s*$/);
+	await expect(unplayed.locator('dl')).toHaveCount(0);
+	const link = unplayed.getByRole('link');
+	expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	expect((await unplayed.boundingBox())!.height).toBeLessThan((await faced.boundingBox())!.height / 2);
 });
 
 test('對各隊數據的資料只寫進球員頁，不進任何瀏覽器程式檔', async ({ page }) => {

@@ -67,6 +67,7 @@ def compute_team_records(
 
 RATE_KEYS = ("attack_success_rate", "serve_point_rate", "receive_excellent_rate",
              "dig_excellent_rate", "set_excellent_rate")
+AVERAGE_KEYS = ("points_per_game", "attack_points_per_game", "blocks_per_game", "serve_points_per_game")
 
 
 def _add(totals: dict, key, games: int, stats: dict) -> None:
@@ -79,7 +80,10 @@ def _add(totals: dict, key, games: int, stats: dict) -> None:
 def _split_row(opponent_id: int, cup_id: int, total: dict | None) -> dict:
     rates = dict.fromkeys(RATE_KEYS)
     low_sample = []
+    averages = dict.fromkeys(AVERAGE_KEYS)
     if total:
+        # 有列就至少出賽一場，場均一定有值
+        averages = {key: round(measure(key, total).value, 2) for key in AVERAGE_KEYS}
         for key in RATE_KEYS:
             metric = measure(key, total)
             if metric.value is not None:
@@ -87,7 +91,8 @@ def _split_row(opponent_id: int, cup_id: int, total: dict | None) -> dict:
                 if metric.denominator < THRESHOLD_FLOOR:
                     low_sample.append(key)
     total = total or {"games": 0, **dict.fromkeys(PLAY_FIELDS)}
-    return {"opponent_id": opponent_id, "cup_id": cup_id, **total, "rates": rates, "low_sample": low_sample}
+    return {"opponent_id": opponent_id, "cup_id": cup_id, **total, "averages": averages,
+            "rates": rates, "low_sample": low_sample}
 
 
 def compute_player_splits(

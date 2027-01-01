@@ -213,15 +213,6 @@
 		min-inline-size: calc(1.25em + 3ch);
 	}
 
-	.sr {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
-
 	.identity {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
