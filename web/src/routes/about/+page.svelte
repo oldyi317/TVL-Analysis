@@ -22,6 +22,10 @@
 		<h2>資料來源</h2>
 		<p>比賽與球員數據整理自 TVL 企業排球聯賽官網與其技術統計系統。本站為球迷自製的非官方網站，與聯賽及各球隊無關。</p>
 		<p>原始數據屬原主辦單位，本站只做整理與呈現。</p>
+		<p>首頁地圖的台灣輪廓與縣市界線，是本站用下列政府開放資料裁切、簡化而成：</p>
+		<p>內政部國土測繪中心 2025 直轄市、縣市界線(TWD97經緯度) 1140318</p>
+		<p>此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
+		<p>政府資料開放授權條款：<a href="https://data.gov.tw/license" target="_blank" rel="noopener">https://data.gov.tw/license</a></p>
 	</section>
 
 	<section>
@@ -66,7 +70,7 @@
 		<p>其他事項：<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
 	</section>
 
-	<p class="meta">{COPYRIGHT_NOTICE}　最後修訂 2026-12-29</p>
+	<p class="meta">{COPYRIGHT_NOTICE}　最後修訂 2027-01-01</p>
 </article>
 
 <style>

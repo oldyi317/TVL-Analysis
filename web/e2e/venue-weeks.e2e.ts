@@ -11,7 +11,8 @@ import {
 	readJson,
 	skipIf,
 	switchGroup,
-	test
+	test,
+	topBar
 } from './helpers.js';
 
 type WeekSummary = {
@@ -120,6 +121,22 @@ const secondaryCase = primaryCase
 
 const adjacentCase = primaryCase
 	? (visibleWindowFor(menWeeks, primaryCase.week).find((w) => w.week !== primaryCase.week) ?? null)
+	: null;
+
+const otherVenueWeekCase = primaryCase
+	? (visibleWindowFor(menWeeks, primaryCase.week).find(
+			(w) =>
+				w.week !== primaryCase.week &&
+				w.matchedVenues.length > 0 &&
+				w.matchedVenues[0].name !== primaryCase.matchedVenues[0]?.name
+		) ??
+		menWeeks.find(
+			(w) =>
+				w.week !== primaryCase.week &&
+				w.matchedVenues.length > 0 &&
+				w.matchedVenues[0].name !== primaryCase.matchedVenues[0]?.name
+		) ??
+		null)
 	: null;
 
 async function openWithClock(page: Page, url: string, matchDate?: string) {
@@ -521,3 +538,378 @@ test('手機寬度 390x844 展開前後無橫向溢位，且淺色與深色模�
 	expect(dark.bg).not.toBe(light.bg);
 	expect(dark.color).not.toBe(light.color);
 });
+
+test('小地圖隨焦點週、切換週次與選取整季更新圓點狀態與短名稱', async ({ page }) => {
+	skipIf(
+		!primaryCase ||
+			!otherVenueWeekCase ||
+			primaryCase.matchedVenues.length === 0 ||
+			otherVenueWeekCase.matchedVenues.length === 0,
+		'季節',
+		'現行賽季男子組無可切換的不同場館週次'
+	);
+	const focus = primaryCase!;
+	const other = otherVenueWeekCase!;
+	const focusVenue = focus.matchedVenues[0];
+	const otherVenue = other.matchedVenues[0];
+	expect(focusVenue.name).not.toBe(otherVenue.name);
+
+	await openWithClock(page, `${BASE}/${currentSeason}/men/`, focus.earliestDate);
+	const section = venuesRegion(page);
+	const map = section.getByRole('group', { name: '場館地圖' });
+	const weekGroup = section.getByRole('group', { name: '比賽週清單' });
+
+	await expect(map.getByRole('button', { name: focusVenue.name, exact: true })).toHaveAttribute(
+		'data-state',
+		'selected'
+	);
+	await expect(map.locator('.dot-label')).toHaveText([focusVenue.short_name]);
+
+	await weekButton(weekGroup, other.week).click();
+	await expect(map.locator('button.dot[data-state="selected"]')).toHaveCount(1);
+	await expect(map.getByRole('button', { name: otherVenue.name, exact: true })).toHaveAttribute(
+		'data-state',
+		'selected'
+	);
+	await expect(map.locator('.dot-label')).toHaveText([otherVenue.short_name]);
+
+	await weekGroup.getByRole('button', { name: '整季', exact: true }).click();
+	await expect(map.locator('.dot-label')).toHaveCount(0);
+	await expect(map.locator('button.dot[data-state="selected"]')).toHaveCount(0);
+	await expect(map.locator('button.dot[data-state="dimmed"]')).toHaveCount(0);
+	expect(await map.locator('button.dot[data-state="normal"]').count()).toBeGreaterThan(0);
+});
+
+test('點一般圓點與合併圓點更新資訊區塊，鍵盤選合併清單後焦點移到清除選取，切換週次後清掉選取', async ({
+	page
+}) => {
+	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
+	const focus = primaryCase!;
+
+	await openWithClock(page, `${BASE}/${currentSeason}/men/`, focus.earliestDate);
+	const section = venuesRegion(page);
+	const map = section.getByRole('group', { name: '場館地圖' });
+	const detailPanel = section.locator('.detail-panel');
+
+	const singleDots = map.locator('button.dot[data-kind="venue"][data-state="dimmed"]');
+	const clusterDots = map.locator('button.dot[data-kind="cluster"]');
+	expect(await singleDots.count()).toBeGreaterThan(0);
+	expect(await clusterDots.count()).toBeGreaterThan(0);
+
+	const singleName = (await singleDots.first().getAttribute('aria-label'))!;
+	const clusterLabel = (await clusterDots.first().getAttribute('aria-label'))!;
+	const memberNames = clusterLabel.replace(/^\d+ 個場館：/, '').split('、');
+	expect(memberNames.length).toBeGreaterThan(1);
+
+	await singleDots.first().click();
+	await expect(detailPanel.getByRole('heading', { level: 3, name: singleName })).toBeVisible();
+	await expect(detailPanel.getByRole('button', { name: '清除選取' })).toBeVisible();
+
+	await clusterDots.first().click();
+	await expect(detailPanel).toContainText(`這裡有 ${memberNames.length} 個場館，選一個：`);
+	await expect(detailPanel.getByRole('button', { name: '清除選取' })).toHaveCount(0);
+	for (const name of memberNames) {
+		await expect(detailPanel.getByRole('button', { name })).toBeVisible();
+	}
+
+	const firstChoice = detailPanel.getByRole('button', { name: memberNames[0] });
+	await firstChoice.focus();
+	await page.keyboard.press('Enter');
+	await expect(detailPanel.getByRole('heading', { level: 3, name: memberNames[0] })).toBeVisible();
+	const clearBtn = detailPanel.getByRole('button', { name: '清除選取' });
+	await expect(clearBtn).toBeVisible();
+	await expect(clearBtn).toBeFocused();
+
+	await section
+		.getByRole('group', { name: '比賽週清單' })
+		.getByRole('button', { name: '整季', exact: true })
+		.click();
+	await expect(detailPanel.getByRole('button', { name: '清除選取' })).toHaveCount(0);
+});
+
+test('手機（390x844）與桌機（1280x800）在整季與選週時圓點 aria-label 集合完全相同', async ({
+	page
+}) => {
+	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
+	const focus = primaryCase!;
+
+	const collectLabels = async (width: number, height: number) => {
+		await page.setViewportSize({ width, height });
+		await openWithClock(page, `${BASE}/${currentSeason}/men/`, focus.earliestDate);
+		const section = venuesRegion(page);
+		const map = section.getByRole('group', { name: '場館地圖' });
+		const dots = map.locator('button.dot');
+		const weekLabels = await dots.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+		await section
+			.getByRole('group', { name: '比賽週清單' })
+			.getByRole('button', { name: '整季', exact: true })
+			.click();
+		const allLabels = await dots.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+		return { weekLabels, allLabels };
+	};
+
+	const mobile = await collectLabels(390, 844);
+	const desktop = await collectLabels(1280, 800);
+
+	expect(mobile.weekLabels.length).toBeGreaterThan(0);
+	expect(mobile.allLabels.length).toBeGreaterThan(0);
+	expect(mobile.weekLabels).toEqual(desktop.weekLabels);
+	expect(mobile.allLabels).toEqual(desktop.allLabels);
+});
+
+test('現行賽季（2026-27）男子組整季地圖有高雄鳳山與屏東合併圓點', async ({ page }) => {
+	skipIf(currentSeason !== '2026-27', '季節', '現行賽季非 2026-27，無該季固定場館組合');
+	await page.goto(`${BASE}/${currentSeason}/men/`);
+	const section = venuesRegion(page);
+	await section
+		.getByRole('group', { name: '比賽週清單' })
+		.getByRole('button', { name: '整季', exact: true })
+		.click();
+	await expect(
+		section
+			.getByRole('group', { name: '場館地圖' })
+			.getByRole('button', { name: '2 個場館：高雄市鳳山體育館、屏東縣立體育館', exact: true })
+	).toBeVisible();
+});
+
+test('圓點可用鍵盤 Tab 聚焦與 Enter 選取、非選中與選中圓點皆有焦點框且無障礙名稱正確', async ({
+	page
+}) => {
+	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
+	const focus = primaryCase!;
+
+	await openWithClock(page, `${BASE}/${currentSeason}/men/`, focus.earliestDate);
+	const section = venuesRegion(page);
+	const map = section.getByRole('group', { name: '場館地圖' });
+	const detailPanel = section.locator('.detail-panel');
+
+	const singleDots = map.locator('button.dot[data-kind="venue"][data-state="dimmed"]');
+	const clusterDots = map.locator('button.dot[data-kind="cluster"]');
+	expect(await singleDots.count()).toBeGreaterThan(0);
+	expect(await clusterDots.count()).toBeGreaterThan(0);
+	expect(await map.locator('button.dot[data-state="selected"]').count()).toBe(1);
+
+	const singleName = (await singleDots.first().getAttribute('aria-label'))!;
+	const clusterLabel = (await clusterDots.first().getAttribute('aria-label'))!;
+	await expect(map.getByRole('button', { name: singleName, exact: true })).toBeVisible();
+	expect(clusterLabel).toMatch(/^\d+ 個場館：/);
+	await expect(map.getByRole('button', { name: clusterLabel, exact: true })).toBeVisible();
+
+	const expandBtn = section.locator('button.expand-btn');
+	if ((await expandBtn.count()) > 0) {
+		await expandBtn.focus();
+	} else {
+		await section.locator('.week-list button').last().focus();
+	}
+
+	const dotCount = await map.locator('button.dot').count();
+	let checkedNonSelected = false;
+	let checkedSelected = false;
+
+	for (let i = 0; i < dotCount; i++) {
+		await page.keyboard.press('Tab');
+		const focusedDot = map.locator('button.dot:focus');
+		await expect(focusedDot).toHaveCount(1);
+
+		const info = await focusedDot.evaluate((btn) => {
+			const mark = btn.querySelector('.mark')!;
+			const markCss = getComputedStyle(mark);
+			const other = btn.parentElement!.querySelector('button.dot:not(:focus) .mark');
+			return {
+				state: btn.getAttribute('data-state'),
+				outlineStyle: markCss.outlineStyle,
+				outlineWidth: markCss.outlineWidth,
+				otherOutlineStyle: other ? getComputedStyle(other).outlineStyle : null
+			};
+		});
+
+		if (info.state !== 'selected' && !checkedNonSelected) {
+			expect(info.outlineStyle).toBe('solid');
+			expect(info.outlineWidth).toBe('2px');
+			expect(info.otherOutlineStyle).toBe('none');
+			checkedNonSelected = true;
+		} else if (info.state === 'selected' && !checkedSelected) {
+			expect(info.outlineStyle).toBe('solid');
+			expect(info.outlineWidth).toBe('2px');
+			checkedSelected = true;
+		}
+		if (checkedNonSelected && checkedSelected) break;
+	}
+
+	expect(checkedNonSelected).toBe(true);
+	expect(checkedSelected).toBe(true);
+
+	const beforeDetailText = await detailPanel.innerText();
+	await page.keyboard.press('Enter');
+	await expect.poll(() => detailPanel.innerText()).not.toBe(beforeDetailText);
+});
+
+test('手機寬度 390x844 下每一顆圓點的觸控範圍寬高皆不小於 44px', async ({ page }) => {
+	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openWithClock(page, `${BASE}/${currentSeason}/men/`, primaryCase!.earliestDate);
+
+	const dots = venuesRegion(page).locator('.venue-map button.dot');
+	const count = await dots.count();
+	expect(count).toBeGreaterThan(0);
+	for (let i = 0; i < count; i++) {
+		const box = (await dots.nth(i).boundingBox())!;
+		expect(box.width).toBeGreaterThanOrEqual(44);
+		expect(box.height).toBeGreaterThanOrEqual(44);
+	}
+});
+
+test('手機寬度展開全部週次往下捲時地圖黏在頂部列下方且完整在視窗內，收回後回到卡片上緣', async ({
+	page
+}) => {
+	skipIf(!primaryCase || totalWeeks < 4, '季節', '現行賽季男子組週數不足 4 週');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openWithClock(page, `${BASE}/${currentSeason}/men/`, primaryCase!.earliestDate);
+
+	const section = venuesRegion(page);
+	const card = section.locator('.venue-card');
+	const map = section.locator('.venue-map');
+	const weekCol = section.locator('.week-col');
+
+	const beforeOffset = await Promise.all([map.boundingBox(), weekCol.boundingBox()]).then(
+		([m, w]) => m!.y - w!.y
+	);
+
+	await section.getByRole('button', { name: `全部 ${totalWeeks} 週` }).click();
+	const midWeek = section.locator('button.week-row:not(.all-row)').nth(Math.floor(totalWeeks / 2));
+	await midWeek.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+
+	const topBarBox = (await topBar(page).boundingBox())!;
+	const mapDuring = (await map.boundingBox())!;
+	const cardDuring = (await card.boundingBox())!;
+
+	expect(cardDuring.y).toBeLessThan(topBarBox.y + topBarBox.height);
+	expect(mapDuring.y).toBeGreaterThanOrEqual(topBarBox.y + topBarBox.height - 1);
+	expect(mapDuring.y).toBeGreaterThanOrEqual(0);
+	expect(mapDuring.y + mapDuring.height).toBeLessThanOrEqual(844);
+	expect(mapDuring.x).toBeGreaterThanOrEqual(0);
+	expect(mapDuring.x + mapDuring.width).toBeLessThanOrEqual(390);
+
+	await section.getByRole('button', { name: '只看前後週' }).click();
+	await card.evaluate((el) => {
+		const top = el.getBoundingClientRect().top + window.scrollY;
+		window.scrollTo(0, Math.max(0, top - 120));
+	});
+	const afterOffset = await Promise.all([map.boundingBox(), weekCol.boundingBox()]).then(
+		([m, w]) => m!.y - w!.y
+	);
+	expect(Math.abs(afterOffset - beforeOffset)).toBeLessThanOrEqual(1);
+});
+
+test('縣市界線 stroke-width 為 0.75px 且淺色與深色模式 stroke 等於 --line 解析色', async ({
+	page
+}) => {
+	skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
+	await openWithClock(page, `${BASE}/${currentSeason}/men/`, primaryCase!.earliestDate);
+
+	const borders = venuesRegion(page).locator('.venue-map path.borders');
+	const readBorders = () =>
+		borders.evaluate((el) => {
+			const probe = document.createElement('span');
+			probe.style.color = 'var(--line)';
+			el.parentElement!.appendChild(probe);
+			const expectedStroke = getComputedStyle(probe).color;
+			probe.remove();
+			const s = getComputedStyle(el);
+			return { strokeWidth: s.strokeWidth, stroke: s.stroke, expectedStroke };
+		});
+
+	await page.emulateMedia({ colorScheme: 'light' });
+	const light = await readBorders();
+	expect(light.strokeWidth).toBe('0.75px');
+	expect(light.stroke).toBe(light.expectedStroke);
+
+	await page.emulateMedia({ colorScheme: 'dark' });
+	const dark = await readBorders();
+	expect(dark.strokeWidth).toBe('0.75px');
+	expect(dark.stroke).toBe(dark.expectedStroke);
+	expect(dark.stroke).not.toBe(light.stroke);
+});
+
+test('停用 JavaScript 打開首頁時頁面內已有 .land 路徑與至少一顆 .dot 按鈕', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const noJsPage = await context.newPage();
+	try {
+		await noJsPage.goto(`${BASE}/${currentSeason}/men/`);
+		const map = noJsPage.locator('section.venues .venue-map');
+		await expect(map).toBeVisible();
+		const land = map.locator('path.land');
+		await expect(land).toHaveCount(1);
+		expect(await land.getAttribute('d')).toBeTruthy();
+		expect(await map.locator('button.dot').count()).toBeGreaterThanOrEqual(1);
+	} finally {
+		await context.close();
+	}
+});
+
+for (const [width, height] of [
+	[390, 844],
+	[320, 700]
+] as const) {
+	test(`手機寬度 ${width}x${height} 逐週切換與選整季皆無橫向溢位，且館名不超出地圖或不相交週次清單`, async ({
+		page
+	}) => {
+		skipIf(!primaryCase, '季節', '現行賽季男子組無可選焦點週');
+		await page.setViewportSize({ width, height });
+		await openWithClock(page, `${BASE}/${currentSeason}/men/`, primaryCase!.earliestDate);
+
+		const section = venuesRegion(page);
+		const map = section.locator('.venue-map');
+		const weekCol = section.locator('.week-col');
+		const expandBtn = section.locator('button.expand-btn');
+		if ((await expandBtn.count()) > 0) {
+			await expandBtn.click();
+		}
+
+		const weekRows = section.locator('button.week-row:not(.all-row)');
+		const rowCount = await weekRows.count();
+		expect(rowCount).toBeGreaterThan(0);
+
+		let sawLabel = false;
+		for (let i = 0; i < rowCount; i++) {
+			await weekRows.nth(i).click();
+
+			const overflowWeek = await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+			);
+			expect(overflowWeek).toBeLessThanOrEqual(0);
+
+			const labelLoc = map.locator('.dot-label');
+			const labelCount = await labelLoc.count();
+			if (labelCount > 0) {
+				sawLabel = true;
+				const mapBox = (await map.boundingBox())!;
+				const weekBox = (await weekCol.boundingBox())!;
+				for (let j = 0; j < labelCount; j++) {
+					const lb = (await labelLoc.nth(j).boundingBox())!;
+					expect(lb.x).toBeGreaterThanOrEqual(mapBox.x - 1);
+					expect(lb.x + lb.width).toBeLessThanOrEqual(mapBox.x + mapBox.width + 1);
+					const disjoint =
+						lb.x + lb.width <= weekBox.x ||
+						weekBox.x + weekBox.width <= lb.x ||
+						lb.y + lb.height <= weekBox.y ||
+						weekBox.y + weekBox.height <= lb.y;
+					expect(disjoint).toBe(true);
+				}
+			}
+		}
+		expect(sawLabel).toBe(true);
+
+		await section
+			.getByRole('group', { name: '比賽週清單' })
+			.getByRole('button', { name: '整季', exact: true })
+			.click();
+		await expect(map.locator('.dot-label')).toHaveCount(0);
+		const overflowAll = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflowAll).toBeLessThanOrEqual(0);
+	});
+}

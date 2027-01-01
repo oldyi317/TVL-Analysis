@@ -3,11 +3,13 @@ import type { VenueEntry } from '#lib/data/types.js';
 import type { MatchView } from '#lib/site.js';
 import {
 	UNKNOWN_VENUE,
+	buildMapDots,
 	buildVenueWeeks,
 	formatVenueMatch,
 	venueMapUrl,
 	type VenueWeekMatch
 } from './venueWeeks.js';
+import outline from '#lib/taiwanOutline.json';
 
 const TAIPEI: VenueEntry = {
 	name: '臺北體育館',
@@ -582,5 +584,181 @@ describe('helper 函式', () => {
 			sets: []
 		});
 		expect(formatVenueMatch(upcomingNoTime)).toBe('2/5 台電 對 鯨華');
+	});
+});
+
+const FRAME = { width: 100, height: 100, projection: { k: 1, x0: 0, y0: 100, scale: 1 } };
+
+function venueAt(name: string, lon: number, lat = 50): VenueEntry {
+	return { name, short_name: `${name}短`, county: '臺北市', lat, lon };
+}
+
+function dotsOf(
+	venues: VenueEntry[],
+	selectedNames: string[] | null = null,
+	zoom = 1,
+	frame = FRAME
+) {
+	return buildMapDots({ venues, frame, selectedNames, zoom });
+}
+
+describe('地圖圓點', () => {
+
+	it('距離嚴格小於門檻才合成一顆，恰好 0.12 不合', () => {
+		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 11.9)]).map((d) => d.kind)).toEqual([
+			'cluster'
+		]);
+		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 12.1)])).toHaveLength(2);
+		expect(dotsOf([venueAt('甲', 0), venueAt('乙', 12)])).toHaveLength(2);
+	});
+
+	it('畫布不是正方形時，上下距離照畫面上的像素算', () => {
+		const tall = { width: 100, height: 200, projection: { k: 1, x0: 0, y0: 100, scale: 1 } };
+		const at = (lat: number) => venueAt('乙', 0, lat);
+		expect(dotsOf([venueAt('甲', 0), at(40)], null, 1, tall)).toHaveLength(1);
+		expect(dotsOf([venueAt('甲', 0), at(36)], null, 1, tall)).toHaveLength(2);
+	});
+
+	it('三個館連成一串就合成一顆，位置是平均，名稱照輸入順序', () => {
+		const dots = dotsOf([venueAt('甲', 0), venueAt('丙', 20), venueAt('乙', 10)]);
+		expect(dots).toHaveLength(1);
+		expect(dots[0].kind).toBe('cluster');
+		expect(dots[0].x).toBeCloseTo(0.1);
+		expect(dots[0].y).toBeCloseTo(0.5);
+		expect(dots[0].venueNames).toEqual(['甲', '丙', '乙']);
+		expect(dots[0].key).toBe('甲|丙|乙');
+		expect(dots[0].ariaLabel).toBe('3 個場館：甲、丙、乙');
+	});
+
+	it('被選的館不跟鄰居合併，帶短名稱，鄰居淡化', () => {
+		const dots = dotsOf([venueAt('甲', 0), venueAt('乙', 1)], ['甲', '不存在']);
+		expect(dots).toMatchObject([
+			{ kind: 'venue', venueNames: ['甲'], state: 'selected', label: '甲短', ariaLabel: '甲' },
+			{ kind: 'venue', venueNames: ['乙'], state: 'dimmed', label: null }
+		]);
+	});
+
+	it('一串中間的館被選時，兩端各自一顆', () => {
+		const dots = dotsOf([venueAt('甲', 0), venueAt('乙', 10), venueAt('丙', 20)], ['乙']);
+		expect(dots.map((d) => d.venueNames)).toEqual([['甲'], ['乙'], ['丙']]);
+	});
+
+	it('拉近兩倍後，原本合併的兩個館分開', () => {
+		const venues = [venueAt('甲', 0), venueAt('乙', 8)];
+		expect(dotsOf(venues)).toHaveLength(1);
+		expect(dotsOf(venues, null, 2)).toHaveLength(2);
+	});
+
+	it('選整季時全部是一般狀態且沒有標籤', () => {
+		const dots = dotsOf([venueAt('甲', 0), venueAt('乙', 50)]);
+		expect(dots.map((d) => [d.state, d.label])).toEqual([
+			['normal', null],
+			['normal', null]
+		]);
+	});
+
+	it('所選週沒有畫得出的館時全部淡化', () => {
+		const dots = dotsOf([venueAt('甲', 0), venueAt('乙', 50)], []);
+		expect(dots.map((d) => d.state)).toEqual(['dimmed', 'dimmed']);
+	});
+
+	it('輸出順序不隨選取改變', () => {
+		const venues = [venueAt('甲', 0), venueAt('乙', 30), venueAt('丙', 60)];
+		expect(dotsOf(venues, ['丙']).map((d) => d.key)).toEqual(['甲', '乙', '丙']);
+		expect(dotsOf([], ['丙'])).toEqual([]);
+	});
+
+	it('真的投影參數把臺北天母放在地圖右上方', () => {
+		const [dot] = buildMapDots({
+			venues: [venueAt('天母', 121.535083, 25.116)],
+			frame: outline,
+			selectedNames: null,
+			zoom: 1
+		});
+		expect(dot.x).toBeGreaterThan(0.5);
+		expect(dot.x).toBeLessThan(1);
+		expect(dot.y).toBeGreaterThan(0);
+		expect(dot.y).toBeLessThan(0.15);
+	});
+});
+
+describe('場館週次的圓點', () => {
+	const matches = [
+		makeMatch({ date: '2026-01-03', week: 1, venue: TAIPEI.name }),
+		makeMatch({ date: '2026-01-10', week: 2, venue: TAICHUNG.name }),
+		makeMatch({ date: '2026-01-17', week: 3, venue: '沒登錄的館' })
+	];
+	const build = (extra: object = {}) =>
+		buildVenueWeeks({ matches, venues: ALL_VENUES, today: '2026-01-10', frame: outline, ...extra });
+	const states = (extra: object = {}) =>
+		build(extra).dots.map((d) => [d.venueNames.join(), d.state]);
+
+	it('沒給輪廓參數時沒有圓點', () => {
+		expect(build({ frame: undefined }).dots).toEqual([]);
+		expect(build({ frame: null }).dots).toEqual([]);
+	});
+
+	it('選某一週時那一週的館是選取、其餘淡化', () => {
+		expect(states({ selected: 2 })).toEqual([
+			[TAIPEI.name, 'dimmed'],
+			[TAICHUNG.name, 'selected']
+		]);
+	});
+
+	it('選整季時圓點沒有任何選取', () => {
+		expect(states({ selected: 'all' })).toEqual([
+			[TAIPEI.name, 'normal'],
+			[TAICHUNG.name, 'normal']
+		]);
+	});
+
+	it('所選週的寫法對不到場館表時沒有選取、圓點照常淡化', () => {
+		expect(states({ selected: 3 })).toEqual([
+			[TAIPEI.name, 'dimmed'],
+			[TAICHUNG.name, 'dimmed']
+		]);
+	});
+
+	it('圓點只有這一季用到的館', () => {
+		expect(build().dots.flatMap((d) => d.venueNames)).toEqual([TAIPEI.name, TAICHUNG.name]);
+	});
+
+	it('圓點照沒有拉近的樣子合併', () => {
+		const near = [venueAt('甲', 10), venueAt('乙', 18)];
+		const view = buildVenueWeeks({
+			matches: [
+				makeMatch({ date: '2026-01-03', week: 1, venue: '甲' }),
+				makeMatch({ date: '2026-01-10', week: 2, venue: '乙' })
+			],
+			venues: near,
+			today: '2026-02-01',
+			frame: FRAME
+		});
+		expect(view.dots.map((d) => d.venueNames)).toEqual([['甲', '乙']]);
+		expect(dotsOf(near, null, 2).map((d) => d.venueNames)).toEqual([['甲'], ['乙']]);
+	});
+
+	it('點合併圓點時資訊區塊照輸入順序列各館，優先於單一館', () => {
+		const pickedCluster = [TAICHUNG.name, TAIPEI.name];
+		for (const pickedVenue of [null, TAIPEI.name]) {
+			const { detail } = build({ pickedCluster, pickedVenue });
+			expect(detail.kind === 'cluster' && detail.venues.map((g) => g.venue.name)).toEqual(
+				pickedCluster
+			);
+		}
+	});
+
+	it('合併圓點裡不認得的名字丟掉', () => {
+		const { detail } = build({ pickedCluster: ['不存在', TAIPEI.name] });
+		expect(detail.kind === 'cluster' && detail.venues.map((g) => g.venue.name)).toEqual([
+			TAIPEI.name
+		]);
+	});
+
+	it('合併圓點的名字全都不認得時照原本的判斷', () => {
+		expect(build({ pickedCluster: ['不存在'], pickedVenue: TAIPEI.name }).detail.kind).toBe(
+			'picked'
+		);
+		expect(build({ pickedCluster: [], selected: 'all' }).detail.kind).toBe('prompt');
 	});
 });
