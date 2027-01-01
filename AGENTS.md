@@ -8,6 +8,7 @@
 # 靜態站（匯出器從 repo 根目錄跑）
 python -m src.export.site_data                   # 匯出 JSON 到 web/src/lib/data/
 python -m src.export.venues                      # 只列出場館表對不到的寫法（JSON，全部對到時是 []；補表見 docs/ops/venue-table.md）
+node scripts/taiwan-outline.mjs                  # 重新產出首頁小地圖的台灣輪廓 web/src/lib/taiwanOutline.json（要網路；圖資版本、簡化工具與參數寫在腳本開頭；成品已進 git，換圖資版本或參數才跑）
 cd web && npm run dev                            # 以下 npm 指令都在 web/ 下執行
 npm run build                                    # 建置到 web/build/
 npm run check                                    # 型別檢查
