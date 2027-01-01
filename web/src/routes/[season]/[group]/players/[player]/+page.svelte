@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PlayerGameLog from '#lib/components/PlayerGameLog.svelte';
+	import PlayerOpponentSplits from '#lib/components/PlayerOpponentSplits.svelte';
 	import SiteHead from '#lib/components/SiteHead.svelte';
 	import TeamBadge from '#lib/components/TeamBadge.svelte';
 	import { detailLink, sectionLink } from '#lib/links.js';
@@ -95,6 +96,12 @@
 	distribution={data.distribution}
 	gameLog={data.gameLog}
 />
+
+{#if data.opponents}
+	{#key data.opponents}
+		<PlayerOpponentSplits opponents={data.opponents} season={data.season.name} group={data.group} />
+	{/key}
+{/if}
 
 {#key data.gameLog}
 	<PlayerGameLog gameLog={data.gameLog} season={data.season.name} group={data.group} />

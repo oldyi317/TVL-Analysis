@@ -12,7 +12,7 @@ from src.export.leaders import (
     compute_leaders, compute_match_top, compute_volume_rates, count_team_sets, regular_totals,
 )
 from src.export.metrics import measure
-from src.export.opponent_splits import compute_team_records
+from src.export.opponent_splits import compute_player_splits, compute_team_records
 from src.export.records import compute_records
 from src.export.player_advanced import compute_advanced, distributions
 from src.export.player_seasons import PLAY_FIELDS, STAT_FIELDS, Registration, SeasonRoster, SeasonTotals, compute_player_seasons
@@ -156,21 +156,43 @@ def _standings_payload(conn: sqlite3.Connection) -> dict:
     return {"standings": standings}
 
 
-def _team_opponents_payload(conn: sqlite3.Connection) -> dict:
-    seasons_by_cup = {s["cup_id"]: s["name"] for s in _seasons_payload(conn)["seasons"]}
-    season_names = _season_names_by_team(conn)
-    current = {
+def _current_team_names(conn: sqlite3.Connection) -> dict[tuple[int, str], tuple[str, str]]:
+    return {
         (team_id, gender): (team_name, short_name or team_name)
         for team_id, gender, team_name, short_name in conn.execute(
             "SELECT team_id, gender, team_name, short_name FROM teams"
         )
     }
 
-    def with_opponent(gender: str, row: dict, names_by_team: dict) -> dict:
-        opponent_id, cup_id = row.pop("opponent_id"), row.pop("cup_id")
-        key = (opponent_id, gender)
-        names = _names_by_cup([cup_id], names_by_team.get(key, {}), *current[key])[str(cup_id)]
-        return {"opponent": {"team_id": opponent_id, **names, "cup_id": cup_id}, **row}
+
+def _with_opponent(current: dict, gender: str, row: dict, names_by_team: dict) -> dict:
+    opponent_id, cup_id = row.pop("opponent_id"), row.pop("cup_id")
+    key = (opponent_id, gender)
+    names = _names_by_cup([cup_id], names_by_team.get(key, {}), *current[key])[str(cup_id)]
+    return {"opponent": {"team_id": opponent_id, **names, "cup_id": cup_id}, **row}
+
+
+def _split_views(current: dict, gender: str, record: dict, season_names: dict) -> dict:
+    return {
+        "seasons": [
+            {"cup_id": s["cup_id"], "rows": [_with_opponent(current, gender, r, season_names) for r in s["rows"]]}
+            for s in record["seasons"]
+        ],
+        "all_time": [_with_opponent(current, gender, r, {}) for r in record["all_time"]],
+    }
+
+
+def _season_range(seasons_by_cup: dict[int, str], counted: set[int]) -> dict:
+    return {
+        "first_season": seasons_by_cup[min(counted)] if counted else None,
+        "last_season": seasons_by_cup[max(counted)] if counted else None,
+    }
+
+
+def _team_opponents_payload(conn: sqlite3.Connection) -> dict:
+    seasons_by_cup = {s["cup_id"]: s["name"] for s in _seasons_payload(conn)["seasons"]}
+    season_names = _season_names_by_team(conn)
+    current = _current_team_names(conn)
 
     teams = []
     counted: set[int] = set()
@@ -190,17 +212,41 @@ def _team_opponents_payload(conn: sqlite3.Connection) -> dict:
         records, counted_cups = compute_team_records(scopes)
         counted |= counted_cups
         for team_id, record in sorted(records.items()):
-            seasons = [
-                {"cup_id": s["cup_id"], "rows": [with_opponent(gender, r, season_names) for r in s["rows"]]}
-                for s in record["seasons"]
-            ]
-            teams.append({"team_id": team_id, "group": group, "seasons": seasons,
-                          "all_time": [with_opponent(gender, r, {}) for r in record["all_time"]]})
-    return {
-        "first_season": seasons_by_cup[min(counted)] if counted else None,
-        "last_season": seasons_by_cup[max(counted)] if counted else None,
-        "teams": teams,
-    }
+            teams.append({"team_id": team_id, "group": group,
+                          **_split_views(current, gender, record, season_names)})
+    return {**_season_range(seasons_by_cup, counted), "teams": teams}
+
+
+def _player_opponents_payload(conn: sqlite3.Connection, games: dict[tuple[int, str], dict[int, Game]]) -> dict:
+    seasons_by_cup = {s["cup_id"]: s["name"] for s in _seasons_payload(conn)["seasons"]}
+    season_names = _season_names_by_team(conn)
+    current = _current_team_names(conn)
+    players = []
+    counted: set[int] = set()
+    for gender, group in GROUP_BY_GENDER.items():
+        scopes = []
+        unknown: set[int] = set()
+        last_cup: dict[int, int] = {}
+        for cup_id in seasons_by_cup:
+            ranked_ids = [r["team_id"] for r in _group_standings(conn, cup_id, gender)]
+            appearances = []
+            for game in games.get((cup_id, gender), {}).values():
+                last_cup[game.match.home_team_id] = last_cup[game.match.away_team_id] = cup_id
+                for row in (*game.home, *game.away):
+                    opponent_id = game.match.opponent_of(row["team_id"])
+                    if (opponent_id, gender) not in current:
+                        unknown.add(opponent_id)
+                        continue
+                    appearances.append((row["player_id"], row["team_id"], opponent_id, row))
+            scopes.append((cup_id, [t for t in ranked_ids if (t, gender) in current], appearances))
+        if unknown:
+            logger.warning("對各隊數據略過 teams 沒有的 team_id：%s %s", group, sorted(unknown))
+        records, counted_cups = compute_player_splits(scopes, last_cup)
+        counted |= counted_cups
+        for player_id, record in records.items():
+            players.append({"player_id": player_id, "group": group,
+                            **_split_views(current, gender, record, season_names)})
+    return {**_season_range(seasons_by_cup, counted), "players": sorted(players, key=lambda p: p["player_id"])}
 
 
 def parse_round_name(round_name: str | None) -> tuple[str | None, int | None]:
@@ -721,6 +767,7 @@ def export_site_data(
         _write_json(out_dir / "players.json", _players_payload(conn))
         lookup = MatchLookup.load(conn)
         games = load_games(conn, lookup)
+        _write_json(out_dir / "player_opponents.json", _player_opponents_payload(conn, games))
         _write_json(out_dir / "player_advanced.json", _player_advanced_payload(conn, games))
         _write_json(out_dir / "rosters.json", _rosters_payload(conn))
         _write_json(out_dir / "box_scores.json", _box_scores_payload(conn, games))

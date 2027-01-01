@@ -1,7 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { findAdvanced, findDistribution, inPrPool, playerGameLog } from '#lib/advanced.js';
 import { parseId, requireSeasonGroup } from '#lib/route.js';
-import { boxScores, playerAdvanced } from '#lib/server/data.js';
+import { playerOpponents } from '#lib/playerOpponents.js';
+import { boxScores, playerAdvanced, playerOpponentSplits } from '#lib/server/data.js';
 import { findPlayerSeason, matchesFor, playerEntries } from '#lib/site.js';
 import type { EntryGenerator, PageServerLoad } from './$types';
 
@@ -24,6 +25,7 @@ export const load: PageServerLoad = ({ params }) => {
 		team: found.team,
 		advanced: advanced ?? null,
 		distribution: distribution ?? null,
+		opponents: playerOpponents(playerOpponentSplits, season.cup_id, group, found.player.player_id),
 		gameLog: playerGameLog(boxScores, matchesFor(season.cup_id, group), season.cup_id, group, found.player.player_id)
 	};
 };
