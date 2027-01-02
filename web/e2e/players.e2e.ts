@@ -13,7 +13,8 @@ import {
 	switchGroup,
 	expect,
 	skipIf,
-	test
+	test,
+	expectNoPageOverflow
 } from './helpers.js';
 
 type Season = {
@@ -47,8 +48,6 @@ function firstListedPlayer(registered: Player[]) {
 				(a.name ?? '').localeCompare(b.name ?? '', 'zh-Hant')
 		)[0];
 }
-const noOverflow = (page: Page) =>
-	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const moreButton = (page: Page) =>
 	page.getByRole('navigation', { name: '主要分頁' }).getByRole('button', { name: '更多' });
 
@@ -60,7 +59,7 @@ test('導覽「球員」到球員列表', async ({ page }) => {
 	await expect(page).toHaveURL(`${BASE}/${current}/men/players/`);
 	await expect(moreButton(page)).toHaveAttribute('aria-current', 'page');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('球員');
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('列表第一張球員卡進球員頁：球員資料與本季數據', async ({ page }) => {
@@ -84,7 +83,7 @@ test('列表第一張球員卡進球員頁：球員資料與本季數據', async
 		await expect(page.locator('dl.profile dt', { hasText: label })).toBeVisible();
 	}
 	await expect(page.getByRole('heading', { level: 2, name: '本季數據' })).toBeVisible();
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 	await expect(moreButton(page)).toHaveAttribute('aria-current', 'page');
 });
 
@@ -165,7 +164,7 @@ test('2024-25 球員列表依資料顯示', async ({ page }) => {
 	} else {
 		await expect(page.locator('ul.players li').first()).toBeVisible();
 	}
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('球隊頁的球員卡連到球員頁', async ({ page }) => {

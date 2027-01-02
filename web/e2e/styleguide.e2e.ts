@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test } from './helpers.js';
+import { expect, test, expectNoPageOverflow } from './helpers.js';
 
 const BASE = '';
 const URL = `${BASE}/styleguide/`;
@@ -13,10 +13,7 @@ test.describe('淺色', () => {
 	test('標題、無橫向捲動、正文字級', async ({ page }) => {
 		await page.goto(URL);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('樣式指南');
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 		const size = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
 		expect(size).toBeGreaterThanOrEqual(16);
 	});

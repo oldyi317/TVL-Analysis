@@ -1,4 +1,4 @@
-import { BASE, expect, test } from './helpers.js';
+import { BASE, expect, test, expectNoPageOverflow } from './helpers.js';
 
 test('總得分榜展開後可讀出三項分數，各寬度分項都在同一行、看得到完整長姓名', async ({ page }) => {
 	await page.goto(`${BASE}/2024-25/women/leaders/`);
@@ -17,6 +17,6 @@ test('總得分榜展開後可讀出三項分數，各寬度分項都在同一�
 		const fullName = row.getByText(name, { exact: true });
 		await expect(fullName).toBeVisible();
 		expect(await fullName.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+		await expectNoPageOverflow(page, { width });
 	}
 });

@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { BASE, currentMatches, currentSeason as current, findSeason, expect, test } from './helpers.js';
+import {
+	BASE,
+	currentMatches,
+	currentSeason as current,
+	findSeason,
+	expect,
+	test,
+	expectNoPageOverflow
+} from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
 const menMatches = currentMatches('men', { requireGroup: true });
@@ -75,8 +83,5 @@ test('桌面側欄導覽七個項目，點球隊到球隊頁', async ({ page }) 
 
 test('首頁沒有橫向溢位', async ({ page }) => {
 	await page.goto(`${BASE}/${current}/men/`);
-	const overflow = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflow).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });

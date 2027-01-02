@@ -1,5 +1,15 @@
 import { type Page } from '@playwright/test';
-import { BASE, currentSeason, findSeason, readJson, seasonsData, skipIf, expect, test } from './helpers.js';
+import {
+	BASE,
+	currentSeason,
+	findSeason,
+	readJson,
+	seasonsData,
+	skipIf,
+	expect,
+	test,
+	expectNoPageOverflow
+} from './helpers.js';
 
 type Adv = {
 	player_id: number;
@@ -57,9 +67,7 @@ test('進階數據預設收合，展開後有 PR 值與兩個圖表', async ({ p
 	const table = page.getByRole('table', { name: 'PR 值' });
 	await expect(table.getByRole('row', { name: /攻擊成功率/ })).toBeVisible();
 	await expect(page.locator('[role="img"]')).toHaveCount(2);
-	expect(
-		await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-	).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('同位置分佈切換指標後圖表會重畫', async ({ page }) => {
@@ -241,9 +249,7 @@ test('趨勢表格包含最新一場數值，切換指標後摘要與表格同�
 	await expect(table).toHaveAccessibleName('逐場趨勢：攻擊成功率');
 	await expect(table.getByRole('columnheader', { name: '攻擊成功率' })).toBeVisible();
 	await expect(section.getByRole('img')).toHaveAttribute('aria-label', /攻擊成功率逐場趨勢折線圖：共 \d+ 場，最新一場/);
-	expect(
-		await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-	).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('整季技術統計全為 0 的球員：寫尚無上場紀錄，逐場趨勢也不畫圖', async ({ page }) => {

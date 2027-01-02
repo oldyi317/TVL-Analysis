@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Locator } from '@playwright/test';
-import { BASE, findSeason, readJson, seasonsData, skipIf, expect, test } from './helpers.js';
+import { BASE, findSeason, readJson, seasonsData, skipIf, expect, test, expectNoPageOverflow } from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
 type StatCell = {
@@ -108,10 +108,7 @@ test.describe('手機', () => {
 		}
 		await expect(table.locator('tbody tr.main').first().locator('.pos')).toBeVisible();
 
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 
 	test('沒有單場數據的賽事顯示提示', async ({ page }) => {
@@ -144,7 +141,7 @@ test.describe('手機', () => {
 		for (const item of [menGame!, womenGame!, fiveSetGame!]) {
 			await page.goto(`${BASE}/${item.season}/${item.group}/matches/${item.game.game_id}/`);
 
-			const [headings, sourcesData, metricsData, boxSums, setsTexts, overflow] = await Promise.all([
+			const [headings, sourcesData, metricsData, boxSums, setsTexts] = await Promise.all([
 				page.locator('main h2').allTextContents(),
 				readComparisonTable(page.getByRole('table', { name: '得分來源' })),
 				readComparisonTable(page.getByRole('table', { name: '球隊指標' })),
@@ -160,8 +157,7 @@ test.describe('手機', () => {
 						return sums;
 					})
 				),
-				page.locator('.sets-table tr.total td').allTextContents(),
-				page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+				page.locator('.sets-table tr.total td').allTextContents()
 			]);
 
 			expect(headings.slice(0, 4)).toEqual(['逐局比分', '賽後對戰比較', '單場前三名', '單場數據']);
@@ -197,7 +193,9 @@ test.describe('手機', () => {
 				expect(sourceByHeader.get(label)).toEqual([String(homeSum), String(awaySum)]);
 			}
 
-			expect(overflow).toBeLessThanOrEqual(0);
+			await expectNoPageOverflow(page, {
+				label: `${item.season}/${item.group}/${item.game.game_id}`
+			});
 		}
 	});
 
@@ -271,7 +269,7 @@ test.describe('手機', () => {
 		for (const item of [womenGame, oldSeasonGame, menGame]) {
 			await page.goto(`${BASE}/${item.season}/${item.group}/matches/${item.game.game_id}/`);
 
-			const [boxSides, topEntries, overflow] = await Promise.all([
+			const [boxSides, topEntries] = await Promise.all([
 				page.getByRole('table', { name: /單場數據$/ }).evaluateAll((tables) =>
 					tables.map((table) => {
 						const team = table.getAttribute('aria-label')!.replace(/ 單場數據$/, '');
@@ -306,8 +304,7 @@ test.describe('手機', () => {
 								}
 							] as const
 					)
-				),
-				page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+				)
 			]);
 
 			expect(boxSides).toHaveLength(2);
@@ -343,7 +340,9 @@ test.describe('手機', () => {
 				expect(actual.map(keyOf).sort()).toEqual(expected.map(keyOf).sort());
 			}
 
-			expect(overflow).toBeLessThanOrEqual(0);
+			await expectNoPageOverflow(page, {
+				label: `${item.season}/${item.group}/${item.game.game_id}`
+			});
 		}
 
 		// 點第一位球員名稱連到正確的球員頁

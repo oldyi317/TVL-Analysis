@@ -28,6 +28,84 @@ export function skipIf(condition: boolean, category: '季節' | '稀有樣本', 
 	test.skip(true, reason);
 }
 
+// 在瀏覽器裡跑，整段要自給自足：page.evaluate 只序列化這一個函式
+function findPageOverflow() {
+	const root = document.documentElement;
+	const width = root.clientWidth;
+	const overflow = root.scrollWidth - width;
+	if (overflow <= 0) return { overflow, width, culprits: [] };
+
+	const isContainingBlock = (style: CSSStyleDeclaration) =>
+		style.position !== 'static' ||
+		[style.transform, style.filter, style.perspective, style.translate, style.rotate, style.scale].some(
+			(value) => value !== 'none'
+		) ||
+		/layout|paint|strict|content/.test(style.contain) ||
+		/transform|perspective|filter/.test(style.willChange);
+	// 沿包含區塊往上走：absolute 元素和它的包含區塊之間的祖先裁不到它
+	const containingBlock = (el: Element) => {
+		let parent = el.parentElement;
+		if (getComputedStyle(el).position !== 'absolute') return parent;
+		while (parent && !isContainingBlock(getComputedStyle(parent))) parent = parent.parentElement;
+		return parent;
+	};
+	const clipped = (el: Element) => {
+		for (let node: Element | null = el; node && node !== document.body;) {
+			if (getComputedStyle(node).position === 'fixed') return true;
+			const block: Element | null = containingBlock(node);
+			if (!block || block === document.body || block === root) return false;
+			if (getComputedStyle(block).overflowX !== 'visible') return true;
+			node = block;
+		}
+		return false;
+	};
+	const offenders = Array.from(document.body.querySelectorAll('*')).filter((el) => {
+		const rect = el.getBoundingClientRect();
+		return rect.width > 0 && rect.right + window.scrollX > width + 0.5 && !clipped(el);
+	});
+	const offending = new Set(offenders);
+	// 只留最內層：外層容器常是被裡面的東西撐寬的
+	const culprits = offenders
+		.filter((el) => !offenders.some((other) => other !== el && el.contains(other)))
+		.slice(0, 8)
+		.map((el) => {
+			const rect = el.getBoundingClientRect();
+			const round = (n: number) => Math.round(n * 10) / 10;
+			const name = (el.getAttribute('class') ?? '').slice(0, 60);
+			const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+			const ancestors: string[] = [];
+			for (let up = el.parentElement; up && ancestors.length < 3; up = up.parentElement) {
+				if (offending.has(up)) {
+					ancestors.push([up.localName, ...Array.from(up.classList).slice(0, 1)].join('.'));
+				}
+			}
+			const path = ancestors.length ? `（在 ${ancestors.join(' › ')} 裡）` : '';
+			return `<${el.localName} class="${name}"> 右緣 ${round(rect.right + window.scrollX)}px、寬 ${round(rect.width)}px：${text}${path}`;
+		});
+	return { overflow, width, culprits };
+}
+
+// box 讓報告的位置指到呼叫它的那一行
+export async function expectNoPageOverflow(page: Page, { label, width }: { label?: string; width?: number } = {}) {
+	await test.step(
+		'整頁不橫向溢出',
+		async () => {
+			const found = await page.evaluate(findPageOverflow);
+			const prefix = label ? `${label}：` : '';
+			if (width !== undefined) {
+				const mismatch = `${prefix}版面寬 ${found.width}px，預期 ${width}px（不是溢出，檢查 viewport meta 與 CSS）`;
+				expect(found.width, mismatch).toBe(width);
+			}
+			const message = [
+				`${prefix}整頁橫向溢出 ${found.overflow}px（畫面寬 ${found.width}px）`,
+				...(found.culprits.length ? found.culprits : ['沒有元素的右緣超出畫面（可能是文字、偽元素或外距撐寬）'])
+			].join('\n');
+			expect(found.overflow, message).toBeLessThanOrEqual(0);
+		},
+		{ box: true }
+	);
+}
+
 export const BASE = '';
 export const OLD_CUP = 20;
 export const OLD_SEASON = '2024-25';

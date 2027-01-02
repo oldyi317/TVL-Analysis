@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { BASE, expect, test } from './helpers.js';
+import { BASE, expect, test, expectNoPageOverflow } from './helpers.js';
 
 const NAME = '對各隊數據';
 const SEASON = '2025-26';
@@ -35,13 +35,11 @@ const stat = (page: Page, opponent: string, label: string) =>
 		.filter({ has: page.locator('dt').getByText(label, { exact: true }) });
 const cardTexts = (page: Page) => cards(page).getByRole('listitem').allInnerTexts();
 
-// 整頁超出幾像素，以及卡片與每一格裡超出最多的那一個
-const overflow = async (page: Page) => ({
-	page: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-	card: await cards(page).evaluate((list) =>
+// 卡片與每一格裡超出最多的那一個超出幾像素
+const cardOverflow = (page: Page) =>
+	cards(page).evaluate((list) =>
 		Math.max(...Array.from(list.querySelectorAll('li, dt, dd'), (e) => e.scrollWidth - e.clientWidth))
-	)
-});
+	);
 
 async function expectView(page: Page, view: 'season' | 'all') {
 	await expect(button(page, SEASON)).toHaveAttribute('aria-pressed', String(view === 'season'));
@@ -128,10 +126,12 @@ test('375px 寬的過去賽季球員頁，兩種檢視都不橫向溢出', async
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto(PLAYER);
 	await expect(cards(page)).toBeVisible();
-	expect(await overflow(page)).toEqual({ page: 0, card: 0 });
+	await expectNoPageOverflow(page);
+	expect(await cardOverflow(page)).toBe(0);
 	await button(page, '歷年累計').click();
 	await expectView(page, 'all');
-	expect(await overflow(page)).toEqual({ page: 0, card: 0 });
+	await expectNoPageOverflow(page);
+	expect(await cardOverflow(page)).toBe(0);
 });
 
 test('寬版是一張十一欄的表、沒有卡片，兩種檢視都不橫向溢出', async ({ page }) => {

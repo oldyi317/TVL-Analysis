@@ -1,4 +1,4 @@
-import { BASE, currentSeason as current, expect, test } from './helpers.js';
+import { BASE, currentSeason as current, expect, test, expectNoPageOverflow } from './helpers.js';
 
 const URL = `${BASE}/${current}/men/standings/`;
 const EXTENDED_NOTE = '延長局：一局打到超過 25 分（第五局超過 15 分）才分出勝負，只計例行賽。';
@@ -21,10 +21,7 @@ test.describe('手機', () => {
 		await expect(detail).toContainText('近五場');
 		await expect(detail).toContainText('勝率');
 
-		const overflow = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflow).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 
 	test('延長局欄不出現，小註看得到，展開明細有延長局', async ({ page }) => {
