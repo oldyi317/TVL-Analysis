@@ -28,7 +28,7 @@
 - 程式保持簡單：解決眼前這張票的需求，票沒要求的參數、抽象、設定留到真的需要時再加。
 - 註解與 docstring 只寫程式本身看不出來的事（原因、限制、踩過的雷）。
 - 函式小而專注；early return 優於巢狀條件。
-- 縮排沿用檔案既有風格。`web/` 的排版由 prettier 決定（設定在 `web/.prettierrc`）：在 `web/` 下 `npm run lint` 檢查、`npm run format` 修。
+- 縮排沿用檔案既有風格。`web/` 的排版由 prettier 決定（設定在 `web/.prettierrc`）：在 `web/` 下 `npm run lint` 檢查、`npm run format` 修。Python 只過 `ruff check`，不跑 `ruff format`：它沒有接進 `verify.sh` 與 CI，現有的檔大多不符。
 
 ## Shell 腳本
 
