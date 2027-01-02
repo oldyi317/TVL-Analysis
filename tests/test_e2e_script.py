@@ -24,7 +24,7 @@ def _setup_e2e(tmp_path: Path, npx_body: str) -> tuple[list[str], dict]:
     """把 e2e.sh 與它呼叫的檔案複製到 tmp_path，npx 換成假的。回傳命令與環境。"""
     scripts = tmp_path / "scripts"
     scripts.mkdir()
-    for name in ("e2e.sh", "busy-warning.sh", "e2e_profile.py", "isolated-net.sh"):
+    for name in ("e2e.sh", "busy-warning.sh", "e2e_profile.py", "isolated-net.sh", "machine-lock.sh"):
         shutil.copy(ROOT / "scripts" / name, scripts / name)
     (tmp_path / "web" / "build").mkdir(parents=True, exist_ok=True)
     bin_dir = tmp_path / "bin"

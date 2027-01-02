@@ -247,3 +247,11 @@ def setup_fake_gh(tmp_path, monkeypatch, routes):
     monkeypatch.setenv("GH_LOG", str(log_path))
     monkeypatch.setenv("GH_ROUTES", str(routes_path))
     return log_path
+
+
+@pytest.fixture(autouse=True)
+def _own_machine_lock(tmp_path, monkeypatch):
+    # verify.sh 拿著真的全機鎖跑 pytest：不隔開的話，跑腳本的測試會去排那把鎖
+    monkeypatch.setenv("MACHINE_HEAVY_LOCK", str(tmp_path / "machine-heavy.lock"))
+    for name in ("SKIP", "WAIT_SECONDS", "REPORT_SECONDS"):
+        monkeypatch.delenv(f"MACHINE_HEAVY_LOCK_{name}", raising=False)
