@@ -13,7 +13,8 @@ import {
 	topBar,
 	expect,
 	skipIf,
-	test
+	test,
+	expectNoPageOverflow
 } from './helpers.js';
 import { type Locator, type Page } from '@playwright/test';
 import { isPlayed } from '../src/lib/match.js';
@@ -44,10 +45,7 @@ test('列表依月份分段、每張卡是連結、無橫向捲動', async ({ pa
 	expect(await cards.count()).toBe(menMatches.length);
 	await expect(cards.first()).toContainText(first.date);
 
-	const overflow = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflow).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('月份跳轉：點最後一個月，該段標題進入畫面且 chip 標為當前', async ({ page }) => {
@@ -138,10 +136,7 @@ test('未開打賽事頁：賽前對戰比較的蝴蝶長條、以表格檢視�
 	const table = frame.getByRole('table', { name: PREGAME });
 	await expect(table.getByRole('row')).toHaveCount(7);
 	await expect(page.getByText(/^本季(交手 \d+ 場|尚未交手)/)).toBeVisible();
-	const overflow = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflow).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('已開打賽事頁不出現賽前對戰比較', async ({ page }) => {

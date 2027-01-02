@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Locator } from '@playwright/test';
-import { BASE, readJson, seasonsData, skipIf, expect, test } from './helpers.js';
+import { BASE, readJson, seasonsData, skipIf, expect, test, expectNoPageOverflow } from './helpers.js';
 
 const entries = readJson('leaders').leaders;
 const seasonName = (cup: number) => seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
@@ -53,14 +53,10 @@ for (const group of ['men', 'women']) {
 				await expect(expand).toHaveAttribute('aria-expanded', 'true');
 			}
 			await expect(first.getByRole('link', { name: longest.name, exact: true })).toBeVisible();
-			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-			).toBeLessThanOrEqual(0);
+			await expectNoPageOverflow(page);
 			await page.getByRole('button', { name: '比率榜', exact: true }).click();
 			await expect(page.getByRole('navigation', { name: '比率榜項目' }).getByRole('link')).toHaveCount(11);
-			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-			).toBeLessThanOrEqual(0);
+			await expectNoPageOverflow(page);
 		});
 
 		test(`${group === 'men' ? '男' : '女'}子組寬 ${width}px：比率榜長姓名完整顯示`, async ({ page }) => {
@@ -83,9 +79,7 @@ for (const group of ['men', 'women']) {
 				await expect(rateExpand).toHaveAttribute('aria-expanded', 'true');
 			}
 			await expect(rateCard.getByRole('link', { name: rateLongest.name, exact: true })).toBeVisible();
-			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-			).toBeLessThanOrEqual(0);
+			await expectNoPageOverflow(page);
 		});
 	}
 }
@@ -142,7 +136,7 @@ test('各寬度下稱號榜每一列的姓名完整顯示或至少留五個字�
 				expect(row.tagOverflow, `${where}的標籤超出球員欄的寬度`).toBeLessThanOrEqual(0);
 			}
 		}
-		expect(await page.evaluate(() => document.documentElement.scrollWidth), `寬 ${width}px 的頁寬`).toBe(width);
+		await expectNoPageOverflow(page, { width });
 	}
 });
 
@@ -339,8 +333,6 @@ for (const [cup, group] of [
 		const table = frame.getByRole('table', { name: '量率散點：舉球' });
 		await expect(table.getByRole('columnheader', { name: '舉球到位率' })).toBeVisible();
 		await expect(table.getByRole('row')).toHaveCount(points.length + 1);
-		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-		).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 }

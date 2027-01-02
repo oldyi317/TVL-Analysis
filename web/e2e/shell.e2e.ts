@@ -15,7 +15,8 @@ import {
 	switchSeason,
 	topBar,
 	expect,
-	test
+	test,
+	expectNoPageOverflow
 } from './helpers.js';
 import { isPlayed } from '../src/lib/match.js';
 
@@ -209,7 +210,7 @@ test.describe('手機頂部列', () => {
 		await page.setViewportSize({ width: 320, height: 700 });
 		await page.goto(`${group}/`);
 		await expect(topBar(page)).toBeVisible();
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+		await expectNoPageOverflow(page, { width: 320 });
 		const last = (await seasonButton(page).boundingBox())!;
 		expect(last.x + last.width).toBeLessThanOrEqual(320);
 	});

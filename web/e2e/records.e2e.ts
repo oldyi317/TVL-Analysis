@@ -10,7 +10,8 @@ import {
 	switchGroup,
 	skipIf,
 	expect,
-	test
+	test,
+	expectNoPageOverflow
 } from './helpers.js';
 
 const entries = readJson('records').records;
@@ -173,8 +174,6 @@ test('手機寬度沒有橫向溢位', async ({ page }) => {
 	await page.setViewportSize({ width: 360, height: 800 });
 	for (const path of ['men/', 'women/', 'men/cumulative/', 'women/cumulative/', 'men/match/', 'women/match/']) {
 		await page.goto(`${BASE}/records/${path}`);
-		expect(
-			await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-		).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page, { label: path });
 	}
 });

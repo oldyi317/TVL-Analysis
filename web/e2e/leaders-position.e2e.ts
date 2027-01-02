@@ -1,4 +1,4 @@
-import { BASE, readJson, seasonsData, skipIf, switchGroup, expect, test } from './helpers.js';
+import { BASE, readJson, seasonsData, skipIf, switchGroup, expect, test, expectNoPageOverflow } from './helpers.js';
 
 const entries = readJson('leaders').leaders;
 const seasonName = (cup: number) => seasonsData.seasons.find((s: { cup_id: number }) => s.cup_id === cup).name;
@@ -70,9 +70,7 @@ test('無法辨識的參數顯示全部且不報錯，320px 寬度不橫向溢�
 	expect(errors).toEqual([]);
 
 	await page.setViewportSize({ width: 320, height: 900 });
-	expect(
-		await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-	).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('量率散點依所選位置篩選', async ({ page }) => {

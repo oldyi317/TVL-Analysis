@@ -12,7 +12,8 @@ import {
 	skipIf,
 	switchGroup,
 	test,
-	topBar
+	topBar,
+	expectNoPageOverflow
 } from './helpers.js';
 
 type WeekSummary = {
@@ -548,18 +549,12 @@ test('手機寬度 390x844 展開前後無橫向溢位，且淺色與深色模�
 	const section = venuesRegion(page);
 	await expect(section).toBeVisible();
 
-	const overflowBefore = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflowBefore).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 
 	await section.getByRole('button', { name: `全部 ${totalWeeks} 週` }).click();
 	await section.locator('details.text-list > summary').click();
 
-	const overflowAfter = await page.evaluate(
-		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-	);
-	expect(overflowAfter).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 
 	const card = section.locator('.venue-card');
 	await page.emulateMedia({ colorScheme: 'light' });
@@ -953,10 +948,8 @@ for (const [width, height] of [
 			await weekRows.nth(i).click();
 			await waitForMapSettled(map);
 
-			const overflowWeek = await page.evaluate(
-				() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-			);
-			expect(overflowWeek).toBeLessThanOrEqual(0);
+			const week = (await weekRows.nth(i).innerText()).replace(/\s+/g, ' ');
+			await expectNoPageOverflow(page, { label: week });
 
 			const labelLoc = map.locator('.dot-label');
 			const labelCount = await labelLoc.count();
@@ -981,10 +974,7 @@ for (const [width, height] of [
 
 		await section.getByRole('group', { name: '比賽週清單' }).getByRole('button', { name: '整季', exact: true }).click();
 		await expect(map.locator('.dot-label')).toHaveCount(0);
-		const overflowAll = await page.evaluate(
-			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
-		);
-		expect(overflowAll).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 }
 

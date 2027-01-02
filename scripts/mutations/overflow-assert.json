@@ -1,0 +1,62 @@
+[
+	{
+		"name": "不排除 fixed",
+		"file": "web/e2e/helpers.ts",
+		"old": "if (getComputedStyle(node).position === 'fixed') return true;",
+		"new": ""
+	},
+	{
+		"name": "不看祖先的 overflow-x",
+		"file": "web/e2e/helpers.ts",
+		"old": "if (getComputedStyle(block).overflowX !== 'visible') return true;",
+		"new": ""
+	},
+	{
+		"name": "absolute 的包含區塊直接當成父元素",
+		"file": "web/e2e/helpers.ts",
+		"old": "if (getComputedStyle(el).position !== 'absolute') return parent;",
+		"new": "return parent;"
+	},
+	{
+		"name": "包含區塊不認 transform、filter 等屬性",
+		"file": "web/e2e/helpers.ts",
+		"old": "style.position !== 'static' ||\n",
+		"new": "style.position !== 'static' || false &&\n"
+	},
+	{
+		"name": "上限 8 改 9",
+		"file": "web/e2e/helpers.ts",
+		"old": ".slice(0, 8)",
+		"new": ".slice(0, 9)"
+	},
+	{
+		"name": "不篩最內層",
+		"file": "web/e2e/helpers.ts",
+		"old": ".filter((el) => !offenders.some((other) => other !== el && el.contains(other)))",
+		"new": ""
+	},
+	{
+		"name": "拿掉 0.5px 容差",
+		"file": "web/e2e/helpers.ts",
+		"old": "width + 0.5 &&",
+		"new": "width &&"
+	},
+	{
+		"name": "不附祖先路徑",
+		"file": "web/e2e/helpers.ts",
+		"old": "${text}${path}`",
+		"new": "${text}`"
+	},
+	{
+		"name": "給了 width 也不比版面寬",
+		"file": "web/e2e/helpers.ts",
+		"old": "expect(found.width, mismatch).toBe(width);",
+		"new": ""
+	},
+	{
+		"name": "label 不印",
+		"file": "web/e2e/helpers.ts",
+		"old": "const prefix = label ? `${label}：` : '';",
+		"new": "const prefix = '';"
+	}
+]

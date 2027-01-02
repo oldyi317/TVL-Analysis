@@ -16,7 +16,8 @@ import {
 	topBar,
 	expect,
 	skipIf,
-	test
+	test,
+	expectNoPageOverflow
 } from './helpers.js';
 
 type Team = {
@@ -72,14 +73,12 @@ const standingOf = (cup: number, group: string, teamId: number): Standing | unde
 	standings
 		.find((s: { cup_id: number; group: string }) => s.cup_id === cup && s.group === group)
 		?.rows.find((r: Standing) => r.team_id === teamId);
-const noOverflow = (page: import('@playwright/test').Page) =>
-	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test('當季男子組列表：現役隊整列可點', async ({ page }) => {
 	await page.goto(`${BASE}/${current}/men/teams/`);
 	const active = menIn(currentCup).filter((t) => t.is_active);
 	await expect(page.getByRole('main').getByRole('listitem').getByRole('link')).toHaveCount(active.length);
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('2024-25 男子組列表：非現役隊也整列可點', async ({ page }) => {
@@ -88,7 +87,7 @@ test('2024-25 男子組列表：非現役隊也整列可點', async ({ page }) =
 	expect(all.some((t) => !t.is_active)).toBe(true);
 	await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(all.length);
 	await expect(page.getByRole('main').getByRole('listitem').getByRole('link')).toHaveCount(all.length);
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('2024-25 男子組球隊頁：點進非現役隊，看到名單', async ({ page }) => {
@@ -100,7 +99,7 @@ test('2024-25 男子組球隊頁：點進非現役隊，看到名單', async ({ 
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(team.name);
 	const latest = latestWeekOf(OLD_CUP, 'men', team.team_id)!;
 	await expect(page.locator('ul.players li')).toHaveCount(latest.players.length);
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 });
 
 test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
@@ -151,7 +150,7 @@ test('球隊頁：戰績、賽事、週登錄', async ({ page }) => {
 	assert.ok(latest, '該隊在該季沒有週登錄');
 	await expect(page.locator('.week')).toContainText(latest.week_label);
 	await expect(page.locator('ul.players li')).toHaveCount(latest.players.length);
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 
 	await page.locator('.card-link').first().click();
 	await expect(page).toHaveURL(new RegExp(`/${season}/men/matches/\\d+/$`));
@@ -330,7 +329,7 @@ for (const [label, cup, group] of [
 			await expect(table.getByRole('columnheader', { name: header, exact: true })).toBeVisible();
 		}
 		expect(await table.locator('tbody tr').first().locator('td').allInnerTexts()).toEqual(perSetFirstRowValues);
-		expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 
 	test(`球隊頁進階數據（${label}）：每局與場均得分結論隨切換更新`, async ({ page }) => {
@@ -374,7 +373,7 @@ for (const [label, cup, group] of [
 		await expect(table.getByRole('columnheader', { name: '攻擊成功率' })).toBeVisible();
 		await expect(table.getByRole('row')).toHaveCount(scope.teams.length + 1);
 		await expect(table.getByRole('rowheader').first()).toContainText('（本隊）');
-		expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 }
 
@@ -397,7 +396,7 @@ for (const [label, cup, group] of [
 		const table = frame.getByRole('table', { name: SOURCES_CHART });
 		await expect(table.getByRole('columnheader', { name: '對手失誤得分' })).toBeVisible();
 		await expect(table.getByRole('rowheader').first()).toContainText('（本隊）');
-		expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 }
 
@@ -426,7 +425,7 @@ for (const [label, cup, group] of [
 		const table = frame.getByRole('table', { name: TREND_CHART });
 		await expect(table.getByRole('columnheader', { name: '對手' })).toBeVisible();
 		await expect(table.getByRole('row')).toHaveCount(team.trend.length + 1);
-		expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+		await expectNoPageOverflow(page);
 	});
 
 	test(`球隊頁進階數據（${label}）：近 3 場每局攔網`, async ({ page }) => {
@@ -737,10 +736,10 @@ test('375px 寬的過去賽季球隊頁有對各隊戰績，兩種檢視都不�
 	const [team] = menIn(OLD_CUP);
 	await page.goto(`${BASE}/${OLD_SEASON}/men/teams/${team.team_id}/`);
 	await expect(versusTable(page)).toBeVisible();
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 	await versusButton(page, '歷年累計').click();
 	await expectView(page, OLD_SEASON, 'all');
-	expect(await noOverflow(page)).toBeLessThanOrEqual(0);
+	await expectNoPageOverflow(page);
 	const cardOverflow = await versusTable(page).evaluate(
 		(t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth
 	);

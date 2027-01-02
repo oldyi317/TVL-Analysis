@@ -1,4 +1,4 @@
-import { BASE, expect, test } from './helpers.js';
+import { BASE, expect, test, expectNoPageOverflow } from './helpers.js';
 
 // 三場都有接發球、防守與舉球次數，可與單場頁逐欄比對到位／總數。
 const samples = [
@@ -44,11 +44,7 @@ test('中間寬度可讀主客場、總決賽與黃金決勝局標記，整頁�
 		for (const tag of ['主場', '總決賽', '黃金決勝局']) {
 			await expect(row.getByText(tag, { exact: true })).toBeVisible();
 		}
-		const sizes = await page.evaluate(() => [
-			document.documentElement.clientWidth,
-			document.documentElement.scrollWidth
-		]);
-		expect(sizes, `${width}px`).toEqual([width, width]);
+		await expectNoPageOverflow(page, { width });
 	}
 });
 
@@ -78,7 +74,7 @@ for (const { season, group, player, name, game } of samples) {
 		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 		await expect(detail.locator('dt')).toHaveText(['攻擊次數', '發球次數', '接發球', '防守', '舉球']);
 		const expandedValues = await detail.locator('dd').allTextContents();
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+		await expectNoPageOverflow(page, { width: 375 });
 		await toggle.click();
 		await expect(detail).toBeHidden();
 
