@@ -230,7 +230,7 @@ GitHub 寄來 daily-crawl 失敗的信，那次 run 的事件是 `schedule`、�
 
 間隔與等待只在同一個程序內算；每日更新的每一步是各自的程序。429 的回應實際有沒有帶 `Retry-After` 還沒看到過。
 
-賽事頁取樣（`match_page_sampler`）與比分對照紀錄（`score_recorder`）是量測用的，要看到官網原樣的回應，走的是不隔開、不重試的 `fetch_html_unpaced`：它們自己照表定的節奏取頁，拿到 429 就記成被擋。
+賽事頁取樣（`match_page_sampler`）與比分變化紀錄（`score_trace`）要看到官網原樣的回應，走的是不隔開、不重試的 `fetch_html_unpaced`：它們自己照表定的節奏取頁，拿到 429 就記成被擋。
 
 已知的缺口（#360 查出，沒有改）：
 
