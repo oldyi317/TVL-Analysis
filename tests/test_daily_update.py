@@ -26,6 +26,14 @@ if [ "$module" = "${FAKE_CHANGES_DB_ON:-}" ]; then echo changed >> data/db/tvl_d
 case " ${FAKE_FAILS_ON:-} " in *" $module "*) exit 1 ;; esac
 """
 
+# 替身 gh：記下參數；參數含 FAKE_GH_FAILS_ON 的那次呼叫回失敗
+FAKE_GH = """#!/usr/bin/env bash
+echo "$*" >> {log}
+if [ -n "${{FAKE_GH_FAILS_ON:-}}" ] && [[ "$*" == *"$FAKE_GH_FAILS_ON"* ]]; then exit 1; fi
+"""
+
+DEPLOY_THEN_CI = ["workflow run pages.yml --ref main", "workflow run ci.yml --ref main"]
+
 FULL_UPDATE_STEPS = [
     "src.etl.schedule_crawler",
     "src.etl.crawler",
@@ -49,7 +57,7 @@ def repo(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     _executable(bin_dir / "python", FAKE_PYTHON)
-    _executable(bin_dir / "gh", f'#!/usr/bin/env bash\necho "$*" >> {tmp_path / "gh.log"}\n')
+    _executable(bin_dir / "gh", FAKE_GH.format(log=tmp_path / "gh.log"))
 
     env = {
         key: value
@@ -117,14 +125,37 @@ def test_steps_see_taipei_time_when_system_timezone_is_utc(repo):
     assert [offset for offset, _ in repo.calls()] == ["+0800"] * len(FULL_UPDATE_STEPS)
 
 
-def test_changed_db_is_committed_pushed_and_triggers_site_build(repo):
+def test_changed_db_is_committed_pushed_and_triggers_site_build_then_ci(repo):
     result = repo.run(FAKE_CHANGES_DB_ON="src.etl.match_crawler", GH_TOKEN="token")
 
     assert result.returncode == 0, result.stderr
     assert repo.git("rev-list", "--count", "HEAD") == "2"
     assert repo.git("show", "--name-only", "--format=", "HEAD") == DB
     assert repo.git("rev-parse", "main", cwd=repo.origin) == repo.git("rev-parse", "HEAD")
-    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == ["workflow run pages.yml --ref main"]
+    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == DEPLOY_THEN_CI
+
+
+def test_ci_start_failure_does_not_fail_the_update(repo):
+    result = repo.run(FAKE_CHANGES_DB_ON="src.etl.match_crawler", GH_TOKEN="token", FAKE_GH_FAILS_ON="ci.yml")
+
+    assert result.returncode == 0, result.stderr
+    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == DEPLOY_THEN_CI
+    assert "啟動 ci.yml 失敗" in result.stderr
+
+
+def test_site_build_start_failure_still_fails_the_update(repo):
+    result = repo.run(FAKE_CHANGES_DB_ON="src.etl.match_crawler", GH_TOKEN="token", FAKE_GH_FAILS_ON="pages.yml")
+
+    assert result.returncode != 0
+    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == DEPLOY_THEN_CI[:1]
+
+
+def test_changed_db_without_token_starts_no_workflow(repo):
+    result = repo.run(FAKE_CHANGES_DB_ON="src.etl.match_crawler")
+
+    assert result.returncode == 0, result.stderr
+    assert repo.git("rev-list", "--count", "main", cwd=repo.origin) == "2"
+    assert not repo.gh_log.exists()
 
 
 def _assert_nothing_committed(repo):
@@ -254,7 +285,7 @@ def test_backup_backfills_commits_deploys_and_fails_when_db_changed(repo):
     assert repo.git("rev-list", "--count", "HEAD") == "2"
     assert repo.git("show", "--name-only", "--format=", "HEAD") == DB
     assert repo.git("rev-parse", "main", cwd=repo.origin) == repo.git("rev-parse", "HEAD")
-    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == ["workflow run pages.yml --ref main"]
+    assert repo.gh_log.read_text(encoding="utf-8").splitlines() == DEPLOY_THEN_CI
 
 
 def test_backup_backfills_and_fails_without_commit_when_db_unchanged(repo):

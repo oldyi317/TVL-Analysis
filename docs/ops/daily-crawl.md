@@ -289,3 +289,9 @@ RuntimeError: 找不到涵蓋 2026-10-24 的賽季，請在 sql/schema.sql 的 s
 登錄 3264 筆），runner 以 bot 身分 push `eca6f9b`；pages.yml 對該 sha **只有一個 `workflow_dispatch` 的 run**
 （https://github.com/oldyi317/TVL-Analysis/actions/runs/38666534435，成功部署），沒有 `push` 事件的 run，
 證實 GITHUB_TOKEN 的 push 不觸發 pages、腳本點火有效。
+
+## main 的 CI 失敗 issue
+
+`daily_update.sh` 觸發 `pages.yml` 之後也 `gh workflow run ci.yml --ref main`（啟動失敗只印訊息），不擋部署、事後檢查。
+有 job 失敗會開一張「main 的 CI 失敗」issue（手動對 main 觸發的 run 也一樣）。原因可能是新資料、main 上的程式或偶發：
+先重跑失敗的 job，通過就直接關掉；仍失敗才是真的壞了（之後每個 PR 的同一項檢查也會紅），看 log 分清是哪一邊，修好合併後關掉。
