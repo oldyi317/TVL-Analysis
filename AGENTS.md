@@ -26,7 +26,7 @@ bash scripts/ci-timings.sh [N]                   # 最近 N 次成功 CI 的 web
 bash scripts/trigger-check.sh [日期]              # 那一天每日更新在各預定時間點有沒有被比分服務準時啟動、晚幾秒；驗收或該有的 run 沒出現時跑
 python -m src.utils.delivery_metrics report [--since YYYY-MM] [--until YYYY-MM]  # 交付指標月報（2026-10 到當月，可指定起訖月份，台北時間切月，約 5 分鐘）；怎麼讀見 docs/ops/delivery-metrics.md
 python tests/test_vocabulary.py <檔…>              # 對任意檔查避免詞（含 Worker 這類英文專名）；文案、spec、票的草稿交給使用者或發出去之前先跑，單獨一個呼叫、讀完結果再發
-python scripts/mutate.py <清單.json> [--cwd web] [--copy] -- <測試命令…>  # 變異驗證：逐項改壞、跑測試、還原，印每一項有沒有被抓到（清單格式見腳本開頭，現成的清單在 scripts/mutations/；不加 --copy 會暫改產品程式，期間不要在同一個 worktree build；加了在複本裡跑，原 worktree 照常用）
+python scripts/mutate.py <清單.json> [--cwd web] [--copy] -- <測試命令…>  # 變異驗證：逐項改壞、跑測試、還原，印每一項有沒有被抓到（測試命令結束碼 1 才算抓到，其他非零印沒跑完；開跑前自己排隊拿機器鎖；清單格式見腳本開頭，現成的清單在 scripts/mutations/；不加 --copy 會暫改產品程式，期間不要在同一個 worktree build；加了在複本裡跑，原 worktree 照常用）
 bash scripts/publish-tickets.sh <目錄>            # 開 spec 與子票、掛 sub-issue 與阻擋邊（目錄格式見腳本開頭；DRY_RUN=1 可演練）
 ```
 

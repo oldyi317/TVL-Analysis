@@ -1,0 +1,68 @@
+[
+  {
+    "name": "拿掉排隊直接往下跑",
+    "file": "scripts/mutate.py",
+    "old": "\n    queue_for_machine_lock()\n",
+    "new": "\n"
+  },
+  {
+    "name": "排隊放在讀清單之前",
+    "file": "scripts/mutate.py",
+    "old": "    mutations = json.loads(Path(args.mutations).read_text(encoding=\"utf-8\"))\n    queue_for_machine_lock()\n",
+    "new": "    queue_for_machine_lock()\n    mutations = json.loads(Path(args.mutations).read_text(encoding=\"utf-8\"))\n"
+  },
+  {
+    "name": "記號不綁 pid（只看非空）",
+    "file": "scripts/mutate.py",
+    "old": "if os.environ.get(\"MUTATE_MACHINE_LOCK_PID\") == str(os.getpid()):",
+    "new": "if os.environ.get(\"MUTATE_MACHINE_LOCK_PID\"):"
+  },
+  {
+    "name": "函式庫載不到也照跑",
+    "file": "scripts/mutate.py",
+    "old": "\"$PWD\" && exec \"$@\"",
+    "new": "\"$PWD\"; exec \"$@\""
+  },
+  {
+    "name": "holder 檔的腳本名寫錯",
+    "file": "scripts/mutate.py",
+    "old": "machine_lock scripts/mutate.py \"$PWD\"",
+    "new": "machine_lock mutate.py \"$PWD\""
+  },
+  {
+    "name": "holder 檔的目錄寫錯",
+    "file": "scripts/mutate.py",
+    "old": "scripts/mutate.py \"$PWD\" && exec",
+    "new": "scripts/mutate.py /tmp && exec"
+  },
+  {
+    "name": "結束碼 2 也算抓到",
+    "file": "scripts/mutate.py",
+    "old": "elif code == 1:",
+    "new": "elif code != 0:"
+  },
+  {
+    "name": "被訊號結束照結束碼印",
+    "file": "scripts/mutate.py",
+    "old": "if code < 0 else f\"結束碼 {code}\"",
+    "new": "if code < -100 else f\"結束碼 {code}\""
+  },
+  {
+    "name": "沒跑完不計數",
+    "file": "scripts/mutate.py",
+    "old": "unfinished += 1",
+    "new": "unfinished += 0"
+  },
+  {
+    "name": "沒跑完時整體仍回 0",
+    "file": "scripts/mutate.py",
+    "old": "return 0 if caught == len(mutations) else 1",
+    "new": "return 0 if caught + unfinished == len(mutations) else 1"
+  },
+  {
+    "name": "基準判定改壞",
+    "file": "scripts/mutate.py",
+    "old": "if code != 0:\n        print",
+    "new": "if code == 1:\n        print"
+  }
+]
