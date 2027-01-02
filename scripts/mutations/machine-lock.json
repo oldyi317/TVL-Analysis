@@ -1,0 +1,206 @@
+[
+  {
+    "name": "e2e：挑著跑也當整套",
+    "file": "scripts/e2e.sh",
+    "old": "-g | --grep | --grep=* | e2e/* | *.ts | *.ts:*) whole=0 ;;",
+    "new": "-g | --grep | --grep=* | e2e/* | *.ts | *.ts:*) whole=1 ;;"
+  },
+  {
+    "name": "e2e：--repeat 不再拿鎖",
+    "file": "scripts/e2e.sh",
+    "old": "if [ \"$repeat\" -gt 0 ] || [ \"$whole\" -eq 1 ]; then",
+    "new": "if [ \"$whole\" -eq 1 ]; then"
+  },
+  {
+    "name": "e2e：-g 不算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "-g | --grep | --grep=*",
+    "new": "--grep | --grep=*"
+  },
+  {
+    "name": "e2e：--grep 不算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "-g | --grep | --grep=*",
+    "new": "-g | --grep=*"
+  },
+  {
+    "name": "e2e：--grep= 不算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "-g | --grep | --grep=*",
+    "new": "-g | --grep"
+  },
+  {
+    "name": "e2e：e2e/ 開頭不算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "--grep=* | e2e/* | *.ts",
+    "new": "--grep=* | *.ts"
+  },
+  {
+    "name": "e2e：.ts 結尾不算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "e2e/* | *.ts | *.ts:*",
+    "new": "e2e/* | *.ts:*"
+  },
+  {
+    "name": "e2e：.ts:行號 不算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "*.ts | *.ts:*) whole=0",
+    "new": "*.ts) whole=0"
+  },
+  {
+    "name": "e2e：任何參數都算挑著跑",
+    "file": "scripts/e2e.sh",
+    "old": "-g | --grep | --grep=* | e2e/* | *.ts | *.ts:*)",
+    "new": "*)"
+  },
+  {
+    "name": "verify：不拿鎖",
+    "file": "scripts/verify.sh",
+    "old": "machine_lock scripts/verify.sh \"$repo\"",
+    "new": ":"
+  },
+  {
+    "name": "verify：總秒數含等鎖",
+    "file": "scripts/verify.sh",
+    "old": "SECONDS=0",
+    "new": ":"
+  },
+  {
+    "name": "sw-removal：不拿鎖",
+    "file": "scripts/verify-sw-removal.sh",
+    "old": "machine_lock scripts/verify-sw-removal.sh \"$repo\"",
+    "new": ":"
+  },
+  {
+    "name": "SKIP 沒作用",
+    "file": "scripts/machine-lock.sh",
+    "old": "if [ -n \"${MACHINE_HEAVY_LOCK_SKIP:-}\" ]; then",
+    "new": "if false; then"
+  },
+  {
+    "name": "認不出上層拿著",
+    "file": "scripts/machine-lock.sh",
+    "old": "[ \"${info[pid]-}\" = \"$pid\" ] && return 0",
+    "new": "[ \"${info[pid]-}\" = \"$pid\" ] && return 1"
+  },
+  {
+    "name": "只是開著鎖檔也算外層拿著",
+    "file": "scripts/machine-lock.sh",
+    "old": "[ \"$fd\" -ef \"$1\" ] && flock -n \"${fd##*/}\" && return 0",
+    "new": "[ \"$fd\" -ef \"$1\" ] && return 0"
+  },
+  {
+    "name": "認不出外面包的 flock",
+    "file": "scripts/machine-lock.sh",
+    "old": "[ \"$fd\" -ef \"$1\" ] && flock -n \"${fd##*/}\" && return 0",
+    "new": "[ \"$fd\" -ef \"$1\" ] && false && return 0"
+  },
+  {
+    "name": "鎖的 fd 不傳給看門命令",
+    "file": "scripts/machine-lock.sh",
+    "old": "flock -n \"$lock\"",
+    "new": "flock -n -o \"$lock\""
+  },
+  {
+    "name": "結束後不刪 holder 檔",
+    "file": "scripts/machine-lock.sh",
+    "old": "if grep -qx \"pid=$1\" \"$2\"; then rm -f \"$2\"; fi",
+    "new": ":"
+  },
+  {
+    "name": "不看 pid 就刪 holder 檔",
+    "file": "scripts/machine-lock.sh",
+    "old": "if grep -qx \"pid=$1\" \"$2\"; then rm -f \"$2\"; fi",
+    "new": "rm -f \"$2\""
+  },
+  {
+    "name": "殭屍不算結束",
+    "file": "scripts/machine-lock.sh",
+    "old": "[[ -n $stat && ${stat##*)} != \" Z\"* ]]",
+    "new": "[[ -n $stat ]]"
+  },
+  {
+    "name": "不確認 holder 的 pid 還活著",
+    "file": "scripts/machine-lock.sh",
+    "old": "=~ ^[0-9]+$ && -d /proc/${info[pid]} ]]",
+    "new": "=~ ^[0-9]+$ ]]"
+  },
+  {
+    "name": "預設上限不是 1800",
+    "file": "scripts/machine-lock.sh",
+    "old": "MACHINE_HEAVY_LOCK_WAIT_SECONDS:-1800}",
+    "new": "MACHINE_HEAVY_LOCK_WAIT_SECONDS:-180}"
+  },
+  {
+    "name": "不印已經等了多久",
+    "file": "scripts/machine-lock.sh",
+    "old": "[ \"$waited\" -ge \"$limit\" ] || echo \"已經等了",
+    "new": "[ \"$waited\" -ge \"$limit\" ] || : \"已經等了"
+  },
+  {
+    "name": "到上限照樣往下跑",
+    "file": "scripts/machine-lock.sh",
+    "old": "上限用 MACHINE_HEAVY_LOCK_WAIT_SECONDS 調\" >&2\n\texit 1",
+    "new": "上限用 MACHINE_HEAVY_LOCK_WAIT_SECONDS 調\" >&2\n\treturn 0"
+  },
+  {
+    "name": "沒有 flock 不擋",
+    "file": "scripts/machine-lock.sh",
+    "old": "if ! command -v flock > /dev/null; then",
+    "new": "if false; then"
+  },
+  {
+    "name": "不建鎖檔目錄",
+    "file": "scripts/machine-lock.sh",
+    "old": "if ! mkdir -p \"$(dirname \"$lock\")\"; then",
+    "new": "if false; then"
+  },
+  {
+    "name": "看門命令不忽略中斷",
+    "file": "scripts/machine-lock.sh",
+    "old": "trap \"\" INT TERM HUP",
+    "new": ":"
+  },
+  {
+    "name": "被中斷時不收排隊的 flock",
+    "file": "scripts/machine-lock.sh",
+    "old": "[ -z \"$_machine_lock_child\" ] || kill -KILL \"$_machine_lock_child\" 2> /dev/null",
+    "new": ":"
+  },
+  {
+    "name": "上限不驗格式",
+    "file": "scripts/machine-lock.sh",
+    "old": "if ! [[ $limit =~ ^[0-9]+$ ]]; then",
+    "new": "if false; then"
+  },
+  {
+    "name": "回報間隔不驗格式",
+    "file": "scripts/machine-lock.sh",
+    "old": "if ! [[ $report =~ ^0*[1-9][0-9]*$ ]]; then",
+    "new": "if false; then"
+  },
+  {
+    "name": "holder 寫不了照樣跑",
+    "file": "scripts/machine-lock.sh",
+    "old": "\techo \"寫不了 $1，沒有開始\" >&2\n\texit 1",
+    "new": "\treturn 0"
+  },
+  {
+    "name": "holder 的 pid 寫錯",
+    "file": "scripts/machine-lock.sh",
+    "old": "\"$(date -Iseconds)\" \"$$\" > \"$1\"",
+    "new": "\"$(date -Iseconds)\" \"$PPID\" > \"$1\""
+  },
+  {
+    "name": "不印等了多久才拿到",
+    "file": "scripts/machine-lock.sh",
+    "old": "echo \"等了 $((SECONDS - start)) 秒拿到機器鎖\" >&2",
+    "new": ":"
+  },
+  {
+    "name": "flock 出錯當成沒等到",
+    "file": "scripts/machine-lock.sh",
+    "old": "[ \"$rc\" -eq 1 ] && return 1",
+    "new": "return 1"
+  }
+]

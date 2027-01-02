@@ -30,9 +30,17 @@
 - 函式小而專注；early return 優於巢狀條件。
 - 縮排沿用檔案既有風格。`web/` 的排版由 prettier 決定（設定在 `web/.prettierrc`）：在 `web/` 下 `npm run lint` 檢查、`npm run format` 修。
 
+## Shell 腳本
+
+- 給別的腳本 `source` 的函式庫（`scripts/machine-lock.sh`）要能在 `set -euo pipefail` 底下被呼叫，訊息印到 stderr，不設 EXIT trap：呼叫端自己有 trap，也可能 `exec` 成別的程式。
+- 環境變數的說明只寫在定義它的那支腳本開頭，用到它的腳本指過去。
+- 讀別的程序也會寫的檔（`<鎖檔>.holder`）時逐行切欄位，不 `source`、不 `eval`。
+
 ## 測試
 
 - 測試不寫檔到 repo 外，也不留除錯用截圖；截圖腳本不進 commit。
+- 測腳本時把它複製到 `tmp_path` 底下的假 repo，外部命令換成 PATH 上的假執行檔（樣板：`tests/test_e2e_script.py`）；測試起的程序在 `finally` 收掉，只收自己記下的 pid 或 process group。
+- 秒數的斷言只比相對大小或下界（「總秒數小於等鎖的秒數」），不寫死上界：`verify.sh` 讓 pytest 和網站那一串同時跑，機器忙時會超過。
 - 端對端測試使用真實匯出資料，跳過測試一律透過 `web/e2e/helpers.ts` 的 `skipIf` 標明類別：「季節」表示隨當季進度會執行，「稀有樣本」表示需要特定樣本，任何一季都可能沒有。若只有資料整體為空才會跳過，改用 `assert.ok` 確認資料存在。只在稀有樣本出現的畫面，優先在元件或頁面旁手寫資料做渲染測試，避免在端對端測試裡加入條件。
 
 ### 跨套件的合約

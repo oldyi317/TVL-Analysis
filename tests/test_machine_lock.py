@@ -107,6 +107,7 @@ def test_verify_waits_for_the_lock_before_any_check(tmp_path):
     assert (tmp_path / "calls").exists()
 
 
+# 預設的 60 秒間隔沒有測試釘住：要真的等一分鐘才測得到
 def test_waiting_reports_how_long_at_every_interval(tmp_path):
     env = {**_setup(tmp_path), "MACHINE_HEAVY_LOCK_REPORT_SECONDS": "1"}
     with _held(env) as release, _running(tmp_path, env, *_script(tmp_path, "verify.sh")) as proc:
