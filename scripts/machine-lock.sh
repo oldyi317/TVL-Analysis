@@ -1,7 +1,10 @@
 # shellcheck shell=bash
 # 給 source 的函式庫：重工作開跑前拿全機的鎖 ~/.cache/machine-heavy.lock，一次只跑一個，其他的排隊。
 # 用法：machine_lock <寫進 holder 檔的腳本名> <目錄>；拿到回 0，拿不到或出錯直接以非零結束腳本。
-# 和 ckad-exam-sim 是同一套協定：鎖、<鎖檔>.holder 的格式、下面前三個環境變數的名稱都相同。
+# 和 ckad-exam-sim 是同一套協定（同一把鎖、<鎖檔>.holder 的格式、下面前三個環境變數）；
+# 協定的正本在這台機器的 /mnt/d/AGENTS-environment.md「壓力測試與量耗時」，改格式先改那裡。
+# 改這個檔之後跑變異驗證：
+#   python scripts/mutate.py scripts/mutations/machine-lock.json --copy -- python -m pytest tests/test_machine_lock.py -q -x
 #   MACHINE_HEAVY_LOCK                  鎖檔路徑，預設 ~/.cache/machine-heavy.lock
 #   MACHINE_HEAVY_LOCK_WAIT_SECONDS     最多等幾秒，預設 1800
 #   MACHINE_HEAVY_LOCK_SKIP             非空就不排隊
