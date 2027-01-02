@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # 自我移除版 service worker 的建置檢查加真瀏覽器檢查（要建置兩次，不併進平常的 e2e）。
 # 最後留下的 web/build 是一般建置，平常的 preview 與 e2e 可以接著用。
+# 開跑前自己排隊拿全機的鎖；環境變數見 scripts/machine-lock.sh。
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
+# shellcheck source=scripts/machine-lock.sh
+. "$repo/scripts/machine-lock.sh"
+machine_lock scripts/verify-sw-removal.sh "$repo"
 cd "$repo/web"
 
 VITE_SW_REMOVE=1 npm run build

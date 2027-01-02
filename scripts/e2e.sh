@@ -11,6 +11,8 @@
 #   --profile：跑一輪，再從 Playwright 的 JSON 報表印實際 worker 數、測試數、逐檔耗時與最慢的測試
 # 環境變數：TVL_PYTHON（預設 ~/venvs/tvl/bin/python）、PW_PORT（預設每輪挑一個空的 port）、
 #   TVL_BUSY_SECONDS（空轉程序最多活幾秒，預設 900：腳本被強制結束、收不掉它們時的上限）
+# 開跑前自己排隊拿全機的鎖：整套與 --repeat 排隊；參數裡有 spec 路徑（e2e/… 或 .ts）或 -g／--grep 的不排。
+#   環境變數見 scripts/machine-lock.sh。
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -57,6 +59,19 @@ fi
 if [ ! -d "$repo/web/build" ]; then
 	echo "找不到 web/build/：先在 web/ 跑 npm run build" >&2
 	exit 1
+fi
+
+# 預設排隊，看得出是挑著跑的（開發中反覆跑的）才不排；Playwright 的旗標值可以分開寫，不能靠「不以 - 開頭」認 spec
+whole=1
+for spec in "${specs[@]}"; do
+	case $spec in
+		-g | --grep | --grep=* | e2e/* | *.ts | *.ts:*) whole=0 ;;
+	esac
+done
+if [ "$repeat" -gt 0 ] || [ "$whole" -eq 1 ]; then
+	# shellcheck source=scripts/machine-lock.sh
+	. "$repo/scripts/machine-lock.sh"
+	machine_lock scripts/e2e.sh "$repo"
 fi
 
 # types.d.ts 與 logos.json 由 npm run gen 重寫（check、build 都會跑它），比建置新不代表原始碼改過

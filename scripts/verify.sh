@@ -7,6 +7,8 @@
 # push/、score/ 接在網站那一串之後依序跑（各自獨立目錄，不碰 web/ 的產生檔，也不與它並行）。
 # 每一項都會跑完並各自回報，任何一項失敗就以非零結束；輸出寫到 log，失敗才印末段。
 #
+# 開跑前自己排隊拿全機的鎖，不必在外面包 flock；印出的總秒數不含等鎖。環境變數見 scripts/machine-lock.sh。
+#
 # 用法：bash scripts/verify.sh
 # 環境變數：TVL_PYTHON（預設 ~/venvs/tvl/bin/python）、PW_PORT（預設挑一個空的 port）
 set -uo pipefail
@@ -19,6 +21,11 @@ failed=()
 case $repo in
 	/mnt/*) echo "注意：這個 checkout 在 Windows 檔案系統上，build 要十幾分鐘。用 scripts/new-worktree.sh 開在 ~/work 會快很多。" ;;
 esac
+# shellcheck source=scripts/machine-lock.sh
+. "$repo/scripts/machine-lock.sh"
+machine_lock scripts/verify.sh "$repo"
+# 總秒數不含等鎖
+SECONDS=0
 bash "$repo/scripts/busy-warning.sh"
 
 # step <名稱> <目錄> <命令…>：跑一項、記耗時與結果
