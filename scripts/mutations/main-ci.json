@@ -1,0 +1,86 @@
+[
+  {
+    "name": "每個 job 都列成失敗",
+    "file": "scripts/main-ci-issue.sh",
+    "old": "| select(.value.result? == \"failure\")",
+    "new": "| select(true)"
+  },
+  {
+    "name": "認成功不認失敗",
+    "file": "scripts/main-ci-issue.sh",
+    "old": "| select(.value.result? == \"failure\")",
+    "new": "| select(.value.result? == \"success\")"
+  },
+  {
+    "name": "沒有失敗時仍然開 issue",
+    "file": "scripts/main-ci-issue.sh",
+    "old": "不開 issue\"\n\texit 0\n",
+    "new": "不開 issue\"\n"
+  },
+  {
+    "name": "內文沒有 run 連結",
+    "file": "scripts/main-ci-issue.sh",
+    "old": "這次的 run：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID",
+    "new": ""
+  },
+  {
+    "name": "標題改掉",
+    "file": "scripts/main-ci-issue.sh",
+    "old": "title=\"main 的 CI 失敗\"",
+    "new": "title=\"CI 失敗\""
+  },
+  {
+    "name": "不啟動 ci.yml",
+    "file": "scripts/daily_update.sh",
+    "old": "    gh workflow run ci.yml --ref main || echo \"啟動 ci.yml 失敗，這次更新沒有對 main 跑 CI。\" >&2\n",
+    "new": ""
+  },
+  {
+    "name": "啟動 ci.yml 失敗讓每日更新失敗",
+    "file": "scripts/daily_update.sh",
+    "old": " || echo \"啟動 ci.yml 失敗，這次更新沒有對 main 跑 CI。\" >&2",
+    "new": ""
+  },
+  {
+    "name": "ci.yml 排到 pages.yml 前面",
+    "file": "scripts/daily_update.sh",
+    "old": "    gh workflow run pages.yml --ref main\n    gh workflow run ci.yml --ref main || echo \"啟動 ci.yml 失敗，這次更新沒有對 main 跑 CI。\" >&2\n",
+    "new": "    gh workflow run ci.yml --ref main || echo \"啟動 ci.yml 失敗，這次更新沒有對 main 跑 CI。\" >&2\n    gh workflow run pages.yml --ref main\n"
+  },
+  {
+    "name": "main-alert 不限手動觸發",
+    "file": ".github/workflows/ci.yml",
+    "old": " && github.event_name == 'workflow_dispatch'",
+    "new": ""
+  },
+  {
+    "name": "main-alert 不限 main",
+    "file": ".github/workflows/ci.yml",
+    "old": " && github.ref == 'refs/heads/main'",
+    "new": ""
+  },
+  {
+    "name": "main-alert 沒失敗也跑",
+    "file": ".github/workflows/ci.yml",
+    "old": "failure() && ",
+    "new": ""
+  },
+  {
+    "name": "main-alert 的 needs 少一個 job",
+    "file": ".github/workflows/ci.yml",
+    "old": "needs: [python, web, actionlint, push, score]",
+    "new": "needs: [python, web, actionlint, push]"
+  },
+  {
+    "name": "main-alert 沒有 issues: write",
+    "file": ".github/workflows/ci.yml",
+    "old": "      issues: write\n",
+    "new": ""
+  },
+  {
+    "name": "workflow 層給了 issues: write",
+    "file": ".github/workflows/ci.yml",
+    "old": "permissions:\n  contents: read\n\nconcurrency:",
+    "new": "permissions:\n  contents: read\n  issues: write\n\nconcurrency:"
+  }
+]

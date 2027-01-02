@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -198,6 +199,46 @@ def fake_official_site(monkeypatch):
     yield install
     if missing_urls:
         pytest.fail(f"假官網未列出網址：{', '.join(missing_urls)}")
+
+
+def run_issue_script(
+    tmp_path: Path,
+    command: list[str],
+    open_titles: tuple[str, ...] | list[str] = (),
+    list_exit: int = 0,
+    extra_env: dict[str, str] | None = None,
+) -> tuple[subprocess.CompletedProcess, list[str], str, list[str]]:
+    """以假的 gh 跑開 issue 的腳本；回傳結果、gh issue create 收到的參數（每個一行）、內文與所有 gh 呼叫紀錄。"""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    titles = tmp_path / "titles.txt"
+    titles.write_text("".join(t + "\n" for t in open_titles), encoding="utf-8")
+    calls = tmp_path / "gh_calls.txt"
+    create_args = tmp_path / "create_args.txt"
+    create_body = tmp_path / "create_body.txt"
+    gh = bin_dir / "gh"
+    gh.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf "%s\\n" "$*" >> "{calls}"\n'
+        f'if [ "$1 $2" = "issue list" ]; then cat "{titles}"; exit {list_exit}; fi\n'
+        f'if [ "$1 $2" = "issue create" ]; then printf "%s\\n" "$@" > "{create_args}"; cat > "{create_body}"; exit 0; fi\n'
+        "exit 99\n",
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "GITHUB_SERVER_URL": "https://github.com",
+        "GITHUB_REPOSITORY": "oldyi317/TVL-Analysis",
+        "GITHUB_RUN_ID": "123",
+        **(extra_env or {}),
+    }
+    result = subprocess.run(command, env=env, timeout=30, capture_output=True, text=True)
+    args = create_args.read_text(encoding="utf-8").splitlines() if create_args.exists() else []
+    body = create_body.read_text(encoding="utf-8") if create_body.exists() else ""
+    called = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
+    return result, args, body, called
 
 
 FAKE_GH = f"""#!{sys.executable}

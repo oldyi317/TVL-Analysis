@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TVL 每日增量更新：爬蟲 → .db 邏輯內容有變更才 commit/push（push 後觸發 pages.yml 重建靜態站）
+# TVL 每日增量更新：爬蟲 → .db 邏輯內容有變更才 commit/push（push 後觸發 pages.yml 重建靜態站、ci.yml 對 main 做事後檢查）
 # 環境變數：
 #   MODE=full|slim（預設 full）；slim 只抓當天比分、寫入單場數據、重算賽前勝率
 #   TARGET_DATE=YYYY-MM-DD（僅 slim 模式；預設台北今天，供驗證與補跑用）
@@ -90,9 +90,11 @@ git push
 
 # 依 GitHub 文件，用 GITHUB_TOKEN push 不會觸發其他 workflow（防遞迴規則；實證紀錄見
 # docs/ops/daily-crawl.md），要自己點火 pages.yml 重建靜態站；workflow 以 GH_TOKEN 帶入 token，
-# 本機手動跑沒有就略過
+# 本機手動跑沒有就略過。ci.yml 也一併點火：資料造成的問題（例如版面溢出）只有 e2e 看得到；
+# 它只做事後檢查，啟動失敗不讓每日更新失敗
 if [ -n "${GH_TOKEN:-}" ]; then
     gh workflow run pages.yml --ref main
+    gh workflow run ci.yml --ref main || echo "啟動 ci.yml 失敗，這次更新沒有對 main 跑 CI。" >&2
 else
-    echo "未設定 GH_TOKEN，略過觸發 pages.yml。"
+    echo "未設定 GH_TOKEN，略過觸發 pages.yml 與 ci.yml。"
 fi

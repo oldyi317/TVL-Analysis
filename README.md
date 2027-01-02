@@ -102,15 +102,16 @@ TVL-Analysis/
 │   ├── setup_crawl_trigger.sh     # 本機觸發 timer 安裝腳本（已停用，比分服務故障時的臨時觸發；#296 移除）
 │   ├── score_token_wizard.sh      # 帶維護者產生比分服務的 GitHub token 並存成比分服務的 secret
 │   ├── runner_loop.sh             # 自架 ephemeral runner 常駐迴圈
-│   ├── open-issue-once.sh         # 到期與補場館表提醒共用，同標題的 issue 還開著就不重開
+│   ├── open-issue-once.sh         # 到期、補場館表與 main 的 CI 失敗提醒共用，同標題的 issue 還開著就不重開
 │   ├── expiry-issue.sh            # 網域或 security.txt 快到期時準備提醒，交給 open-issue-once.sh 開 issue（domain-expiry.yml 呼叫）
 │   ├── venue-issue.sh             # 場館表對不到時列出寫法、賽季與場數，交給 open-issue-once.sh 開 issue（pages.yml 呼叫）
+│   ├── main-ci-issue.sh           # main 的 CI 有 job 失敗時列出 job 名稱，交給 open-issue-once.sh 開 issue（ci.yml 呼叫）
 │   └── taiwan-outline.mjs         # 下載縣市界線圖資，產出首頁小地圖的台灣本島輪廓（成品 web/src/lib/taiwanOutline.json 進 git）
 ├── .github/actionlint.yaml        # actionlint 設定（自架 runner 標籤）
 ├── .github/workflows/
 │   ├── daily-crawl.yml            # 每日更新爬蟲（雲端 runner；備援期可改用筆電自架 runner）
 │   ├── pages.yml                  # 靜態站建置與 GitHub Pages 部署（雲端 runner）；另查場館表，對不到就開 issue
-│   ├── ci.yml                     # PR 測試守門（ruff、pytest、svelte-check、Vitest、Playwright e2e、actionlint、shellcheck、發送服務與比分服務的檢查）
+│   ├── ci.yml                     # PR 測試守門（ruff、pytest、svelte-check、Vitest、Playwright e2e、actionlint、shellcheck、發送服務與比分服務的檢查）；每日更新後也對 main 跑，失敗就開 issue
 │   └── domain-expiry.yml          # 每週檢查網域與 security.txt 的到期日，快到期就開 issue（雲端 runner）
 ├── data/db/tvl_database.db        # SQLite 資料庫（進 git）
 ├── tests/                         # Python 單元與合約測試（pytest）
@@ -178,13 +179,13 @@ python -m src.models.predict                     # 未開打賽事的主隊賽�
    - 觸發：比分服務（`score/`，部署在 Cloudflare Workers，名稱 `tvl-score`）每天台灣時間 09:23 啟動整包；當天有賽事時另在 15:30、18:30、21:15 各啟動一次精簡版（只抓當天場次並重算賽前勝率），比賽日的賽果當天進站。workflow 內的 `01:23 UTC` 排程是備援，GitHub 實際常晚 4–7 小時才觸發：過去 24 小時已被準時啟動過就略過，沒有就在雲端整包補跑、寫入，再讓那次 run 失敗，由 GitHub 寄失敗通知；亦可手動 `workflow_dispatch`。比分服務的部署與 token 見 `docs/ops/daily-crawl.md`。
    - 備援期間（筆電 runner 退役前）可 `gh workflow run daily-crawl.yml -f runner=laptop` 改在筆電的自架 runner（`[self-hosted, tvl]`）跑，用法與時機見 `docs/ops/daily-crawl.md`。
    - 執行 `scripts/daily_update.sh`：依序跑官網賽事列表（`schedule_crawler`）、賽季報名名單（`crawler` + `db_loader`）、各局比分（`match_crawler`）、官網單場數據與週登錄（`match_stats_writer`）以及未開打賽事賽前勝率（`src.models.predict`）。
-   - 腳本透過 SQLite `iterdump()` 計算資料庫邏輯內容 SHA-256 雜湊（忽略 `sqlite_sequence` 自增序號雜訊）；確認有實質資料變更才 commit 並 push `data/db/tvl_database.db`，隨後主動觸發 `pages.yml` 部署靜態站。
+   - 腳本透過 SQLite `iterdump()` 計算資料庫邏輯內容 SHA-256 雜湊（忽略 `sqlite_sequence` 自增序號雜訊）；確認有實質資料變更才 commit 並 push `data/db/tvl_database.db`，隨後主動觸發 `pages.yml` 部署靜態站，再觸發 `ci.yml` 對 `main` 做事後檢查（不擋部署）。
 2. **靜態站建置與部署（`pages.yml`）**：
    - 當 `main` 分支有 push 或由 `daily_update.sh` 觸發時，在 GitHub 雲端 runner（`ubuntu-latest`）執行。
    - 不安裝 `requirements.txt`，直接以 Python 3.14 標準庫執行匯出器（`src.export.site_data`）從 repo 內的 `.db` 產出 JSON，接著在 `web/` 下安裝前端依賴並建置靜態站（含 Ajv JSON Schema 驗證與型別產生），最後將 `web/build` 部署至 GitHub Pages。
    - `venues` job 另跑 `python -m src.export.venues`，場館表有對不到的寫法就開一張 `ready-for-human` 的 issue，請維護者[補場館表](docs/ops/venue-table.md)。同標題還開著就不重開，這個 job 失敗也不影響部署。
 3. **PR 持續整合檢查（`ci.yml`）**：
-   - 於 Pull Request 時在雲端 runner 執行 Python 靜態檢查（ruff）與測試（pytest），以及前端 JSON 匯出、型別檢查、單元測試與 Playwright e2e；發送服務與比分服務各跑型別檢查與單元測試。
+   - 於 Pull Request 時、每日更新 push 之後（或手動觸發）在雲端 runner 執行 Python 靜態檢查（ruff）與測試（pytest），以及前端 JSON 匯出、型別檢查、單元測試與 Playwright e2e；發送服務與比分服務各跑型別檢查與單元測試。對 `main` 的手動觸發 run 有 job 失敗時，`main-alert` job 開一張「main 的 CI 失敗」issue。
    - 以 actionlint（含 shellcheck）檢查 `.github/workflows/*.yml`，並以 shellcheck 檢查 `scripts/*.sh`；新 workflow 合併前無法手動觸發，這是合併前唯一的檢查。
 4. **到期日的每週檢查（`domain-expiry.yml`）**：
    - 每週一在雲端 runner 跑兩個 job。`check` 執行 `python -m src.utils.domain_expiry`，向 TWNIC 的公開查詢取 `vstat.tw` 的到期日；`security-txt` 執行 `python -m src.utils.security_txt_expiry`，讀 repo 裡 `web/static/.well-known/security.txt` 的 `Expires`。

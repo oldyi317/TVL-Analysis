@@ -1,6 +1,7 @@
-import os
 import subprocess
 from pathlib import Path
+
+from tests.conftest import run_issue_script
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "venue-issue.sh"
@@ -18,39 +19,7 @@ def _run(
 ) -> tuple[subprocess.CompletedProcess, list[str], str, list[str]]:
     venues = tmp_path / "venues.json"
     venues.write_text(content, encoding="utf-8")
-    titles = tmp_path / "titles.txt"
-    titles.write_text("".join(t + "\n" for t in open_titles), encoding="utf-8")
-    calls = tmp_path / "gh_calls.txt"
-    create_args = tmp_path / "create_args.txt"
-    create_body = tmp_path / "create_body.txt"
-    gh = tmp_path / "gh"
-    gh.write_text(
-        "#!/usr/bin/env bash\n"
-        f'printf "%s\\n" "$*" >> "{calls}"\n'
-        f'if [ "$1 $2" = "issue list" ]; then cat "{titles}"; exit 0; fi\n'
-        f'if [ "$1 $2" = "issue create" ]; then printf "%s\\n" "$@" > "{create_args}"; cat > "{create_body}"; exit 0; fi\n'
-        "exit 99\n",
-        encoding="utf-8",
-    )
-    gh.chmod(0o755)
-    env = {
-        **os.environ,
-        "PATH": f"{tmp_path}:{os.environ['PATH']}",
-        "GITHUB_SERVER_URL": "https://github.com",
-        "GITHUB_REPOSITORY": "oldyi317/TVL-Analysis",
-        "GITHUB_RUN_ID": "123",
-    }
-    result = subprocess.run(
-        ["bash", str(SCRIPT), str(venues)],
-        env=env,
-        timeout=30,
-        capture_output=True,
-        text=True,
-    )
-    args = create_args.read_text(encoding="utf-8").splitlines() if create_args.exists() else []
-    body = create_body.read_text(encoding="utf-8") if create_body.exists() else ""
-    called = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
-    return result, args, body, called
+    return run_issue_script(tmp_path, ["bash", str(SCRIPT), str(venues)], open_titles)
 
 
 def test_empty_list_skips_gh(tmp_path):

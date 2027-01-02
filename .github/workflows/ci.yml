@@ -1,4 +1,4 @@
-# PR 守門：ruff、pytest、svelte-check、vitest、Playwright e2e、workflow 檔的 actionlint，以及發送服務與比分服務的型別檢查與單元測試。pages.yml 只負責部署（匯出器不裝 pip 套件），本 workflow 才裝 requirements.txt。
+# PR 守門：ruff、pytest、svelte-check、vitest、Playwright e2e、workflow 檔的 actionlint，以及發送服務與比分服務的型別檢查與單元測試。pages.yml 只負責部署（匯出器不裝 pip 套件），本 workflow 才裝 requirements.txt。每日更新 push 之後也會對 main 手動觸發本 workflow；這種 run 有 job 失敗時，main-alert job 開一張 issue。
 name: ci
 
 on:
@@ -122,3 +122,19 @@ jobs:
       - name: 單元測試
         working-directory: score
         run: npm test
+
+  main-alert:
+    needs: [python, web, actionlint, push, score]
+    if: ${{ failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: 開 issue 通知 main 的 CI 失敗
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: bash scripts/main-ci-issue.sh
