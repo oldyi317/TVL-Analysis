@@ -17,3 +17,7 @@ web/static/push/
 
 # 匯出快照基準（scripts/export_snapshot.sh）
 .snapshots/
+
+# 從根目錄誤跑網站命令留下的（網站的命令一律在 web/ 下跑）
+/node_modules/
+/.svelte-kit/
