@@ -1,0 +1,152 @@
+[
+  {
+    "name": "Playwright 分支不收 Expected、Received",
+    "file": "scripts/ci-failed.sh",
+    "old": "Error:|Expected|Received|",
+    "new": "Error:|"
+  },
+  {
+    "name": "Playwright 分支不收 TimeoutError 等其他錯誤類別",
+    "file": "scripts/ci-failed.sh",
+    "old": "([A-Za-z]*Error:|",
+    "new": "(Error:|"
+  },
+  {
+    "name": "Playwright 分支不收 Test timeout 行",
+    "file": "scripts/ci-failed.sh",
+    "old": "|Test timeout of .* exceeded)/",
+    "new": ")/"
+  },
+  {
+    "name": "Playwright 分支不收計數行",
+    "file": "scripts/ci-failed.sh",
+    "old": "{ count[++c] = line }",
+    "new": "{ }"
+  },
+  {
+    "name": "pytest 分支不收 FAILED 行",
+    "file": "scripts/ci-failed.sh",
+    "old": "{ py[++f] = line }",
+    "new": "{ }"
+  },
+  {
+    "name": "pytest 分支不印統計行",
+    "file": "scripts/ci-failed.sh",
+    "old": "if (pystat != \"\") stat[++t] = pystat",
+    "new": ""
+  },
+  {
+    "name": "vitest 分支不收 FAIL 行",
+    "file": "scripts/ci-failed.sh",
+    "old": "{ vi[++v] = line }",
+    "new": "{ }"
+  },
+  {
+    "name": "vitest 分支不印統計行",
+    "file": "scripts/ci-failed.sh",
+    "old": "if (vistat != \"\") stat[++t] = vistat",
+    "new": ""
+  },
+  {
+    "name": "都沒命中時只印 14 行",
+    "file": "scripts/ci-failed.sh",
+    "old": "n > 15 ? n - 14 : 1",
+    "new": "n > 14 ? n - 13 : 1"
+  },
+  {
+    "name": "摘要截斷改成 41 行",
+    "file": "scripts/ci-failed.sh",
+    "old": "max_lines=40",
+    "new": "max_lines=41"
+  },
+  {
+    "name": "截斷吃掉計數行",
+    "file": "scripts/ci-failed.sh",
+    "old": "for (i = 1; i <= t; i++) print stat[i]",
+    "new": "if (o <= keep) for (i = 1; i <= t; i++) print stat[i]"
+  },
+  {
+    "name": "明細上限不扣掉統計行",
+    "file": "scripts/ci-failed.sh",
+    "old": "o + t > max ? max - t : o",
+    "new": "o > max ? max : o"
+  },
+  {
+    "name": "不去時間戳",
+    "file": "scripts/ci-failed.sh",
+    "old": "sub(/^(\\xef\\xbb\\xbf)?[0-9]+-[0-9]+-[0-9]+T[0-9:.]+Z ?/, \"\", line)",
+    "new": ""
+  },
+  {
+    "name": "不去 BOM",
+    "file": "scripts/ci-failed.sh",
+    "old": "(\\xef\\xbb\\xbf)?",
+    "new": ""
+  },
+  {
+    "name": "用法錯誤的結束碼改成 1",
+    "file": "scripts/ci-failed.sh",
+    "old": ">&2; exit 2; }",
+    "new": ">&2; exit 1; }"
+  },
+  {
+    "name": "不講還在跑的項數",
+    "file": "scripts/ci-failed.sh",
+    "old": "[ \"$running\" -eq 0 ] || note=",
+    "new": "true || note="
+  },
+  {
+    "name": "不認 failure",
+    "file": "scripts/ci-failed.sh",
+    "old": ". == \"failure\" or ",
+    "new": ""
+  },
+  {
+    "name": "不認 timed_out",
+    "file": "scripts/ci-failed.sh",
+    "old": " or . == \"timed_out\"",
+    "new": ""
+  },
+  {
+    "name": "不分大小寫失效（PR 檢查認不出）",
+    "file": "scripts/ci-failed.sh",
+    "old": "ascii_downcase | ",
+    "new": ""
+  },
+  {
+    "name": "PR 模式不認失敗的檢查",
+    "file": "scripts/ci-failed.sh",
+    "old": "| if is_failed then\n\t\t\t\t((",
+    "new": "| if false then\n\t\t\t\t(("
+  },
+  {
+    "name": "--run 模式不認失敗的 job",
+    "file": "scripts/ci-failed.sh",
+    "old": "| if is_failed then \\\"F",
+    "new": "| if false then \\\"F"
+  },
+  {
+    "name": "失敗步驟名不篩失敗",
+    "file": "scripts/ci-failed.sh",
+    "old": "select(is_failed) | .name",
+    "new": "select(false) | .name"
+  },
+  {
+    "name": "不在 Actions 的失敗檢查不印",
+    "file": "scripts/ci-failed.sh",
+    "old": "printf '== %s\\n沒有 Actions 的 log，看 %s\\n\\n' \"$check_name\" \"$url\"",
+    "new": ":"
+  },
+  {
+    "name": "抓不到 log 時整支停掉",
+    "file": "scripts/ci-failed.sh",
+    "old": "echo; return 1; }",
+    "new": "echo; exit 1; }"
+  },
+  {
+    "name": "抓不到 log 時結束碼變 0",
+    "file": "scripts/ci-failed.sh",
+    "old": "|| status=1",
+    "new": "|| status=0"
+  }
+]
