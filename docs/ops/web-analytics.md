@@ -1,6 +1,6 @@
 # 造訪統計：Cloudflare Web Analytics 維運
 
-正式站 `https://vstat.tw` 用 Cloudflare Web Analytics 統計流量。為什麼選它、接受哪些缺口見 [ADR 0021](../adr/0021-cloudflare-web-analytics-on-production-only.md)。
+正式站 `https://vstat.tw` 用 Cloudflare Web Analytics 統計流量。為什麼選它、接受哪些缺口見 [ADR 0021](../adr/0021-cloudflare-web-analytics-on-production-only.md)。訪客搜什麼字找到本站在 Google Search Console 看，它靠一筆 DNS 的 TXT 紀錄驗證，見最後一節。
 
 ## 去哪裡看數字
 
@@ -66,3 +66,20 @@
 | site tag | `c3f8662c6d924f57af6c34fcdb4c2231` | Cloudflare 端識別這個站台 |
 
 重建站台會拿到新的 token，要改 `TOKEN` 與 `web/e2e/analytics.e2e.ts` 裡對照的值再部署。
+
+## 搜尋字詞：Google Search Console
+
+Cloudflare Web Analytics 看得到訪客從哪個網站連進來，看不到搜了什麼字。這一塊在 Google Search Console 看（#451）：本站在 Google 搜尋的曝光、點擊與搜尋字詞。
+
+1. 用維護者的 Google 帳號開 <https://search.google.com/search-console>。
+2. 資源選 `vstat.tw`。它是「網域」類型的資源，`www` 與其他子網域都算在內。
+
+驗證靠 `vstat.tw` 的一筆 DNS 紀錄，2026-12-30 加在 Cloudflare 的 DNS：
+
+| 類型 | 名稱 | 內容 |
+|---|---|---|
+| TXT | `vstat.tw` | `google-site-verification=TLdiMZFk_BZfjJSJ_hWRmMdT1HLgKBYaDyVVeqoCNBE` |
+
+這筆 TXT 要一直留著：刪掉之後 Search Console 的驗證會失效，資料就看不到了。誤刪就照上表加回去，再到 Search Console 重新驗證。這個值本來就公開在 DNS 上，不是 secret。
+
+站上沒有放驗證檔，頁面也沒有加驗證用的 meta 標籤。

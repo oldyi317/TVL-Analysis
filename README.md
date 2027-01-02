@@ -119,7 +119,7 @@ TVL-Analysis/
 │   ├── ops/season-switch.md       # 換季操作檢查表
 │   ├── ops/daily-crawl.md         # daily-crawl 維運：雲端 runner、比分服務的部署與 token、失敗排查、備援期筆電 runner
 │   ├── ops/service-worker.md      # service worker 維運：換版機制、自我移除版的部署、退回與演練
-│   └── ops/web-analytics.md       # 造訪統計維運：去哪裡看數字、指標意思、停掉的做法
+│   └── ops/web-analytics.md       # 造訪統計維運：去哪裡看數字、指標意思、停掉的做法、搜尋字詞去哪裡看
 ├── CONTEXT.md                     # 領域詞彙表（組別、賽季、週登錄、主要位置等命名規範）
 ├── AGENTS.md                      # AI Agent 開發流程與地雷清單
 ├── CODING_STANDARDS.md            # 寫碼規範（審查時逐條對）
