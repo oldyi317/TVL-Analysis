@@ -51,6 +51,8 @@ A spec with child tickets (or a set of children under an existing parent): write
 
 Before publishing, run `python tests/test_vocabulary.py <draft files>` so the drafts carry no avoided glossary terms.
 
+When a ticket body lists the current occurrences (for example a `file:line` list), include the command that produces the list and say whether the list came from running it or from reading the code, so the implementer can rerun it and compare.
+
 The two calls the script wraps, for one-off use:
 
 - **Sub-issue**: `gh api --method POST repos/oldyi317/TVL-Analysis/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>`
