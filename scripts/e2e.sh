@@ -5,7 +5,7 @@
 #
 # 用法：bash scripts/e2e.sh [--repeat N [--busy N] | --profile] [spec…]
 #   spec：以 web/ 為起點，例如 e2e/smoke.e2e.ts；不給就跑整套
-#   --repeat N：連跑 N 輪，每輪印出 passed／failed／flaky／skipped，任何一輪失敗就以非零結束；
+#   --repeat N：連跑 N 輪，每輪印出 passed／failed／flaky／skipped，其餘輪照常跑完，結束碼見下面；
 #               skip 原因第 1 輪印一次，之後只印與第 1 輪不同的；失敗的輪逐個現場印頁面有沒有顯示「離線中」
 #   --busy N：和 --repeat 一起用；每輪起 N 個空轉程序再跑（重現機器忙時的失敗），每輪印開始與結束時的 load average
 #   --profile：跑一輪，再從 Playwright 的 JSON 報表印實際 worker 數、測試數、逐檔耗時與最慢的測試
@@ -13,6 +13,17 @@
 #   TVL_BUSY_SECONDS（空轉程序最多活幾秒，預設 900：腳本被強制結束、收不掉它們時的上限）
 # 開跑前自己排隊拿全機的鎖：整套與 --repeat 排隊；參數裡有 spec 路徑（e2e/… 或 .ts）或 -g／--grep 的不排。
 #   環境變數見 scripts/machine-lock.sh。
+# 結束碼：
+#   0：全過
+#   1：有測試失敗
+#   2：沒跑起來（用法錯誤、找不到 web/build/、挑不到空的 port、進不了 web/、--repeat 開不了放 log 的暫存目錄），
+#      或 --profile 測試全過但報表印不出來
+#   其他：Playwright 當掉或被訊號結束，結束碼原樣傳出；--repeat 在那一輪的那一行印出來，好幾輪不同取最大的。
+#      --repeat 跑到一半按 Ctrl-C 是 130，不再跑下一輪
+#   仍然是 1、要看輸出分辨的：拿機器鎖那一步的失敗（scripts/machine-lock.sh）；
+#      Playwright 自己只回 0、1、130，設定錯誤、找不到測試、preview 起不來、它自己的逾時都是 1
+# 改結束碼之後跑變異驗證：
+#   python scripts/mutate.py scripts/mutations/e2e-exit-codes.json --copy -- python -m pytest tests/test_e2e_script.py -q -x
 set -uo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -58,7 +69,7 @@ fi
 
 if [ ! -d "$repo/web/build" ]; then
 	echo "找不到 web/build/：先在 web/ 跑 npm run build" >&2
-	exit 1
+	exit 2
 fi
 
 # 預設排隊，看得出是挑著跑的（開發中反覆跑的）才不排；Playwright 的旗標值可以分開寫，不能靠「不以 - 開頭」認 spec
@@ -91,10 +102,10 @@ free_port() {
 # 挑不到 port 就停：PW_PORT 空著會退回 4173 並沿用別人的 preview
 next_port() {
 	port=${PW_PORT:-$(free_port)}
-	[ -n "$port" ] || { echo "挑不到空的 port（$python）" >&2; exit 1; }
+	[ -n "$port" ] || { echo "挑不到空的 port（$python）" >&2; exit 2; }
 }
 
-cd "$repo/web" || exit 1
+cd "$repo/web" || exit 2
 
 if [ "$profile" -eq 1 ]; then
 	next_port
@@ -104,7 +115,10 @@ if [ "$profile" -eq 1 ]; then
 		bash "$repo/scripts/isolated-net.sh" npx playwright test --reporter=list,./e2e/skip-reporter.ts,json "${specs[@]}"
 	rc=$?
 	echo
-	"$python" "$repo/scripts/e2e_profile.py" "$report" || exit 1
+	# 報表印不出來不是測試失敗：Playwright 有自己的結束碼就照它的
+	if ! "$python" "$repo/scripts/e2e_profile.py" "$report" && [ "$rc" -eq 0 ]; then
+		rc=2
+	fi
 	exit "$rc"
 fi
 
@@ -136,8 +150,9 @@ trap stop_spinners EXIT
 # Playwright 自己接住 Ctrl-C 正常結束時，bash 會接著跑下一輪：明講到此為止
 trap 'exit 130' INT
 
-logs=$(mktemp -d "${TMPDIR:-/tmp}/tvl-e2e.XXXXXX")
+logs=$(mktemp -d "${TMPDIR:-/tmp}/tvl-e2e.XXXXXX") || exit 2
 failed=0
+exit_code=1
 for round in $(seq "$repeat"); do
 	next_port
 	start=$SECONDS
@@ -153,9 +168,16 @@ for round in $(seq "$repeat"); do
 		done
 		load_start=$(load)
 	fi
-	if ! PW_PORT=$port bash "$repo/scripts/isolated-net.sh" npx playwright test --output "$logs/$round" "${specs[@]}" > "$log" 2>&1; then
+	PW_PORT=$port bash "$repo/scripts/isolated-net.sh" npx playwright test --output "$logs/$round" "${specs[@]}" > "$log" 2>&1
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
 		mark=✗ note="  （$log）"
 		failed=$((failed + 1))
+		# 1 是有測試失敗；其他是這一輪沒跑完，整體的結束碼要看得出來
+		if [ "$rc" -ne 1 ]; then
+			note="  結束碼 $rc$note"
+			[ "$rc" -le "$exit_code" ] || exit_code=$rc
+		fi
 	fi
 	if [ "$busy" -gt 0 ]; then
 		load_note="  load $load_start → $(load)"
@@ -191,6 +213,6 @@ done
 echo
 if [ "$failed" -gt 0 ]; then
 	echo "$failed/$repeat 輪失敗（log 與失敗現場在 $logs）"
-	exit 1
+	exit "$exit_code"
 fi
 echo "$repeat 輪全過（log 在 $logs）"

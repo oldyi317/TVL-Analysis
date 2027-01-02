@@ -1,0 +1,62 @@
+[
+  {
+    "name": "找不到建置回 1",
+    "file": "scripts/e2e.sh",
+    "old": "npm run build\" >&2\n\texit 2",
+    "new": "npm run build\" >&2\n\texit 1"
+  },
+  {
+    "name": "挑不到 port 回 1",
+    "file": "scripts/e2e.sh",
+    "old": "echo \"挑不到空的 port（$python）\" >&2; exit 2;",
+    "new": "echo \"挑不到空的 port（$python）\" >&2; exit 1;"
+  },
+  {
+    "name": "profile：報表印不出來回 1",
+    "file": "scripts/e2e.sh",
+    "old": "\t\trc=2\n",
+    "new": "\t\trc=1\n"
+  },
+  {
+    "name": "profile：報表印不出來一律回 2",
+    "file": "scripts/e2e.sh",
+    "old": " && [ \"$rc\" -eq 0 ]; then",
+    "new": "; then"
+  },
+  {
+    "name": "repeat：開不了暫存目錄照樣往下跑",
+    "file": "scripts/e2e.sh",
+    "old": "tvl-e2e.XXXXXX\") || exit 2",
+    "new": "tvl-e2e.XXXXXX\")"
+  },
+  {
+    "name": "repeat：測試失敗也當成沒跑完",
+    "file": "scripts/e2e.sh",
+    "old": "if [ \"$rc\" -ne 1 ]; then",
+    "new": "if true; then"
+  },
+  {
+    "name": "repeat：那一輪不印結束碼",
+    "file": "scripts/e2e.sh",
+    "old": "note=\"  結束碼 $rc$note\"",
+    "new": ":"
+  },
+  {
+    "name": "repeat：取最後一個而不是最大的",
+    "file": "scripts/e2e.sh",
+    "old": "[ \"$rc\" -le \"$exit_code\" ] || exit_code=$rc",
+    "new": "exit_code=$rc"
+  },
+  {
+    "name": "repeat：整體一律回 1",
+    "file": "scripts/e2e.sh",
+    "old": "exit \"$exit_code\"",
+    "new": "exit 1"
+  },
+  {
+    "name": "repeat：只有測試失敗時回 2",
+    "file": "scripts/e2e.sh",
+    "old": "exit_code=1\n",
+    "new": "exit_code=2\n"
+  }
+]

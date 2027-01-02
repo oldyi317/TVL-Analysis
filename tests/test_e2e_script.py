@@ -113,10 +113,81 @@ def test_profile_still_summarises_and_fails_when_tests_fail(tmp_path):
     assert "實際 worker 數：8" in out.stdout
 
 
+@pytest.mark.parametrize("playwright_code, exit_code", [(0, 2), (1, 1), (137, 137)])
+def test_profile_without_a_report_exits_2_only_when_playwright_passed(tmp_path, playwright_code, exit_code):
+    # 假 npx 不寫報表，報表腳本讀不到檔而失敗
+    out = _run_e2e(tmp_path, f"exit {playwright_code}", "--profile")
+
+    assert out.returncode == exit_code, out.stdout + out.stderr
+
+
 def test_repeat_and_profile_together_is_a_usage_error(tmp_path):
     out = _run_e2e(tmp_path, "exit 0", "--repeat", "2", "--profile")
 
     assert out.returncode == 2
+
+
+@pytest.mark.parametrize("args", [[], ["--repeat", "2"], ["--profile"]])
+def test_no_free_port_exits_2_without_running_tests(tmp_path, args):
+    command, env = _setup_e2e(tmp_path, f"touch {tmp_path}/ran")
+    del env["PW_PORT"]
+
+    out = subprocess.run([*command, *args], env={**env, "TVL_PYTHON": "false"},
+                         capture_output=True, text=True, timeout=60)
+
+    assert out.returncode == 2, out.stdout + out.stderr
+    assert "挑不到空的 port（false）" in out.stderr
+    assert not (tmp_path / "ran").exists()
+
+
+def test_missing_build_exits_2_without_running_tests(tmp_path):
+    command, env = _setup_e2e(tmp_path, f"touch {tmp_path}/ran")
+    (tmp_path / "web" / "build").rmdir()
+
+    out = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
+
+    assert out.returncode == 2, out.stdout + out.stderr
+    assert "找不到 web/build/" in out.stderr
+    assert not (tmp_path / "ran").exists()
+
+
+def test_repeat_exits_2_without_running_tests_when_it_cannot_keep_logs(tmp_path):
+    command, env = _setup_e2e(tmp_path, f"touch {tmp_path}/ran")
+
+    out = subprocess.run([*command, "--repeat", "1"], env={**env, "TMPDIR": str(tmp_path / "missing")},
+                         capture_output=True, text=True, timeout=60)
+
+    assert out.returncode == 2, out.stdout + out.stderr
+    assert not (tmp_path / "ran").exists()
+
+
+# --profile 的在 test_profile_still_summarises_and_fails_when_tests_fail
+@pytest.mark.parametrize("args", [[], ["--repeat", "2"]])
+def test_failing_tests_exit_1(tmp_path, args):
+    out = _run_e2e(tmp_path, "echo '  1 failed'\nexit 1", *args)
+
+    assert out.returncode == 1, out.stdout + out.stderr
+
+
+def test_repeat_exits_with_the_largest_code_that_is_not_a_test_failure(tmp_path):
+    # 第 1 輪測試失敗、第 2 輪被強制結束（137）、第 3 輪逾時（124）、第 4 輪全過
+    npx = f"""
+n=$(( $(cat {tmp_path}/n 2>/dev/null || echo 0) + 1 )); echo $n > {tmp_path}/n
+case $n in
+	1) echo '  1 failed'; exit 1 ;;
+	2) kill -KILL $$ ;;
+	3) exit 124 ;;
+esac
+echo '  1 passed'
+"""
+    out = _run_e2e(tmp_path, npx, "--repeat", "4")
+
+    assert out.returncode == 137, out.stdout + out.stderr
+    rounds = [line for line in out.stdout.splitlines() if "/4 輪 " in line]
+    assert [line[0] for line in rounds] == ["✗", "✗", "✗", "✓"], out.stdout
+    assert "結束碼 137" in rounds[1] and "結束碼 124" in rounds[2]
+    assert "結束碼" not in rounds[0] + rounds[3]
+    assert "3/4 輪失敗" in out.stdout
 
 
 def _interfaces(text: str) -> set[str]:
